@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { ListRow, Sheet, Skeleton, Switch, usePageHeader } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
@@ -16,7 +16,7 @@ import { categoriesRepo } from "@/lib/repos/categories-repo";
 import { visibilityGrantsRepo, type VisibilityGrant } from "@/lib/repos/visibility-grants-repo";
 import { ACCOUNT_KIND_ICON, ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import type { Visibility } from "@/lib/db/schema";
 
 type Subject = { type: "account" | "category"; id: string; label: string; visibility: Visibility | "custom" };
@@ -30,6 +30,7 @@ const VISIBILITY_MESSAGE_KEY = {
 /** J4 — permisos y visibilidad: quién ve cada cuenta/categoría. */
 export default function PermissionsPage() {
   const t = useTranslations();
+  const locale = useLocale();
   const router = useRouter();
   const userId = useEffectiveUserId();
   const categoryLabel = useCategoryLabel();
@@ -114,9 +115,7 @@ export default function PermissionsPage() {
             // una. Mismo trío ícono/tipo/país que ya usa `AccountsListContent`,
             // más la moneda — que ahí la aporta implícita el saldo formateado
             // y acá no hay saldo que mostrar.
-            meta={`${t(ACCOUNT_KIND_MESSAGE_KEY[a.kind])} · ${a.currencyCode}${
-              a.countryCode && a.countryCode in COUNTRY_MESSAGE_KEY ? ` · ${t(COUNTRY_MESSAGE_KEY[a.countryCode as keyof typeof COUNTRY_MESSAGE_KEY])}` : ""
-            }`}
+            meta={`${t(ACCOUNT_KIND_MESSAGE_KEY[a.kind])} · ${a.currencyCode}${a.countryCode ? ` · ${countryDisplayName(a.countryCode, locale)}` : ""}`}
             variant="value"
             value={t(VISIBILITY_MESSAGE_KEY[a.visibility])}
             onClick={() => openEditor({ type: "account", id: a.id, label: a.name, visibility: a.visibility })}

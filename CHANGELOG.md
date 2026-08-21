@@ -6,6 +6,103 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.43.0] — 2026-08-22
+
+### Cobertura mundial, FX cruzado, edición de cuenta y fix de la poda de sync
+
+Cuatro problemas reportados sobre uso real: el onboarding no dejaba elegir
+España (ni casi ningún país), un gasto en EUR contra una cuenta en ARS
+quedaba `pending` para siempre, "no me deja cambiar la cuenta de un
+movimiento", y una subcategoría nueva "desaparecía a los segundos" — que
+resultó no ser ningún límite de 8, sino una carrera del motor de sync.
+
+#### Agregado
+
+- **Cobertura ISO completa de países y monedas.**
+  `src/lib/reference/countries-currencies.ts` pasa de 6 países a ~240
+  (ISO 3166-1 alfa-2 con su moneda default) y el catálogo `currencies` de
+  ~33 a ~160 monedas (`20260822090100_seed_world_countries_currencies.sql`,
+  con decimales ISO 4217 — los faltantes de 0 decimales también entraron a
+  `lib/money/decimals.ts`, salvo ISK que queda en 2 para no reinterpretar
+  `bigint` ya guardados). Los nombres ya no viven en `messages/*.json`
+  (`COUNTRY_MESSAGE_KEY`/`CURRENCY_MESSAGE_KEY` eliminados): salen de
+  `Intl.DisplayNames` vía `countryDisplayName()`/`currencyDisplayName()`,
+  localizados en los tres idiomas sin mantener ~750 strings.
+- `src/components/country-catalog-sheet.tsx` y
+  `src/components/currency-catalog-sheet.tsx` — sheets de catálogo completo
+  con buscador. Los usan: onboarding A4 (más un buscador inline sobre la
+  lista de `OptionCard`), perfil, alta/edición de cuenta (los chips de
+  país/moneda no escalaban a 240/160) y Ajustes → moneda base, que era el
+  único picker que seguía leyendo las 7 monedas estáticas.
+- **Resolución cruzada de FX** (`fxRepo.resolve`): cuando la cadena directa
+  de un par termina en `pending`, se intenta `base → pivote → quote` con la
+  moneda base del household y USD como pivotes (`crossRates()` nuevo en
+  `lib/fx/rate.ts`, half-even fixed-point). EUR→ARS ahora resuelve como
+  EUR→USD × USD→ARS sin que el usuario cargue nada. `provider:
+  "cross:<pivote>"` (con etiqueta traducida en `/currencies`); la pata más
+  débil define el `source` — cualquier pata heredada/stale hace heredada a
+  la compuesta, nunca se disfraza de cotización del día. Cada pata pasa por
+  la cadena completa (override manual y preferencia de `quoteKind` del par
+  incluidos). Documentado en `CLAUDE.md` § FX.
+- Presets de bancos de España en A6 (CaixaBank, Santander, BBVA, Bizum).
+
+#### Corregido
+
+- **La poda del pull incremental podía borrar una fila recién creada**
+  (síntoma reportado: una subcategoría nueva aparece y "desaparece a los
+  segundos" — no existe ningún límite de 8). Tres causas, tres fixes en
+  `src/lib/offline/`:
+  - `sync-mutex.ts` nuevo: `drainOutbox` y `pullFromRemote` se serializan
+    en una sola cola por pestaña. Antes el tick de 30s, el pull de
+    Realtime (300ms) y los pulls forzados de los repos podían solaparse:
+    un push concurrente insertaba la fila y vaciaba su entrada de outbox
+    mientras otro pull comparaba contra una foto del servidor anterior al
+    insert — y `commitSimpleTable` la podaba.
+  - Guarda de timestamp en la poda: una fila local con `updatedAt`
+    posterior al inicio del fetch no se poda aunque el outbox ya no la
+    bloquee (red de seguridad para cualquier camino que no pase por el
+    lock).
+  - `withoutOutbox` eliminado del `bulkPut` de transactions en `pull.ts`:
+    el flag de supresión es global al módulo y quedaba encendido durante el
+    await — un `create()` real de otro flujo en esa ventana se escribía en
+    Dexie sin entrada de outbox (local-only, podado en el pull siguiente).
+- `commitSimpleTable` ahora también **respeta la regla § 5 al pisar**: una
+  fila con entrada de outbox no se sobreescribe con la versión del
+  servidor (antes el `bulkPut` era incondicional y revertía ediciones
+  optimistas hasta que el push terminara), y emite una señal de novedad
+  real (`changedTables` en `PullResult`): un alta/edición hecha en otro
+  dispositivo invalida el cache en el mismo tick — antes quedaba invisible
+  en Dexie hasta la próxima transacción o poda.
+- **Editar un movimiento para moverlo a una cuenta en otra moneda usaba la
+  tasa del par viejo** (`EditTransactionFlow` precarga
+  `captureFxRateOverride = originalRate` y el picker de cuenta no lo
+  reseteaba — `CaptureFlow` sí lo hacía). Ahora ambos pickers de la edición
+  resetean las tasas solo cuando la moneda de la cuenta elegida cambia; con
+  la misma moneda el rate congelado se conserva.
+- **`amount_sign` rechazaba el placeholder legítimo de `needs_capture_fx`**
+  (`20260822090000_amount_sign_allow_capture_fx_placeholder.sql`): guardar
+  o editar con `amount = 0` + `original_rate NULL` moría con 23514 en
+  Postgres, la entrada del outbox reintentaba hasta `dead` y el movimiento
+  quedaba local-only — el síntoma visible era "no me deja cambiar la cuenta
+  del movimiento". El CHECK ahora permite `amount = 0` exactamente cuando
+  `original_amount IS NOT NULL AND original_rate IS NULL` (la misma
+  expresión de la columna generada); un 0 tipeado a mano sigue rechazado.
+- El fallback offline de `useCurrencies()` inventaba `symbol = code` y
+  `decimals = 2` (rompía CLP antes del primer sync) — ahora usa el símbolo
+  y los decimales reales de la lista estática.
+- Test de `monthly-summary` alineado con el copy real del asunto anual
+  ("Tu año en PERZE") — fallaba desde antes de estos cambios.
+
+#### Tests
+
+- `pull.test.ts`: tres casos nuevos — la carrera de la poda (fila más
+  nueva que el fetch sobrevive), fila con outbox no se pisa, y
+  `changedTables` ante alta/edición remota.
+- `fx-repo.test.ts`: seis casos de resolución cruzada — composición
+  EUR→USD×USD→ARS, pata heredada degrada la compuesta, la directa le gana
+  al cross, override manual en una pata, sin patas queda `pending`, y el
+  pivote de la moneda base gana sobre USD.
+
 ## [0.42.1] — 2026-08-18
 
 ### Corregido — tipo de cambio ilegible y doble tap en subcategorías

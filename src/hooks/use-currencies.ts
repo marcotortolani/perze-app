@@ -7,7 +7,7 @@ import type { CurrencyRow } from "@/lib/db/schema";
 
 export const currenciesKey = ["currencies"] as const;
 
-const FALLBACK: CurrencyRow[] = STATIC_CURRENCIES.map((c) => ({ code: c.code, name: c.name, symbol: c.code, decimals: 2, kind: "fiat", isActive: true }));
+const FALLBACK: CurrencyRow[] = STATIC_CURRENCIES.map((c) => ({ code: c.code, name: c.name, symbol: c.symbol, decimals: c.decimals, kind: "fiat", isActive: true }));
 
 /**
  * Catálogo global de monedas (`currencies`, Patrón C) — `staleTime:

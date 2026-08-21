@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, Input, ListRow, SegmentedControl, Sheet, Skeleton, StatTile, usePageHeader } from "@/design-system";
 import { adminRepo } from "@/lib/repos/admin-repo";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import { useOwnAccess } from "@/hooks/use-own-access";
 import { APP_VERSION } from "@/lib/version";
 
@@ -56,6 +56,7 @@ const ANNOUNCEMENT_DEFAULT_BODY_KEY: Record<AnnouncementType, string> = {
  */
 export default function AdminPage() {
   const t = useTranslations();
+  const locale = useLocale();
   const router = useRouter();
   const ownAccess = useOwnAccess();
   const [broadcastOpen, setBroadcastOpen] = useState(false);
@@ -163,7 +164,7 @@ export default function AdminPage() {
                     {countryEntries.map(([country, count]) => (
                       <ListRow
                         key={country}
-                        label={country in COUNTRY_MESSAGE_KEY ? t(COUNTRY_MESSAGE_KEY[country as keyof typeof COUNTRY_MESSAGE_KEY]) : country}
+                        label={countryDisplayName(country, locale)}
                         value={String(count)}
                         variant="value"
                         chevron={false}

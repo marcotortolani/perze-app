@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, IconButton, ListRow, Skeleton, StatusBadge } from "@/design-system";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import { ACCESS_STATUS_BADGE_STATUS, ACCESS_STATUS_MESSAGE_KEY, ACCESS_STATUS_NEXT_ACTION, ACCESS_STATUS_TOAST_KEY } from "@/lib/reference/access-status";
 import { ACCESS_REQUESTS_KEY, useAccessRequest, useInvalidateAdmin } from "@/hooks/use-admin-users";
 import { adminRepo, type AccessRequest } from "@/lib/repos/admin-repo";
@@ -99,7 +99,7 @@ export function AdminUserDetailContent({ id, onClose }: { id: string; onClose?: 
   }
 
   const label = user.email ?? user.displayName ?? user.profileId;
-  const countryLabel = user.country ? (user.country in COUNTRY_MESSAGE_KEY ? t(COUNTRY_MESSAGE_KEY[user.country as keyof typeof COUNTRY_MESSAGE_KEY]) : user.country) : null;
+  const countryLabel = user.country ? countryDisplayName(user.country, locale) : null;
   const nextAction = ACCESS_STATUS_NEXT_ACTION[user.accessStatus];
 
   return (

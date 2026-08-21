@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button, Icon, Input, ListRow, Sheet, Skeleton, usePageHeader, ZMark } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
 import { useEffectiveUserId, useCurrentUserEmail } from "@/hooks/use-current-user";
 import { profilesRepo } from "@/lib/repos/profiles-repo";
-import { COUNTRIES, COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
+import { CountryCatalogSheet } from "@/components/country-catalog-sheet";
 import type { BirthDatePrecision } from "@/lib/analytics/age";
 import { ProfileIconPicker } from "@/features/profile/ProfileIconPicker";
 import { BirthDateField, type BirthDateValue } from "@/features/profile/BirthDateField";
@@ -28,6 +29,7 @@ import { BirthDateField, type BirthDateValue } from "@/features/profile/BirthDat
  */
 export default function ProfilePage() {
   const t = useTranslations();
+  const locale = useLocale();
   const router = useRouter();
   const userId = useEffectiveUserId();
   const email = useCurrentUserEmail();
@@ -49,7 +51,6 @@ export default function ProfilePage() {
     birthDate: profileQuery.data?.birthDate ?? null,
     precision: (profileQuery.data?.birthDatePrecision ?? null) as BirthDatePrecision | null,
   };
-  const country = COUNTRIES.find((c) => c.code === profileQuery.data?.country);
 
   const dirty =
     displayName.trim() !== (profileQuery.data?.displayName ?? "") ||
@@ -122,7 +123,7 @@ export default function ProfilePage() {
             <ListRow
               icon="flag"
               label={t("profilePage.country")}
-              value={country ? t(COUNTRY_MESSAGE_KEY[country.code as keyof typeof COUNTRY_MESSAGE_KEY]) : t("profilePage.countryUnset")}
+              value={profileQuery.data?.country ? countryDisplayName(profileQuery.data.country, locale) : t("profilePage.countryUnset")}
               variant="value"
               disabled={countryPending}
               onClick={() => setCountrySheetOpen(true)}
@@ -143,20 +144,14 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <Sheet open={countrySheetOpen} title={t("profilePage.countrySheetTitle")} onClose={() => setCountrySheetOpen(false)} height={420}>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          {COUNTRIES.map((c) => (
-            <ListRow
-              key={c.code}
-              label={t(COUNTRY_MESSAGE_KEY[c.code as keyof typeof COUNTRY_MESSAGE_KEY])}
-              variant="value"
-              value={c.code === profileQuery.data?.country ? "✓" : undefined}
-              disabled={countryPending}
-              onClick={() => handleSelectCountry(c.code)}
-            />
-          ))}
-        </div>
-      </Sheet>
+      <CountryCatalogSheet
+        open={countrySheetOpen}
+        title={t("profilePage.countrySheetTitle")}
+        selectedCode={profileQuery.data?.country}
+        disabled={countryPending}
+        onSelect={handleSelectCountry}
+        onClose={() => setCountrySheetOpen(false)}
+      />
 
       <Sheet open={iconSheetOpen} title={t("profilePage.icon")} onClose={() => setIconSheetOpen(false)} height={420}>
         <ProfileIconPicker value={(profileQuery.data?.icon as IconName) ?? "user"} onChange={handleSelectIcon} />

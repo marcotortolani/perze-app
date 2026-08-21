@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { Button, IconButton, ListRow, OptionCard, ProgressSteps, Sheet } from "@/design-system";
+import { useLocale, useTranslations } from "next-intl";
+import { Button, IconButton, Input, ListRow, OptionCard, ProgressSteps } from "@/design-system";
 import { ScreenShell } from "@/components/screen-shell";
+import { CurrencyCatalogSheet } from "@/components/currency-catalog-sheet";
 import { useOnboardingHydrated, useOnboardingStore } from "@/stores/onboarding-store";
-import { COUNTRIES, COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { COUNTRIES, countryDisplayName } from "@/lib/reference/countries-currencies";
 import { useCurrencies } from "@/hooks/use-currencies";
+import { normalize } from "@/lib/search/rank";
 import { createClient } from "@/lib/supabase/client";
 import { profilesRepo } from "@/lib/repos/profiles-repo";
 
@@ -40,6 +42,7 @@ function guessCountry(): string {
 export default function OnboardingCountryPage() {
   const router = useRouter();
   const t = useTranslations();
+  const locale = useLocale();
   const hydrated = useOnboardingHydrated();
   const draft = useOnboardingStore((s) => s.draft);
   const setField = useOnboardingStore((s) => s.setField);
@@ -47,7 +50,26 @@ export default function OnboardingCountryPage() {
   const [currencyCode, setCurrencyCode] = useState("UYU");
   const [currencyTouched, setCurrencyTouched] = useState(false);
   const [currencySheetOpen, setCurrencySheetOpen] = useState(false);
+  const [countryQuery, setCountryQuery] = useState("");
   const { data: currencies = [] } = useCurrencies();
+
+  // Cobertura ISO completa (~240 países): la lista se ordena por nombre
+  // localizado y se filtra con el buscador; sin texto, el país detectado
+  // (o ya elegido) queda arriba de todo para que el camino feliz siga
+  // siendo un solo tap en "Continuar".
+  const sortedCountries = useMemo(() => {
+    const named = COUNTRIES.map((c) => ({ ...c, name: countryDisplayName(c.code, locale) }));
+    named.sort((a, b) => a.name.localeCompare(b.name, locale));
+    return named;
+  }, [locale]);
+  const visibleCountries = useMemo(() => {
+    const needle = normalize(countryQuery);
+    if (needle !== "") {
+      return sortedCountries.filter((c) => normalize(c.name).includes(needle) || normalize(c.code).includes(needle));
+    }
+    const selected = sortedCountries.find((c) => c.code === countryCode);
+    return selected ? [selected, ...sortedCountries.filter((c) => c.code !== countryCode)] : sortedCountries;
+  }, [sortedCountries, countryQuery, countryCode]);
 
   // Post-hidratación del store, no en el initializer de `useState`: hasta
   // que `persist` termine de leer `localStorage`, `draft.countryConfirmed`
@@ -121,16 +143,23 @@ export default function OnboardingCountryPage() {
         </p>
       </div>
 
+      <Input placeholder={t("reference.searchCountry")} value={countryQuery} onChange={(e) => setCountryQuery(e.target.value)} maxLength={60} />
+
       <div style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: "auto" }}>
-        {COUNTRIES.map((c) => (
+        {visibleCountries.map((c) => (
           <OptionCard
             key={c.code}
-            title={t(COUNTRY_MESSAGE_KEY[c.code as keyof typeof COUNTRY_MESSAGE_KEY])}
+            title={c.name}
             description={t("onboarding.country.yourCurrency", { currency: c.defaultCurrency })}
             selected={countryCode === c.code}
             onClick={() => handleSelectCountry(c.code)}
           />
         ))}
+        {visibleCountries.length === 0 ? (
+          <p className="t-body" style={{ color: "var(--text-muted)", textAlign: "center", margin: 0 }}>
+            {t("capture.category.noResults")}
+          </p>
+        ) : null}
       </div>
 
       <ListRow
@@ -145,21 +174,15 @@ export default function OnboardingCountryPage() {
         <Button onClick={handleConfirm}>{t("onboarding.country.continue")}</Button>
       </div>
 
-      <Sheet open={currencySheetOpen} title={t("onboarding.country.currencySheetTitle")} onClose={() => setCurrencySheetOpen(false)} height={420}>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <p className="t-body" style={{ margin: "0 0 8px", color: "var(--text-secondary)" }}>{t("onboarding.country.currencyHint")}</p>
-          {currencies.map((c) => (
-            <ListRow
-              key={c.code}
-              label={c.name}
-              meta={c.code}
-              variant="value"
-              value={c.code === currencyCode ? "✓" : undefined}
-              onClick={() => handleSelectCurrency(c.code)}
-            />
-          ))}
-        </div>
-      </Sheet>
+      <CurrencyCatalogSheet
+        open={currencySheetOpen}
+        title={t("onboarding.country.currencySheetTitle")}
+        hint={t("onboarding.country.currencyHint")}
+        currencies={currencies}
+        selectedCode={currencyCode}
+        onSelect={handleSelectCurrency}
+        onClose={() => setCurrencySheetOpen(false)}
+      />
     </ScreenShell>
   );
 }

@@ -48,6 +48,12 @@ const PRESETS_BY_COUNTRY: Record<string, Preset[]> = {
     { name: "Banco de Chile", kind: "checking", color: "#003DA5" },
     { name: "Mercado Pago", kind: "wallet", color: "#009EE3" },
   ],
+  ES: [
+    { name: "CaixaBank", kind: "checking", color: "#007EAE" },
+    { name: "Santander", kind: "checking", color: "#EC0000" },
+    { name: "BBVA", kind: "checking", color: "#004481" },
+    { name: "Bizum", kind: "wallet", color: "#33CCCC" },
+  ],
 };
 
 /** A6 — primera cuenta: presets visuales por país, máximo 6 visibles + buscar. */

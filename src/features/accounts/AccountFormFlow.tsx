@@ -14,7 +14,9 @@ import { currenciesRepo } from "@/lib/repos/currencies-repo";
 import { useAccountGroups, useInvalidateAccountGroups } from "@/hooks/use-account-groups";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrencies, useInvalidateCurrencies } from "@/hooks/use-currencies";
-import { COUNTRIES, COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { COUNTRIES, countryDisplayName, currencyDisplayName } from "@/lib/reference/countries-currencies";
+import { CountryCatalogSheet } from "@/components/country-catalog-sheet";
+import { CurrencyCatalogSheet } from "@/components/currency-catalog-sheet";
 import { ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { ACCOUNT_COLOR_KEYS, accountColorVar, type AccountColorKey } from "@/lib/reference/account-colors";
 import { todayIso } from "@/lib/repos/ids";
@@ -86,6 +88,8 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
   const { data: currencies = [] } = useCurrencies();
   const invalidateCurrencies = useInvalidateCurrencies();
   const [addCurrencyOpen, setAddCurrencyOpen] = useState(false);
+  const [countrySheetOpen, setCountrySheetOpen] = useState(false);
+  const [currencySheetOpen, setCurrencySheetOpen] = useState(false);
   const [newCurrencyCode, setNewCurrencyCode] = useState("");
   const [newCurrencyName, setNewCurrencyName] = useState("");
   const [newCurrencyKind, setNewCurrencyKind] = useState<"fiat" | "crypto">("crypto");
@@ -350,34 +354,55 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
             </div>
           </div>
 
-          <div>
-            <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>{t("accounts.form.country")}</p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {COUNTRIES.map((c) => (
-                <Chip
-                  key={c.code}
-                  selected={countryCode === c.code}
-                  onClick={() => { setCountryCode(c.code); setCurrencyCode(c.defaultCurrency); }}
-                >
-                  {t(COUNTRY_MESSAGE_KEY[c.code as keyof typeof COUNTRY_MESSAGE_KEY])}
-                </Chip>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>{t("accounts.form.currency")}</p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {currencies.map((c) => (
-                <Chip key={c.code} selected={currencyCode === c.code} onClick={() => setCurrencyCode(c.code)}>
-                  {c.code}
-                </Chip>
-              ))}
+          {/* Cobertura ISO completa: con ~240 países y ~160 monedas los
+              chips dejaron de escalar — ahora son dos filas que abren un
+              catálogo con buscador. Elegir país sigue derivando la moneda
+              (mismo comportamiento que tenían los chips). */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <ListRow
+              icon="flag"
+              label={t("accounts.form.country")}
+              value={countryDisplayName(countryCode, locale)}
+              variant="value"
+              onClick={() => setCountrySheetOpen(true)}
+            />
+            <ListRow
+              icon="wallet"
+              label={t("accounts.form.currency")}
+              value={`${currencyCode} · ${currencyDisplayName(currencyCode, locale, currencies.find((c) => c.code === currencyCode)?.name)}`}
+              variant="value"
+              onClick={() => setCurrencySheetOpen(true)}
+            />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
               <Chip selected={false} onClick={() => setAddCurrencyOpen(true)}>
                 + {t("accounts.form.addCurrency")}
               </Chip>
             </div>
           </div>
+
+          <CountryCatalogSheet
+            open={countrySheetOpen}
+            title={t("accounts.form.country")}
+            selectedCode={countryCode}
+            onSelect={(code) => {
+              setCountryCode(code);
+              const defaultCurrency = COUNTRIES.find((c) => c.code === code)?.defaultCurrency;
+              if (defaultCurrency) setCurrencyCode(defaultCurrency);
+              setCountrySheetOpen(false);
+            }}
+            onClose={() => setCountrySheetOpen(false)}
+          />
+          <CurrencyCatalogSheet
+            open={currencySheetOpen}
+            title={t("accounts.form.currency")}
+            currencies={currencies}
+            selectedCode={currencyCode}
+            onSelect={(code) => {
+              setCurrencyCode(code);
+              setCurrencySheetOpen(false);
+            }}
+            onClose={() => setCurrencySheetOpen(false)}
+          />
 
           <div>
             <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>{t("accounts.form.openingBalance")}</p>

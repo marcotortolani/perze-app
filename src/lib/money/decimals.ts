@@ -18,6 +18,26 @@ const CURRENCY_DECIMALS: Record<string, number> = {
   COP: 2,
   JPY: 0,
   KRW: 0,
+  // ISO 4217 § minor unit — el resto de las monedas SIN subunidad (0
+  // decimales). Llegaron con el seed mundial de países/monedas
+  // (`20260822090100`); mismo motivo que las de arriba: el default de 2
+  // truncaría/inflaría en silencio. ISK queda a propósito FUERA de esta
+  // lista: la tabla `currencies` la sembró con 2 decimales
+  // (`20260802040000`) y cambiar los decimales de una moneda ya en uso
+  // reinterpretaría los `bigint` guardados — cliente y servidor tienen que
+  // decir lo mismo.
+  BIF: 0,
+  DJF: 0,
+  GNF: 0,
+  KMF: 0,
+  PYG: 0,
+  RWF: 0,
+  UGX: 0,
+  VND: 0,
+  VUV: 0,
+  XAF: 0,
+  XOF: 0,
+  XPF: 0,
   BTC: 8,
   ETH: 8,
   USDT: 2,

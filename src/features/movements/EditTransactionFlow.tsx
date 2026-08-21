@@ -300,7 +300,22 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
         accounts={accounts.filter((a) => a.id !== draft.counterAccountId)}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
-        onSelect={(a) => setField("accountId", a.id)}
+        onSelect={(a) => {
+          // Mover el movimiento a una cuenta en OTRA moneda cambia el par de
+          // las dos conversiones, así que las tasas cargadas dejan de
+          // aplicar — sin este reset, `updateTransactionFromDraft` usaba el
+          // `originalRate` precargado (EUR→UYU) como si fuera del par nuevo
+          // (EUR→USD) y guardaba un monto inventado. Con la MISMA moneda el
+          // par no cambió: el rate congelado del movimiento sigue siendo el
+          // correcto y se conserva (a diferencia de `CaptureFlow`, acá
+          // resetear siempre re-resolvería una tasa que ya está congelada).
+          const previous = accounts.find((x) => x.id === draft.accountId);
+          if (!previous || a.currencyCode !== previous.currencyCode) {
+            setField("captureFxRateOverride", null);
+            setField("counterFxRateOverride", null);
+          }
+          setField("accountId", a.id);
+        }}
         onClose={() => setSheet("none")}
       />
       <AccountPickerSheet
@@ -309,7 +324,14 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
         accounts={accounts.filter((a) => a.id !== draft.accountId)}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
-        onSelect={(a) => setField("counterAccountId", a.id)}
+        onSelect={(a) => {
+          // Mismo criterio que el picker de origen: la tasa de la
+          // transferencia es del par (origen → destino) y solo sobrevive si
+          // el destino nuevo mantiene la moneda.
+          const previous = accounts.find((x) => x.id === draft.counterAccountId);
+          if (!previous || a.currencyCode !== previous.currencyCode) setField("counterFxRateOverride", null);
+          setField("counterAccountId", a.id);
+        }}
         onClose={() => setSheet("none")}
       />
       <DetailsSheet

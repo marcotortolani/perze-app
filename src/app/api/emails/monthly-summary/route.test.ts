@@ -166,7 +166,7 @@ describe("POST /api/emails/monthly-summary — el anual", () => {
 
   it("usa el asunto y el título del año, no los del mes", async () => {
     await post(annualBody);
-    expect(sendEmail.mock.calls[0]![0].subject).toContain("Tu año en Perze");
+    expect(sendEmail.mock.calls[0]![0].subject).toContain("Tu año en PERZE");
     const html = await render(sendEmail.mock.calls[0]![0].react);
     expect(html).toContain("Tu resumen del año");
   });

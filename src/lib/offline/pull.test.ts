@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDbForTests } from "../db/client";
-import type { AccountRow, TagRow, TransactionRow } from "../db/schema";
+import type { AccountRow, CategoryRow, TagRow, TransactionRow } from "../db/schema";
 import { outbox } from "./outbox";
 
 /**
@@ -224,6 +224,67 @@ function localTag(id: string, name: string): TagRow {
   return { id, householdId: HOUSEHOLD_ID, name, color: null, clientRev: 1 };
 }
 
+function localCategory(id: string, name: string, timestamps: { createdAt: string; updatedAt: string }): CategoryRow {
+  return {
+    id,
+    householdId: HOUSEHOLD_ID,
+    parentId: null,
+    name,
+    i18nKey: null,
+    icon: "tag",
+    color: "var(--data-1)",
+    kind: "expense",
+    nature: "variable",
+    isSystem: false,
+    sortOrder: 0,
+    archivedAt: null,
+    visibility: "household",
+    ownerId: null,
+    createdBy: "u1",
+    createdAt: timestamps.createdAt,
+    updatedAt: timestamps.updatedAt,
+    deletedAt: null,
+    clientRev: 1,
+  };
+}
+
+function rawCategory(id: string, name: string, updatedAt: string): Record<string, unknown> {
+  return {
+    id,
+    household_id: HOUSEHOLD_ID,
+    parent_id: null,
+    name,
+    icon: "tag",
+    color: "var(--data-1)",
+    kind: "expense",
+    nature: "variable",
+    is_system: false,
+    sort_order: 0,
+    archived_at: null,
+    visibility: "household",
+    owner_id: null,
+    created_by: "u1",
+    created_at: updatedAt,
+    updated_at: updatedAt,
+    deleted_at: null,
+    client_rev: 1,
+  };
+}
+
+const EMPTY_TABLES = {
+  households: [],
+  household_members: [],
+  accounts: [],
+  categories: [],
+  tags: [],
+  payees: [],
+  budgets: [],
+  goals: [],
+  recurring_rules: [],
+  rules: [],
+  transactions: [],
+};
+
 describe("pullFromRemote", () => {
   beforeEach(() => {
     resetDbForTests(`perze-test-pull-${crypto.randomUUID()}`);
@@ -438,6 +499,63 @@ describe("pullFromRemote", () => {
     await outbox.markSynced(entry!.id!);
     await pullFromRemote(HOUSEHOLD_ID);
     expect((await getDb().accounts.get("acc-1"))?.currentBalance).toBe(999_999n);
+  });
+
+  it("no poda una fila local más nueva que el inicio del fetch, aunque el outbox ya no la bloquee (la carrera de las subcategorías)", async () => {
+    // Simula la carrera: la subcategoría se creó MIENTRAS el SELECT de
+    // categorías viajaba, un push concurrente la insertó en el servidor y
+    // vació su entrada de outbox. La foto del fetch es anterior al insert,
+    // así que no la trae — y su timestamp queda por delante del inicio del
+    // fetch de este pull (acá, unos segundos en el futuro para representar
+    // "creada durante el fetch" de forma determinística).
+    const duringFetch = new Date(Date.now() + 5_000).toISOString();
+    await getDb().categories.add(localCategory("cat-nueva", "Ferry", { createdAt: duringFetch, updatedAt: duringFetch }));
+
+    const oldTs = "2026-01-01T00:00:00.000Z";
+    await getDb().categories.add(localCategory("cat-fantasma", "Borrada en otro lado", { createdAt: oldTs, updatedAt: oldTs }));
+
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, categories: [] });
+    const result = await pullFromRemote(HOUSEHOLD_ID);
+
+    const ids = (await getDb().categories.toArray()).map((c) => c.id);
+    // "cat-nueva" sobrevive por la guarda de timestamp; "cat-fantasma" es
+    // una poda legítima (vieja, sin outbox, ausente del servidor).
+    expect(ids).toEqual(["cat-nueva"]);
+    expect(result.prunedTotal).toBe(1);
+  });
+
+  it("una fila con entrada de outbox no se pisa con la versión del servidor (edición optimista en camino)", async () => {
+    const ts = "2026-07-01T00:00:00.000Z";
+    await getDb().categories.add(localCategory("cat-1", "Nombre local recién tipeado", { createdAt: ts, updatedAt: ts }));
+    await outbox.enqueue({ table: "categories", op: "update", entityId: "cat-1", payload: {}, clientRev: 2 });
+
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, categories: [rawCategory("cat-1", "Nombre viejo del servidor", "2026-06-30T00:00:00.000Z")] });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().categories.get("cat-1"))?.name).toBe("Nombre local recién tipeado");
+  });
+
+  it("señala novedad (`changedTables`) ante un alta remota o una edición remota, y no la señala en un tick sin cambios", async () => {
+    const ts = "2026-07-01T00:00:00.000Z";
+    await getDb().categories.add(localCategory("cat-1", "Transporte", { createdAt: ts, updatedAt: ts }));
+
+    // Tick sin cambios: el servidor devuelve exactamente lo local.
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, categories: [rawCategory("cat-1", "Transporte", ts)] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    // Alta remota: aparece una categoría creada en otro dispositivo.
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      categories: [rawCategory("cat-1", "Transporte", ts), rawCategory("cat-2", "Ferry", "2026-07-02T00:00:00.000Z")],
+    });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+
+    // Edición remota: mismo id, timestamp distinto.
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      categories: [rawCategory("cat-1", "Transporte y viajes", "2026-07-03T00:00:00.000Z"), rawCategory("cat-2", "Ferry", "2026-07-02T00:00:00.000Z")],
+    });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
   });
 
   it("dos dispositivos: lo que A empuja al servidor, B lo ve en su próximo pull (sin outbox propio de por medio)", async () => {

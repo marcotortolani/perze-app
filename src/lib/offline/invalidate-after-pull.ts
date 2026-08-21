@@ -51,7 +51,12 @@ function matchesPrefix(queryKey: readonly unknown[], prefix: readonly unknown[])
 }
 
 export function invalidateAfterPull(queryClient: QueryClient, result: PullResult): void {
-  const changed = result.transactions > 0 || result.prunedTotal > 0;
+  // `changedTables` es la señal que faltaba en el razonamiento de arriba:
+  // `commitSimpleTable` ahora sí sabe distinguir "cuántas hay" de "hubo
+  // novedad" (alta remota, edición remota por timestamp, o poda), así que
+  // una categoría creada en otro dispositivo — o restaurada por el propio
+  // pull — invalida el cache en el mismo tick en que llega a Dexie.
+  const changed = result.transactions > 0 || result.prunedTotal > 0 || result.changedTables > 0;
   if (!changed) return;
 
   void queryClient.invalidateQueries({

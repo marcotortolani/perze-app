@@ -121,6 +121,19 @@ export function invertRate(rate: ScaledRate): ScaledRate {
 }
 
 /**
+ * Compone dos tasas a través de un pivote: `A → P` × `P → B` = `A → B`.
+ * Fixed-point puro, mismo redondeo half-even que el resto del módulo. Es la
+ * pieza aritmética de la resolución cruzada de `fxRepo.resolve()`: ningún
+ * proveedor cotiza EUR/ARS directo, pero EUR/USD y USD/ARS existen — la
+ * tasa derivada no es un valor inventado (a diferencia del rate = 1
+ * prohibido por `CLAUDE.md`), es el producto de dos cotizaciones reales y
+ * trazables.
+ */
+export function crossRates(aToPivot: ScaledRate, pivotToB: ScaledRate): ScaledRate {
+  return roundHalfEven(aToPivot * pivotToB, RATE_SCALE);
+}
+
+/**
  * Inverso de `convert()`: dado un monto de origen y el monto de destino
  * que efectivamente resultó, deriva qué rate los conecta — "cuántas
  * unidades de `to.currency` equivalen a 1 unidad de `from.currency`". Sirve

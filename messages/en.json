@@ -313,23 +313,8 @@
    "credit_line": "Credit line",
    "personal": "Personal debt"
   },
-  "country": {
-   "UY": "Uruguay",
-   "AR": "Argentina",
-   "BR": "Brazil",
-   "US": "United States",
-   "MX": "Mexico",
-   "CL": "Chile"
-  },
-  "currency": {
-   "UYU": "Uruguayan peso",
-   "ARS": "Argentine peso",
-   "USD": "US dollar",
-   "BRL": "Brazilian real",
-   "MXN": "Mexican peso",
-   "CLP": "Chilean peso",
-   "EUR": "Euro"
-  }
+  "searchCountry": "Search country…",
+  "searchCurrency": "Search currency…"
  },
  "capture": {
   "close": "Close",
@@ -1559,6 +1544,7 @@
   "noQuote": "No quote — tap to enter manually",
   "manualOverride": "Manual override",
   "noProvider": "No provider",
+  "crossProvider": "Cross via {pivot}",
   "asOf": "as of {date}",
   "today": "today",
   "overrideSaved": "Override saved for {pair}",

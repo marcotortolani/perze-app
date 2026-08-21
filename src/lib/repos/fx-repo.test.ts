@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDbForTests } from "../db/client";
-import { formatRate, invertRate, rateFromInteger } from "../fx/rate";
+import { formatRate, invertRate, parseRate, rateFromInteger } from "../fx/rate";
 import { todayIso } from "./ids";
 import { fxRepo } from "./fx-repo";
 
@@ -222,6 +222,94 @@ describe("fxRepo — overrides manuales scoped por household (A8)", () => {
 
     it("null cuando no existe ninguno de los dos", async () => {
       expect(await fxRepo.getManualOverride("household-a", "USD", "ARS")).toBeNull();
+    });
+  });
+
+  describe("resolución cruzada — par sin cotización directa, triangulado por un pivote", () => {
+    const today = todayIso();
+    const quote = (base: string, target: string, rate: bigint, asOf = today) => ({
+      base,
+      quote: target,
+      asOf,
+      provider: "test",
+      quoteKind: "default",
+      rate,
+      fetchedAt: new Date().toISOString(),
+    });
+
+    beforeEach(() => {
+      // Sin red: la triangulación tiene que salir enteramente del cache.
+      vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    });
+
+    it("EUR→ARS sin par directo se compone de EUR→USD × USD→ARS, con provider trazable", async () => {
+      await fxRepo.cacheQuotes([quote("EUR", "USD", parseRate("1.16")), quote("USD", "ARS", parseRate("1300"))]);
+
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "EUR", quote: "ARS", date: today });
+
+      expect(resolution.source).toBe("api");
+      expect(resolution.rate).toBe(parseRate("1508")); // 1,16 × 1300
+      expect(resolution.provider).toBe("cross:USD");
+      expect(resolution.asOf).toBe(today);
+      expect(resolution.isStale).toBe(false);
+    });
+
+    it("si alguna pata es heredada, la compuesta se declara heredada y stale — nunca se disfraza de cotización del día", async () => {
+      await fxRepo.cacheQuotes([quote("EUR", "USD", parseRate("1.16"), "2026-01-02"), quote("USD", "ARS", parseRate("1300"))]);
+
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "EUR", quote: "ARS", date: today });
+
+      expect(resolution.source).toBe("inherited");
+      expect(resolution.isStale).toBe(true);
+      expect(resolution.asOf).toBe("2026-01-02"); // la fecha de la pata más vieja
+    });
+
+    it("una cotización directa (aunque sea heredada) le gana al cross — la cadena directa manda", async () => {
+      await fxRepo.cacheQuotes([
+        quote("EUR", "ARS", parseRate("1400"), "2026-01-02"),
+        quote("EUR", "USD", parseRate("1.16")),
+        quote("USD", "ARS", parseRate("1300")),
+      ]);
+
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "EUR", quote: "ARS", date: today });
+
+      expect(resolution.source).toBe("inherited");
+      expect(resolution.rate).toBe(parseRate("1400"));
+      expect(resolution.provider).toBe("test");
+    });
+
+    it("un override manual en una pata participa del cross y lo marca como manual", async () => {
+      await fxRepo.setManualOverride("household-a", "EUR", "USD", parseRate("1.2"));
+      await fxRepo.cacheQuotes([quote("USD", "ARS", parseRate("1000"))]);
+
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "EUR", quote: "ARS", date: today });
+
+      expect(resolution.source).toBe("manual");
+      expect(resolution.rate).toBe(parseRate("1200"));
+    });
+
+    it("sin patas completas contra ningún pivote, queda pending — jamás un rate inventado", async () => {
+      await fxRepo.cacheQuotes([quote("EUR", "USD", parseRate("1.16"))]); // falta USD→ARS
+
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "EUR", quote: "ARS", date: today });
+
+      expect(resolution.source).toBe("pending");
+      expect(resolution.rate).toBeNull();
+    });
+
+    it("el pivote preferido es la moneda base del household cuando sus dos patas existen", async () => {
+      await getDb().households.put({ id: "household-a", baseCurrency: "UYU" } as never);
+      await fxRepo.cacheQuotes([
+        quote("EUR", "UYU", parseRate("46")),
+        quote("UYU", "ARS", parseRate("33")),
+        quote("EUR", "USD", parseRate("1.16")),
+        quote("USD", "ARS", parseRate("1300")),
+      ]);
+
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "EUR", quote: "ARS", date: today });
+
+      expect(resolution.provider).toBe("cross:UYU");
+      expect(resolution.rate).toBe(parseRate("1518")); // 46 × 33
     });
   });
 });

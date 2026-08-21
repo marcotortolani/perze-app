@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Input, Sheet } from "@/design-system";
+import { currencyDisplayName } from "@/lib/reference/countries-currencies";
 import type { AccountRow, TransactionRow } from "@/lib/db/schema";
 import { useCurrencies } from "@/hooks/use-currencies";
 import { useTrackedCurrencies } from "@/hooks/use-tracked-currencies";
@@ -50,6 +51,7 @@ export interface CurrencyPickerSheetProps {
  */
 export function CurrencyPickerSheet({ open, onClose, householdId, baseCurrency, accounts, transactions, accountCurrency, value, onChange }: CurrencyPickerSheetProps) {
   const t = useTranslations();
+  const locale = useLocale();
   const [query, setQuery] = useState("");
   const { currencies: tracked } = useTrackedCurrencies(householdId, baseCurrency, accounts, transactions);
   const { data: catalog = [] } = useCurrencies();
@@ -59,8 +61,16 @@ export function CurrencyPickerSheet({ open, onClose, householdId, baseCurrency, 
   const catalogOptions = useMemo(() => {
     if (needle === "") return [];
     const trackedSet = new Set(trackedOptions);
-    return catalog.filter((c) => c.code !== accountCurrency && !trackedSet.has(c.code) && (normalize(c.code).includes(needle) || normalize(c.name).includes(needle)));
-  }, [catalog, needle, trackedOptions, accountCurrency]);
+    // El nombre localizado también matchea: el catálogo guarda los nombres
+    // en un solo idioma, y "franc"/"franco" tienen que encontrar XPF sin
+    // importar en qué idioma esté la app.
+    return catalog.filter(
+      (c) =>
+        c.code !== accountCurrency &&
+        !trackedSet.has(c.code) &&
+        (normalize(c.code).includes(needle) || normalize(c.name).includes(needle) || normalize(currencyDisplayName(c.code, locale, c.name)).includes(needle))
+    );
+  }, [catalog, needle, trackedOptions, accountCurrency, locale]);
 
   const selected = value || accountCurrency || "";
 

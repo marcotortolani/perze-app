@@ -2,7 +2,7 @@
 
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Amount, Card, DragRow, EmptyState, ErrorState, Icon, ListRow, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
@@ -17,7 +17,7 @@ import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { money, zero } from "@/lib/money/money";
 import { ACCOUNT_KIND_ICON, ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import type { AccountRow } from "@/lib/db/schema";
 
 /** CON-E01/LIB-13: reordena `group` y persiste `sortOrder` para las cuentas que cambiaron de posición. */
@@ -219,6 +219,7 @@ function DesktopAccountCard({
   onMoveDown?: (() => void) | undefined;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const usage = account.kind === "credit_card" && account.creditLimit ? Number(-account.currentBalance) / Number(account.creditLimit) : null;
   const iconBackground = accountColorVar(account.color);
   return (
@@ -272,7 +273,7 @@ function DesktopAccountCard({
         <div className="t-body" style={{ fontWeight: 600, color: "var(--text-primary)" }}>{account.name}</div>
         <div className="t-caption text-text-muted">
           {t(ACCOUNT_KIND_MESSAGE_KEY[account.kind])}
-          {account.countryCode && account.countryCode in COUNTRY_MESSAGE_KEY ? ` · ${t(COUNTRY_MESSAGE_KEY[account.countryCode as keyof typeof COUNTRY_MESSAGE_KEY])}` : ""}
+          {account.countryCode ? ` · ${countryDisplayName(account.countryCode, locale)}` : ""}
         </div>
       </div>
       <Amount value={money(account.currentBalance, account.currencyCode)} size="body" showSign={false} polarity="neutral" tabular />
@@ -333,6 +334,7 @@ function NewAccountCard({ compact, onClick }: { compact: boolean; onClick: () =>
 
 function AccountCard({ account, active = false, onClick, muted = false }: { account: AccountRow; active?: boolean; onClick: () => void; muted?: boolean }) {
   const t = useTranslations();
+  const locale = useLocale();
   const usage = account.kind === "credit_card" && account.creditLimit ? Number(-account.currentBalance) / Number(account.creditLimit) : null;
   return (
     // El anillo faltaba acá y sí estaba en `DesktopAccountCard`: la superficie
@@ -352,11 +354,7 @@ function AccountCard({ account, active = false, onClick, muted = false }: { acco
         icon={ACCOUNT_KIND_ICON[account.kind]}
         iconBackground={accountColorVar(account.color)}
         label={account.name}
-        meta={`${t(ACCOUNT_KIND_MESSAGE_KEY[account.kind])}${
-          account.countryCode && account.countryCode in COUNTRY_MESSAGE_KEY
-            ? ` · ${t(COUNTRY_MESSAGE_KEY[account.countryCode as keyof typeof COUNTRY_MESSAGE_KEY])}`
-            : ""
-        }`}
+        meta={`${t(ACCOUNT_KIND_MESSAGE_KEY[account.kind])}${account.countryCode ? ` · ${countryDisplayName(account.countryCode, locale)}` : ""}`}
         value={
           <div style={{ textAlign: "right" }}>
             <Amount value={money(account.currentBalance, account.currencyCode)} size="body" showSign={false} polarity="neutral" tabular />

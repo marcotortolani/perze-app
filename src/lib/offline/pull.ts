@@ -1,7 +1,7 @@
 import type { EntityTable } from "dexie";
 import { createClient } from "../supabase/client";
 import { getDb } from "../db/client";
-import { withoutOutbox } from "./outbox";
+import { withSyncLock } from "./sync-mutex";
 import { fetchKeyset, fetchPaged, type KeysetCursor } from "./paging";
 import { fxRepo } from "../repos/fx-repo";
 import { reconcileRemotePurge } from "./purge-reconcile";
@@ -173,9 +173,10 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
 // el outbox de transactions se vacíe.
 // ---------------------------------------------------------------------------
 
-async function refreshAccounts(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshAccounts(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const rawAccounts = await fetchPaged<RawAccount>((f, t) => supabase.from("accounts").select(ACCOUNTS_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
   let rows = rawAccounts.map(accountFromRow);
 
@@ -189,14 +190,15 @@ async function refreshAccounts(householdId: string): Promise<{ count: number; pr
     });
   }
 
-  return commitSimpleTable(db.accounts, "accounts", householdId, rows);
+  return commitSimpleTable(db.accounts, "accounts", householdId, rows, startedAt);
 }
 
-async function refreshAccountGroups(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshAccountGroups(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawAccountGroup>((f, t) => supabase.from("account_groups").select(ACCOUNT_GROUPS_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<AccountGroupRow>(db.accountGroups, "account_groups", householdId, raw.map(accountGroupFromRow));
+  return commitSimpleTable<AccountGroupRow>(db.accountGroups, "account_groups", householdId, raw.map(accountGroupFromRow), startedAt);
 }
 
 // ---------------------------------------------------------------------------
@@ -205,71 +207,125 @@ async function refreshAccountGroups(householdId: string): Promise<{ count: numbe
 // saldo. Compartido para no repetirlo ocho veces (§ 1 del plan).
 // ---------------------------------------------------------------------------
 
+/** `updatedAt` si la fila lo tiene, si no `createdAt` — tags y payees no llevan timestamps y devuelven `null`. */
+function rowTimestamp(row: unknown): string | null {
+  const r = row as { updatedAt?: string; createdAt?: string };
+  return r.updatedAt ?? r.createdAt ?? null;
+}
+
 async function commitSimpleTable<Row extends { id: string; householdId: string }>(
   table: EntityTable<Row, "id">,
   outboxTable: string,
   householdId: string,
-  rows: Row[]
-): Promise<{ count: number; pruned: number }> {
+  rows: Row[],
+  fetchStartedAt: string
+): Promise<{ count: number; pruned: number; changed: boolean }> {
   const fetchedIds = new Set(rows.map((r) => r.id));
-  const localIds = await table.where("householdId").equals(householdId).primaryKeys();
-  const blocked = await blockedEntityIds(localIds as string[], outboxTable);
+  const local = await table.where("householdId").equals(householdId).toArray();
+  const localById = new Map(local.map((l) => [l.id, l]));
+  const blocked = await blockedEntityIds(
+    local.map((l) => l.id),
+    outboxTable
+  );
 
-  await table.bulkPut(rows);
+  // La regla de § 5 (cabecera del archivo) aplicada de verdad: una fila con
+  // CUALQUIER entrada en el outbox no se pisa con la versión del servidor —
+  // su edición optimista todavía está en camino. Antes el bulkPut era
+  // incondicional y un pull entre la edición y el push revertía el nombre
+  // recién tipeado hasta que el push terminara.
+  const toPut = rows.filter((r) => !blocked.has(r.id));
+  await table.bulkPut(toPut);
 
-  const toPrune = localIds.filter((id) => !fetchedIds.has(id as string) && !blocked.has(id as string));
-  if (toPrune.length) await table.bulkDelete(toPrune);
+  // Doble condición para podar: la foto del servidor no la trae, el outbox
+  // no la bloquea, Y la fila local no es más nueva que el inicio del fetch.
+  // La tercera es la red de seguridad contra la foto vieja: una fila creada
+  // localmente mientras el SELECT viajaba no puede estar en la respuesta
+  // por definición, y borrarla por eso es perder un alta real (el bug de
+  // las subcategorías que "desaparecían"). El lock de `withSyncLock` evita
+  // el solapamiento; esta guarda cubre cualquier camino que no pase por él.
+  const toPrune = local
+    .filter((l) => {
+      if (fetchedIds.has(l.id) || blocked.has(l.id)) return false;
+      const ts = rowTimestamp(l);
+      return ts === null || ts < fetchStartedAt;
+    })
+    .map((l) => l.id);
+  // `Row extends { id: string }`, pero Dexie no reduce `IDType<Row, "id">` a `string` genérico.
+  if (toPrune.length) await table.bulkDelete(toPrune as never[]);
 
-  return { count: rows.length, pruned: toPrune.length };
+  // Señal de novedad para `invalidateAfterPull`: un alta remota (id que no
+  // estaba) o una edición remota (timestamp distinto) también tienen que
+  // re-renderizar la UI — antes solo `prunedTotal` y transactions nuevas
+  // invalidaban, y una categoría creada en otro dispositivo (o restaurada
+  // por este mismo pull tras una poda equivocada) quedaba invisible en
+  // Dexie hasta la próxima novedad "de verdad".
+  const changed =
+    toPrune.length > 0 ||
+    toPut.some((r) => {
+      const prev = localById.get(r.id);
+      if (!prev) return true;
+      const before = rowTimestamp(prev);
+      const after = rowTimestamp(r);
+      return before !== null && after !== null && before !== after;
+    });
+
+  return { count: rows.length, pruned: toPrune.length, changed };
 }
 
-async function refreshCategories(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshCategories(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawCategory>((f, t) => supabase.from("categories").select(CATEGORIES_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<CategoryRow>(db.categories, "categories", householdId, raw.map(categoryFromRow));
+  return commitSimpleTable<CategoryRow>(db.categories, "categories", householdId, raw.map(categoryFromRow), startedAt);
 }
 
-async function refreshTags(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshTags(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawTag>((f, t) => supabase.from("tags").select(TAGS_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<TagRow>(db.tags, "tags", householdId, raw.map(tagFromRow));
+  return commitSimpleTable<TagRow>(db.tags, "tags", householdId, raw.map(tagFromRow), startedAt);
 }
 
-async function refreshPayees(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshPayees(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawPayee>((f, t) => supabase.from("payees").select(PAYEES_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<PayeeRow>(db.payees, "payees", householdId, raw.map(payeeFromRow));
+  return commitSimpleTable<PayeeRow>(db.payees, "payees", householdId, raw.map(payeeFromRow), startedAt);
 }
 
-async function refreshBudgets(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshBudgets(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawBudget>((f, t) => supabase.from("budgets").select(BUDGETS_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<BudgetRow>(db.budgets, "budgets", householdId, raw.map(budgetFromRow));
+  return commitSimpleTable<BudgetRow>(db.budgets, "budgets", householdId, raw.map(budgetFromRow), startedAt);
 }
 
-async function refreshGoals(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshGoals(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawGoal>((f, t) => supabase.from("goals").select(GOALS_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<GoalRow>(db.goals, "goals", householdId, raw.map(goalFromRow));
+  return commitSimpleTable<GoalRow>(db.goals, "goals", householdId, raw.map(goalFromRow), startedAt);
 }
 
-async function refreshRecurringRules(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshRecurringRules(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawRecurringRule>((f, t) => supabase.from("recurring_rules").select(RECURRING_RULES_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<RecurringRuleRow>(db.recurringRules, "recurring_rules", householdId, raw.map(recurringRuleFromRow));
+  return commitSimpleTable<RecurringRuleRow>(db.recurringRules, "recurring_rules", householdId, raw.map(recurringRuleFromRow), startedAt);
 }
 
-async function refreshRules(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshRules(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
+  const startedAt = new Date().toISOString();
   const raw = await fetchPaged<RawRule>((f, t) => supabase.from("rules").select(RULES_COLUMNS).eq("household_id", householdId).order("id").range(f, t));
-  return commitSimpleTable<CategorizationRuleRow>(db.categorizationRules, "rules", householdId, raw.map(ruleFromRow));
+  return commitSimpleTable<CategorizationRuleRow>(db.categorizationRules, "rules", householdId, raw.map(ruleFromRow), startedAt);
 }
 
 // ---------------------------------------------------------------------------
@@ -351,9 +407,14 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
   );
   const toPut = rows.filter((r) => !blocked.has(r.id));
 
-  await withoutOutbox(async () => {
-    if (toPut.length) await db.transactions.bulkPut(toPut);
-  });
+  // Nota: antes esto iba envuelto en `withoutOutbox()`, pero un `bulkPut`
+  // directo sobre la tabla nunca pasa por `outbox.enqueue` (solo los repos
+  // lo llaman) — y el flag de supresión es global al módulo, así que
+  // mantenerlo encendido durante este await hacía que un `create()` real
+  // de OTRO flujo (p. ej. una subcategoría creada justo en ese instante)
+  // se escribiera en Dexie sin entrada de outbox: local-only, invisible
+  // para el servidor, y podada en el pull siguiente.
+  if (toPut.length) await db.transactions.bulkPut(toPut);
 
   // El watermark nunca avanza más allá de la fila bloqueada más vieja de
   // este lote: si avanzara, esa fila jamás se volvería a pedir (su
@@ -389,6 +450,12 @@ export interface PullResult {
   members: number;
   trades: number;
   prunedTotal: number;
+  /**
+   * Cuántas tablas de fetch-completo detectaron novedad real (alta remota,
+   * edición remota por timestamp distinto, o poda). Tercera señal de
+   * `invalidateAfterPull`, junto a `transactions > 0` y `prunedTotal > 0`.
+   */
+  changedTables: number;
 }
 
 // `prunedTotal: 1`, no 0 — `invalidateAfterPull` decide si invalida el
@@ -411,6 +478,7 @@ const PURGE_RECONCILED_RESULT: PullResult = {
   members: 0,
   trades: 0,
   prunedTotal: 1,
+  changedTables: 0,
 };
 
 /**
@@ -428,7 +496,13 @@ const PURGE_RECONCILED_RESULT: PullResult = {
  * ya quedó vacío para este household y el watermark en cero, así que el
  * tick siguiente vuelve a traer lo que haya sobrevivido desde el principio.
  */
-export async function pullFromRemote(householdId: string): Promise<PullResult> {
+export function pullFromRemote(householdId: string): Promise<PullResult> {
+  // Serializado con `drainOutbox` y con cualquier otro pull en vuelo — ver
+  // `sync-mutex.ts` para el solapamiento concreto que esto evita.
+  return withSyncLock(() => doPullFromRemote(householdId));
+}
+
+async function doPullFromRemote(householdId: string): Promise<PullResult> {
   const purgedAt = await refreshHousehold(householdId);
   if (await reconcileRemotePurge(householdId, purgedAt ?? null)) {
     return PURGE_RECONCILED_RESULT;
@@ -457,6 +531,7 @@ export async function pullFromRemote(householdId: string): Promise<PullResult> {
   const trades = await refreshTrades(householdId);
 
   const prunedTotal = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, trades].reduce((sum, r) => sum + r.pruned, 0);
+  const changedTables = [accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules].filter((r) => r.changed).length;
 
   return {
     transactions: tx.count,
@@ -472,5 +547,6 @@ export async function pullFromRemote(householdId: string): Promise<PullResult> {
     members: members.count,
     trades: trades.count,
     prunedTotal,
+    changedTables,
   };
 }

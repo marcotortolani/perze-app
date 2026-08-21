@@ -4,6 +4,7 @@ import { getDb } from "../db/client";
 import { newId, nowIso } from "../repos/ids";
 import { transactionsRepo } from "../repos/transactions-repo";
 import { outbox } from "./outbox";
+import { withSyncLock } from "./sync-mutex";
 import { SYNC_TABLES } from "./sync-config";
 import { detectRevisionConflict } from "./conflict-detection";
 
@@ -47,7 +48,15 @@ function errorMessage(error: unknown): string {
  * de la cola (`markFailed` incrementa `attempts` y queda para el próximo
  * intento, nunca se pierde).
  */
-export async function drainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
+export function drainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
+  // Mismo lock que `pullFromRemote` (`sync-mutex.ts`): un push que corre en
+  // el medio de un pull ajeno puede insertar una fila y borrar su entrada
+  // de outbox mientras el pull todavía compara contra una foto del servidor
+  // anterior al insert — y esa combinación termina podando la fila local.
+  return withSyncLock(() => doDrainOutbox(supabase));
+}
+
+async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
   await outbox.recoverInterrupted();
   const pending = await outbox.listPending();
   let synced = 0;

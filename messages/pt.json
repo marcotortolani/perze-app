@@ -313,23 +313,8 @@
    "credit_line": "Linha de crédito",
    "personal": "Dívida pessoal"
   },
-  "country": {
-   "UY": "Uruguai",
-   "AR": "Argentina",
-   "BR": "Brasil",
-   "US": "Estados Unidos",
-   "MX": "México",
-   "CL": "Chile"
-  },
-  "currency": {
-   "UYU": "Peso uruguaio",
-   "ARS": "Peso argentino",
-   "USD": "Dólar americano",
-   "BRL": "Real brasileiro",
-   "MXN": "Peso mexicano",
-   "CLP": "Peso chileno",
-   "EUR": "Euro"
-  }
+  "searchCountry": "Buscar país…",
+  "searchCurrency": "Buscar moeda…"
  },
  "capture": {
   "close": "Fechar",
@@ -1559,6 +1544,7 @@
   "noQuote": "Sem cotação — toque para inserir manualmente",
   "manualOverride": "Ajuste manual",
   "noProvider": "Sem provedor",
+  "crossProvider": "Cruzado via {pivot}",
   "asOf": "de {date}",
   "today": "hoje",
   "overrideSaved": "Ajuste salvo para {pair}",

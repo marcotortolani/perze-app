@@ -40,6 +40,32 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.43.0 — 22 de agosto de 2026
+
+### Nuevo
+
+- Ya podés elegir cualquier país del mundo al crear tu cuenta o en tu
+  perfil — antes la lista tenía solo seis países. Lo mismo con las
+  monedas: el catálogo ahora cubre prácticamente todas, con buscador.
+- Si cargás un gasto en una moneda sin cambio directo contra la de tu
+  cuenta (por ejemplo euros pagados desde una cuenta en pesos argentinos),
+  la app ahora calcula la conversión sola pasando por el dólar o por tu
+  moneda principal — antes quedaba "sin cotización" hasta que la cargaras
+  a mano. Igual podés ajustar la tasa vos, como siempre.
+
+### Arreglado
+
+- Crear una subcategoría nueva a veces la hacía desaparecer de la lista a
+  los pocos segundos (no había ningún límite de cantidad — era un error de
+  sincronización). Ahora queda guardada bien.
+- Cambiar la cuenta de un gasto ya guardado ahora funciona bien, incluso
+  si la cuenta nueva está en otra moneda: el monto se reconvierte con la
+  tasa correcta. Antes podía quedar mal convertido o directamente no
+  guardarse el cambio.
+- Un cambio hecho desde otro dispositivo (por ejemplo una categoría nueva)
+  ahora aparece en pantalla apenas se sincroniza, sin tener que salir y
+  volver a entrar.
+
 ## 0.42.1 — 18 de agosto de 2026
 
 ### Arreglado

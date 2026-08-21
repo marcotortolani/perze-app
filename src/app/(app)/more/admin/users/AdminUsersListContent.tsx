@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Banner, EmptyState, ErrorState, Skeleton, StatusBadge, usePageHeader } from "@/design-system";
 import { Icon } from "@/design-system/core/Icon";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import { ACCESS_STATUS_BADGE_STATUS, ACCESS_STATUS_MESSAGE_KEY } from "@/lib/reference/access-status";
 import { useAccessRequests } from "@/hooks/use-admin-users";
 import { useOwnAccess } from "@/hooks/use-own-access";
@@ -116,7 +116,7 @@ interface RowProps {
 function UserRow({ user, active, variant, gridColumns, locale, dateFormat, onOpen }: RowProps) {
   const t = useTranslations();
   const label = user.email ?? user.displayName ?? user.profileId;
-  const countryLabel = user.country ? (user.country in COUNTRY_MESSAGE_KEY ? t(COUNTRY_MESSAGE_KEY[user.country as keyof typeof COUNTRY_MESSAGE_KEY]) : user.country) : null;
+  const countryLabel = user.country ? countryDisplayName(user.country, locale) : null;
   const activity = user.lastSeenAt ? formatRelativeDay(locale, new Date(user.lastSeenAt)) : t("adminPage.users.neverConnectedShort");
   const selectionStyle = active ? { background: "var(--selection-surface)", boxShadow: "inset 0 0 0 1px var(--selection-ring)", borderRadius: "var(--radius-card)" } : undefined;
 

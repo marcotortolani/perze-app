@@ -71,6 +71,16 @@ export default function CurrenciesPage() {
 
   const baseCurrency = household?.baseCurrency ?? "UYU";
 
+  // Un par sin cotización directa puede resolver triangulado
+  // (`provider: "cross:<pivote>"`, ver `fxRepo.resolve`) — la etiqueta lo
+  // dice en palabras en vez de mostrar el identificador crudo.
+  const providerLabel = (resolution: FxResolution) =>
+    resolution.source === "manual"
+      ? t("currenciesPage.manualOverride")
+      : resolution.provider?.startsWith("cross:")
+        ? t("currenciesPage.crossProvider", { pivot: resolution.provider.slice("cross:".length) })
+        : (resolution.provider ?? t("currenciesPage.noProvider"));
+
   // D27 — trae los overrides/preferencias vigentes del servidor al entrar
   // a la pantalla: es lo que hace que un override cargado en otro
   // dispositivo (o por otro miembro del household) aparezca acá, en vez
@@ -415,7 +425,7 @@ export default function CurrenciesPage() {
               >
                 <RateRow
                   pair={displayPair}
-                  source={resolution.source === "manual" ? t("currenciesPage.manualOverride") : resolution.provider ?? t("currenciesPage.noProvider")}
+                  source={providerLabel(resolution)}
                   ageLabel={resolution.isStale ? t("currenciesPage.asOf", { date: resolution.asOf ?? "" }) : t("currenciesPage.today")}
                   rate={displayRate}
                   stale={resolution.isStale}
@@ -533,9 +543,15 @@ export default function CurrenciesPage() {
             {addableCurrencies.length === 0 ? (
               <p className="t-body" style={{ color: "var(--text-secondary)", margin: 0 }}>{t("currenciesPage.addCurrencyEmpty")}</p>
             ) : (
-              addableCurrencies.map((c) => (
-                <ListRow key={c.code} label={c.name} meta={c.code} variant="navigation" onClick={() => handlePickNewCurrency(c.code)} />
-              ))
+              // Lo tipeado arriba (código custom) también filtra esta lista:
+              // con el catálogo mundial (~160 monedas) el scroll a ciegas
+              // dejó de escalar, y así "FRA" encuentra el franco CFP sin
+              // pedir un buscador aparte.
+              addableCurrencies
+                .filter((c) => customCode === "" || c.code.includes(customCode) || c.name.toUpperCase().includes(customCode))
+                .map((c) => (
+                  <ListRow key={c.code} label={c.name} meta={c.code} variant="navigation" onClick={() => handlePickNewCurrency(c.code)} />
+                ))
             )}
           </div>
         </div>
@@ -586,7 +602,7 @@ export default function CurrenciesPage() {
                 to={displayTo}
                 rate={displayRate}
                 suggested={displaySuggested}
-                source={editingResolution.source === "manual" ? t("currenciesPage.manualOverride") : (editingResolution.provider ?? t("currenciesPage.noProvider"))}
+                source={providerLabel(editingResolution)}
                 stale={editingResolution.isStale}
                 onChange={(next) => setManualRate(next)}
                 onOpenKeypad={openKeypad}

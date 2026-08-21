@@ -2,7 +2,7 @@ import Dexie from "dexie";
 import { getDb } from "../db/client";
 import type { FxRateRow } from "../db/schema";
 import { type FxRateRecord, type FxResolution, resolveFxRate } from "../fx/resolve";
-import { invertRate, parseRate, type ScaledRate } from "../fx/rate";
+import { crossRates, invertRate, parseRate, type ScaledRate } from "../fx/rate";
 import { nowIso, todayIso } from "./ids";
 
 // `import()` dinámico, no estático: `fx-overrides-repo.ts`/
@@ -311,8 +311,14 @@ export const fxRepo = {
      * extra a los <5s de guardar un gasto.
      */
     liveRecalc?: boolean;
+    /**
+     * Interno — corta la recursión de la resolución cruzada: las patas de
+     * un cross (`base → pivote`, `pivote → quote`) se resuelven con esto en
+     * `true` para que nunca intenten triangular a su vez.
+     */
+    crossDisabled?: boolean;
   }): Promise<FxResolution> {
-    const { householdId, base, quote, date, forceRefresh = false, liveRecalc = false } = params;
+    const { householdId, base, quote, date, forceRefresh = false, liveRecalc = false, crossDisabled = false } = params;
     if (base === quote) {
       return resolveFxRate({ base, quote, date, ratesForPair: [] });
     }
@@ -440,6 +446,45 @@ export const fxRepo = {
       } catch (error) {
         // Sin red o la API falló: se guarda igual sin conversión (needs_fx). Nunca bloquea.
         if (typeof console !== "undefined") console.warn(`[fx] resolve(${base}/${quote}) falló:`, error);
+      }
+    }
+
+    // Resolución CRUZADA — el paso derivado que corre solo cuando la cadena
+    // directa (override > hoy > heredada) terminó en `pending`: ningún
+    // proveedor cotiza el par literal (EUR/ARS es el caso canónico), pero
+    // las dos patas contra un pivote sí existen (EUR/USD por frankfurter,
+    // USD/ARS por dolarapi). La tasa compuesta no es un valor inventado —
+    // es el producto de dos cotizaciones reales, trazable por el
+    // `provider: "cross:<pivote>"` — así que no viola la prohibición del
+    // rate = 1 de `CLAUDE.md`. Pivotes: la moneda base del household
+    // primero (sus pares son los que el household ya trackea), USD después
+    // (el ancla común de dolarapi + frankfurter). Cada pata pasa por esta
+    // misma resolución (override manual y preferencia de quoteKind del par
+    // incluidos), con `crossDisabled` para no triangular en cascada.
+    if (resolution.source === "pending" && !crossDisabled) {
+      const household = await getDb().households.get(householdId);
+      const pivots = [...new Set([household?.baseCurrency, "USD"])].filter((p): p is string => !!p && p !== base && p !== quote);
+      for (const pivot of pivots) {
+        const [toPivot, fromPivot] = await Promise.all([
+          fxRepo.resolve({ householdId, base, quote: pivot, date, forceRefresh, liveRecalc, crossDisabled: true }),
+          fxRepo.resolve({ householdId, base: pivot, quote, date, forceRefresh, liveRecalc, crossDisabled: true }),
+        ]);
+        if (toPivot.rate === null || fromPivot.rate === null) continue;
+        const legs = [toPivot, fromPivot];
+        // La pata más débil manda: si alguna es heredada (o vieja), la
+        // compuesta también lo es — nunca se disfraza de cotización del día.
+        const source = legs.some((l) => l.source === "inherited" || l.isStale) ? "inherited" : legs.some((l) => l.source === "manual") ? "manual" : "api";
+        resolution = {
+          source,
+          rate: crossRates(toPivot.rate, fromPivot.rate),
+          provider: `cross:${pivot}`,
+          quoteKind: fromPivot.quoteKind ?? toPivot.quoteKind,
+          // La fecha efectiva de la compuesta es la de su pata más vieja.
+          asOf: legs.map((l) => l.asOf).filter((a): a is string => a !== null).sort()[0] ?? date,
+          isStale: legs.some((l) => l.isStale),
+          availableQuoteKinds: resolution.availableQuoteKinds,
+        };
+        break;
       }
     }
 

@@ -32,7 +32,7 @@ import { formatAmountCompact } from "@/lib/money/format";
 import { formatDateShort, formatNumericDate, numberLocaleForUiLocale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import { ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import type { Locale } from "@/i18n/formatting";
 import { useHouseholdsList } from "@/hooks/use-households-list";
 import { moveAccountsRepo, type MovePreflight } from "@/lib/repos/move-accounts-repo";
@@ -211,9 +211,7 @@ export function AccountDetailContent({ id }: { id: string }) {
       <div style={{ textAlign: "center" }}>
         <span className="t-caption" style={{ color: "var(--text-muted)" }}>
           {account.name} · {t(ACCOUNT_KIND_MESSAGE_KEY[account.kind])}
-          {account.countryCode && account.countryCode in COUNTRY_MESSAGE_KEY
-            ? ` · ${t(COUNTRY_MESSAGE_KEY[account.countryCode as keyof typeof COUNTRY_MESSAGE_KEY])}`
-            : ""}
+          {account.countryCode ? ` · ${countryDisplayName(account.countryCode, locale)}` : ""}
         </span>
         <div style={{ marginTop: 4 }}>
           <Amount value={money(account.currentBalance, account.currencyCode)} size="hero" fit showSign={false} polarity="neutral" tabular />

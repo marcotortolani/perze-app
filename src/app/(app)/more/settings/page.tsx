@@ -15,7 +15,8 @@ import { useHouseholdMembers } from "@/hooks/use-household-members";
 import { useTransactions } from "@/hooks/use-transactions";
 import { householdsRepo } from "@/lib/repos/households-repo";
 import { changeBaseCurrencyRepo, type BaseCurrencyPreflight } from "@/lib/repos/change-base-currency-repo";
-import { CURRENCIES } from "@/lib/reference/countries-currencies";
+import { useCurrencies } from "@/hooks/use-currencies";
+import { CurrencyCatalogSheet } from "@/components/currency-catalog-sheet";
 import { useNavStore, type FourthTab } from "@/stores/nav-store";
 import { formatNumericDate, numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
 import { useFormatPreferencesStore, type WeekStartPref } from "@/stores/format-preferences-store";
@@ -83,6 +84,9 @@ export default function SettingsPage() {
   const [tabSheetOpen, setTabSheetOpen] = useState(false);
   const [closeDaySheetOpen, setCloseDaySheetOpen] = useState(false);
   const [baseCurrencySheetOpen, setBaseCurrencySheetOpen] = useState(false);
+  // Catálogo real de Supabase, no las 7 estáticas: era el único picker
+  // de moneda que seguía recortado al catálogo viejo.
+  const { data: catalogCurrencies = [] } = useCurrencies();
   const [baseCurrencyConfirm, setBaseCurrencyConfirm] = useState<{ currency: string; preflight: BaseCurrencyPreflight } | null>(null);
   const [applyingBaseCurrency, setApplyingBaseCurrency] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -433,22 +437,16 @@ export default function SettingsPage() {
         </div>
       </Sheet>
 
-      <Sheet open={baseCurrencySheetOpen} title={t(isMultiCurrency ? "settingsPage.baseCurrency" : "settingsPage.yourCurrency")} onClose={() => setBaseCurrencySheetOpen(false)} height={420}>
-        <div className="flex flex-col">
-          <p className="t-body mt-0 mx-0 mb-2 text-text-secondary">{t("settingsPage.baseCurrencyHint")}</p>
-          {CURRENCIES.map((c) => (
-            <ListRow
-              key={c.code}
-              label={c.name}
-              meta={c.code}
-              variant="value"
-              value={c.code === household.baseCurrency ? "✓" : undefined}
-              disabled={saving}
-              onClick={() => handleBaseCurrency(c.code)}
-            />
-          ))}
-        </div>
-      </Sheet>
+      <CurrencyCatalogSheet
+        open={baseCurrencySheetOpen}
+        title={t(isMultiCurrency ? "settingsPage.baseCurrency" : "settingsPage.yourCurrency")}
+        hint={t("settingsPage.baseCurrencyHint")}
+        currencies={catalogCurrencies}
+        selectedCode={household.baseCurrency}
+        disabled={saving}
+        onSelect={handleBaseCurrency}
+        onClose={() => setBaseCurrencySheetOpen(false)}
+      />
 
       <Sheet open={closeDaySheetOpen} title={t("settingsPage.closeDay")} onClose={() => setCloseDaySheetOpen(false)} height={420}>
         <div className="flex flex-col">

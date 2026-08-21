@@ -17,6 +17,7 @@ const EMPTY_RESULT: PullResult = {
   members: 1,
   trades: 0,
   prunedTotal: 0,
+  changedTables: 0,
 };
 
 function seedClient(): QueryClient {
@@ -68,6 +69,14 @@ describe("invalidateAfterPull", () => {
     invalidateAfterPull(client, { ...EMPTY_RESULT, prunedTotal: 1 });
 
     expect(isStale(client, ["accounts", "h1"])).toBe(true);
+  });
+
+  it("invalida el resto del cache cuando una tabla de fetch-completo detectó novedad (alta o edición remota)", () => {
+    const client = seedClient();
+    invalidateAfterPull(client, { ...EMPTY_RESULT, changedTables: 1 });
+
+    expect(isStale(client, ["accounts", "h1"])).toBe(true);
+    expect(isStale(client, ["transactions", "h1", {}])).toBe(true);
   });
 
   it("nunca invalida lo que `pullFromRemote` no toca, ni siquiera cuando hubo cambios", () => {

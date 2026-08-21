@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Icon, IconButton, Sheet } from "@/design-system";
 import { SelectableRow } from "@/design-system/finance/SelectableRow";
-import { COUNTRY_MESSAGE_KEY } from "@/lib/reference/countries-currencies";
+import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import { isDefaultCriteria, type SortDir, type SortField, type StatusFilter, type UsersCriteria } from "./filter-users";
 
 const STATUS_OPTIONS: { value: StatusFilter; labelKey: string }[] = [
@@ -66,6 +66,7 @@ export interface AdminUsersControlBarProps {
  */
 export function AdminUsersControlBar({ criteria, onQueryChange, onStatusChange, onCountryChange, onSortChange, onClear, countries, resultCount, totalCount, showSortPill }: AdminUsersControlBarProps) {
   const t = useTranslations();
+  const locale = useLocale();
   const [countrySheetOpen, setCountrySheetOpen] = useState(false);
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
 
@@ -110,7 +111,7 @@ export function AdminUsersControlBar({ criteria, onQueryChange, onStatusChange, 
         {showCountryPill ? (
           <button type="button" onClick={() => setCountrySheetOpen(true)} style={pillStyle(criteria.country !== null)}>
             <span style={{ fontSize: 13, color: criteria.country ? "var(--text-primary)" : "var(--text-secondary)" }}>
-              {criteria.country ? (criteria.country in COUNTRY_MESSAGE_KEY ? t(COUNTRY_MESSAGE_KEY[criteria.country as keyof typeof COUNTRY_MESSAGE_KEY]) : criteria.country) : t("adminPage.users.filterCountry")}
+              {criteria.country ? countryDisplayName(criteria.country, locale) : t("adminPage.users.filterCountry")}
             </span>
             {criteria.country ? <Icon name="close" size={14} color="var(--text-primary)" /> : null}
           </button>
@@ -148,7 +149,7 @@ export function AdminUsersControlBar({ criteria, onQueryChange, onStatusChange, 
           {countries.map((code) => (
             <SelectableRow
               key={code}
-              label={code in COUNTRY_MESSAGE_KEY ? t(COUNTRY_MESSAGE_KEY[code as keyof typeof COUNTRY_MESSAGE_KEY]) : code}
+              label={countryDisplayName(code, locale)}
               selected={criteria.country === code}
               onChange={() => {
                 onCountryChange(code);
