@@ -24,6 +24,7 @@ export const authEmailCopy = {
     preview: "Tu código de acceso a PERZE",
     title: "Tu código de PERZE",
     body: "Ingresá este código en la app para continuar. Vence en 10 minutos.",
+    copyHint: "Mantené presionado el código para copiarlo — en la app, «Pegar código» lo completa solo.",
     buttonLabel: "O continuá con un click",
     footerSecurity: "Si no pediste este código, podés ignorar este correo — nadie puede entrar a tu cuenta sin él.",
     footerPrivacy:

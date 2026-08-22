@@ -877,7 +877,8 @@
   "exitDemo": "Exit demo",
   "signOutConfirmTitle": "Unsynced changes",
   "signOutUnsyncedWarning": "{count, plural, one {You have # change that hasn't uploaded to the server yet.} other {You have # changes that haven't uploaded to the server yet.}} Signing out now will lose them.",
-  "signOutConfirmAction": "Sign out anyway"
+  "signOutConfirmAction": "Sign out anyway",
+  "faq": "Help"
  },
  "householdSwitcher": {
   "rowLabel": "Household",
@@ -2442,5 +2443,11 @@
   "empty": "No unusual transactions found for now.",
   "item": "You spent noticeably more than usual on {category} on {date}: {amount} vs. your typical {typical}.",
   "seeTransaction": "See transaction"
+ },
+ "faqPage": {
+  "title": "Help",
+  "searchPlaceholder": "Search your question…",
+  "allCategories": "All",
+  "empty": "Nothing matches that search — try another word."
  }
 }

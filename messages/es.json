@@ -877,7 +877,8 @@
   "exitDemo": "Salir del demo",
   "signOutConfirmTitle": "Cambios sin sincronizar",
   "signOutUnsyncedWarning": "{count, plural, one {Tenés # cambio que todavía no se subió al servidor.} other {Tenés # cambios que todavía no se subieron al servidor.}} Si cerrás sesión ahora, se pierden.",
-  "signOutConfirmAction": "Cerrar sesión igual"
+  "signOutConfirmAction": "Cerrar sesión igual",
+  "faq": "Ayuda"
  },
  "householdSwitcher": {
   "rowLabel": "Hogar",
@@ -2442,5 +2443,11 @@
   "empty": "No encontramos movimientos atípicos por ahora.",
   "item": "Gastaste bastante más de lo habitual en {category} el {date}: {amount} vs. tu típico {typical}.",
   "seeTransaction": "Ver movimiento"
+ },
+ "faqPage": {
+  "title": "Ayuda",
+  "searchPlaceholder": "Buscá tu pregunta…",
+  "allCategories": "Todas",
+  "empty": "No encontramos nada con esa búsqueda — probá con otra palabra."
  }
 }

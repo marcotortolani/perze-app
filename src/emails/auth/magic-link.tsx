@@ -45,18 +45,32 @@ export default function MagicLinkEmail() {
       <Text style={{ margin: "0 0 24px", fontSize: 16, lineHeight: "24px", fontFamily: emailTheme.fontStack, color: emailTheme.color.textSecondary }}>
         {copy.body}
       </Text>
+      {/* El código va en su propia caja para que se lea como "esto es lo
+          que hay que copiar" y el long-press lo seleccione entero de un
+          gesto. Un botón "copiar" real acá es imposible — los clientes de
+          mail no ejecutan JavaScript — pero Gmail dibuja su chip "Copiar
+          código" solo cuando detecta el patrón palabra-"código"+dígitos, y
+          iOS lo ofrece sobre el teclado en la app (el input tiene
+          `one-time-code`). El `letter-spacing` es solo visual: copiar no
+          arrastra espacios. */}
       <Text
         style={{
-          margin: "0 0 24px",
+          margin: "0 0 8px",
+          padding: "16px 0",
           fontSize: 36,
           fontWeight: 600,
           letterSpacing: "8px",
           textAlign: "center",
           fontFamily: emailTheme.fontStackMono,
           color: emailTheme.color.textPrimary,
+          backgroundColor: emailTheme.color.surface2,
+          borderRadius: emailTheme.radius.input,
         }}
       >
         {"{{ .Token }}"}
+      </Text>
+      <Text style={{ margin: "0 0 24px", fontSize: 13, lineHeight: "18px", textAlign: "center", fontFamily: emailTheme.fontStack, color: emailTheme.color.textMuted }}>
+        {copy.copyHint}
       </Text>
       <EmailButton href={`${siteUrl}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/onboarding`}>{copy.buttonLabel}</EmailButton>
       <Hr style={{ margin: "24px 0", borderColor: emailTheme.color.border }} />

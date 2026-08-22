@@ -38,7 +38,7 @@ export function OtpInput({ length = 6, value, onChange, invalid = false, disable
   const applyPasted = (raw: string) => {
     const pasted = raw.replace(/\D/g, "").slice(0, length);
     if (!pasted) return;
-    onChange(pasted.padEnd(length, "").slice(0, length).trimEnd());
+    onChange(pasted);
     refs.current[Math.min(pasted.length, length - 1)]?.focus();
   };
 

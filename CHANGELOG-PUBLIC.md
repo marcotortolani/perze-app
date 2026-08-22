@@ -40,6 +40,21 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.44.0 — 22 de agosto de 2026
+
+### Nuevo
+
+- Sección de **Ayuda** en Más: preguntas frecuentes con buscador, para
+  resolver dudas puntuales — cómo cargar un gasto en otra moneda, cómo
+  crear una tarjeta que compra en pesos y en dólares, cómo pagarla, qué
+  significa "sin cotización", y más.
+
+### Mejorado
+
+- El mail con el código de acceso ahora muestra el código en un recuadro
+  fácil de copiar con mantener presionado, y te recuerda que en la app el
+  botón "Pegar código" lo completa solo.
+
 ## 0.43.0 — 22 de agosto de 2026
 
 ### Nuevo

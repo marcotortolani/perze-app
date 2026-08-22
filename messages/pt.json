@@ -877,7 +877,8 @@
   "exitDemo": "Sair do demo",
   "signOutConfirmTitle": "Alterações não sincronizadas",
   "signOutUnsyncedWarning": "{count, plural, one {Você tem # alteração que ainda não foi enviada ao servidor.} other {Você tem # alterações que ainda não foram enviadas ao servidor.}} Se sair agora, elas se perdem.",
-  "signOutConfirmAction": "Sair mesmo assim"
+  "signOutConfirmAction": "Sair mesmo assim",
+  "faq": "Ajuda"
  },
  "householdSwitcher": {
   "rowLabel": "Lar",
@@ -2442,5 +2443,11 @@
   "empty": "Não encontramos lançamentos atípicos por enquanto.",
   "item": "Você gastou bem mais do que o habitual em {category} em {date}: {amount} vs. seu típico {typical}.",
   "seeTransaction": "Ver lançamento"
+ },
+ "faqPage": {
+  "title": "Ajuda",
+  "searchPlaceholder": "Busque sua pergunta…",
+  "allCategories": "Todas",
+  "empty": "Nada corresponde a essa busca — tente outra palavra."
  }
 }

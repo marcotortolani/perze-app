@@ -84,8 +84,13 @@
                               Vence en 10 minutos.
                             </p>
                             <p
-                              style="font-size:36px;line-height:24px;margin:0 0 24px;font-weight:600;letter-spacing:8px;text-align:center;font-family:&#x27;SF Mono&#x27;, Consolas, &#x27;Liberation Mono&#x27;, Menlo, monospace;color:#131315;margin-top:0;margin-right:0;margin-bottom:24px;margin-left:0">
+                              style="font-size:36px;line-height:24px;margin:0 0 8px;padding:16px 0;font-weight:600;letter-spacing:8px;text-align:center;font-family:&#x27;SF Mono&#x27;, Consolas, &#x27;Liberation Mono&#x27;, Menlo, monospace;color:#131315;background-color:#F5F5F4;border-radius:14px;margin-top:0;margin-right:0;margin-bottom:8px;margin-left:0">
                               {{ .Token }}
+                            </p>
+                            <p
+                              style="font-size:13px;line-height:18px;margin:0 0 24px;text-align:center;font-family:Inter, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, Roboto, Helvetica, Arial, sans-serif;color:#6B6B71;margin-top:0;margin-right:0;margin-bottom:24px;margin-left:0">
+                              Mantené presionado el código para copiarlo — en la
+                              app, «Pegar código» lo completa solo.
                             </p>
                             <a
                               href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=email&amp;next=/onboarding"

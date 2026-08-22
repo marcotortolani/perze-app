@@ -6,6 +6,49 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.44.0] — 2026-08-22
+
+### Ayuda (FAQs), mail de OTP copiable e idea de acompañamiento guiado
+
+#### Agregado
+
+- **Más → Ayuda** (`/more/faq`): preguntas frecuentes con buscador rankeado
+  y chips de categoría. Mismo par de piezas que Novedades: `FAQ.md` en la
+  raíz (contenido solo en español, reglas de edición dentro del propio
+  archivo, ~21 preguntas iniciales — carga básica y multi-moneda, cuentas,
+  tarjeta multimoneda por grupo, pago de tarjeta, moneda base, overrides y
+  cotización cruzada, `needs_fx`, categorías, tags, módulos, PIN, familia,
+  export, PWA), parser de línea `src/lib/faq/parse-faq.ts` (categorías
+  `##`, preguntas `###`, párrafos/listas, línea `Buscar:` de sinónimos
+  invisibles; con test contra el archivo real), page server que lee y
+  parsea + `FaqContent` cliente. Búsqueda con `normalize`/`scoreMatch` de
+  `lib/search/rank` (pregunta > keywords ×0,9 > cuerpo ×0,5); pregunta →
+  respuesta en `Sheet` (patrón de `/more/about`, cero componentes nuevos).
+  Entrada de menú en Sistema con claves `morePage.faq`/`faqPage.*` en los
+  tres idiomas.
+- `docs/idea-acompanamiento-guiado.md` — registro de la idea (sin diseño
+  ni plan) de guiar al usuario en los umbrales de complejidad: preguntas
+  en el momento de crear cuenta/tarjeta ("¿maneja varias monedas?" → la
+  respuesta elige el camino), primer gasto en moneda nueva, primer cierre
+  de tarjeta. Piezas existentes anotadas (`ContextualTooltip` L5, flags de
+  progresividad, slugs de FAQ como ancla de deep-link).
+
+#### Mejorado
+
+- **Mail del código OTP** (`src/emails/auth/magic-link.tsx`): el código va
+  en su propia caja (surface-2, radio de input) con la instrucción
+  "Mantené presionado el código para copiarlo — en la app, «Pegar código»
+  lo completa solo". Un botón de copiar real es imposible en un mail (sin
+  JS no hay portapapeles); la caja + el patrón palabra-"código"+dígitos
+  favorecen el chip "Copiar código" que Gmail dibuja solo, y el input de
+  la app ya tenía `one-time-code` (sugerencia de iOS sobre el teclado),
+  paste nativo distribuido y botón "Pegar código". Plantillas re-exportadas
+  (`pnpm email:export`) — **pendiente pegar el HTML nuevo de
+  `supabase/templates/magic_link.html` en el Dashboard** (Authentication →
+  Emails; `config push` lo rechaza en plan free).
+- `OtpInput.applyPasted`: eliminada la cadena muerta
+  `padEnd("").slice().trimEnd()` (equivalía a `onChange(pasted)`).
+
 ## [0.43.0] — 2026-08-22
 
 ### Cobertura mundial, FX cruzado, edición de cuenta y fix de la poda de sync

@@ -208,6 +208,7 @@ export default function MorePage() {
                 <ListRow icon="install" label={t("settingsPage.install")} disabled={installing} onClick={handleInstall} />
               ) : null}
               <ListRow icon="install" label={t("morePage.dataAndBackup")} onClick={() => router.push("/more/data")} />
+              <ListRow icon="books" label={t("morePage.faq")} onClick={() => router.push("/more/faq")} />
               <ListRow icon="mail" label={t("morePage.about")} onClick={() => router.push("/more/about")} />
               {/* El panel del operador vive DENTRO de Sistema, no en una
                   tarjeta suelta debajo: es una sección de sistema más, y
