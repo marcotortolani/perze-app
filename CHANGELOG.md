@@ -6,6 +6,56 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.0] — 2026-08-23
+
+### Panel de admin: eliminar usuarios no aprobados
+
+Antes no existía ningún camino que borrara nada de `auth.users`: un
+usuario `rejected` conservaba su fila, su perfil y sus datos para siempre
+— la lista del operador acumulaba usuarios de prueba sin salida. Ahora el
+operador puede eliminarlos de verdad, con el diseño de tres piezas que la
+arquitectura del repo permite:
+
+#### Agregado
+
+- **RPC `admin_purge_user(target_id)`**
+  (`20260823090000_admin_purge_user.sql`): todas las guardas
+  (`is_app_admin`, nunca self, nunca otro operador, **nunca un
+  `approved`** — a un aprobado primero se lo deshabilita/rechaza —, nunca
+  alguien que comparte hogar con otra persona) y todo el borrado de
+  `public.*`: purge completo de sus households (los 7 pasos del purge
+  existente), estructura que ese purge excluye (`household_invites`,
+  `household_members`, `households`, con `profiles.default_household_id` a
+  NULL antes), restos por perfil (`push_subscriptions`,
+  `profile_notification_preferences`, `visibility_grants`), y referencias
+  nullable a NULL (`audit_log.actor_id`, `households.created_by`,
+  `household_invites.accepted_by`, `profiles.access_reviewed_by` con el
+  GUC del trigger de protección). Excepción consciente: el `audit_log` de
+  un household que deja de existir se borra con él (append-only aplica a
+  households vivos; sin esto la FK bloquea el DELETE).
+- Para no duplicar el orden-de-FK, `purge_household_step()` se factorizó:
+  el cuerpo vive en `purge_household_data_step()` (sin gate, con EXECUTE
+  revocado a `authenticated` — solo alcanzable vía los dos wrappers
+  DEFINER) y el wrapper original conserva firma, gate y comportamiento.
+- **Edge Function `delete-user`**: fase 1 llama la RPC con el JWT del
+  operador; solo si terminó bien, fase 2 hace `auth.admin.deleteUser()`
+  con `service_role` (el CASCADE `profiles → auth.users` se lleva perfil y
+  `summary_sends`). Sin CORS a propósito, mismo criterio E13 que
+  `send-push`. Deployada.
+- **Route handler `/api/admin/delete-user`** (patrón calcado de
+  `notify-app-update`): valida sesión + `is_app_admin` y reenvía el access
+  token del operador — nunca `service_role` en el bundle. Los mensajes de
+  las guardas (403/400) se propagan al panel; el resto queda opaco.
+- **UI en la ficha del usuario** (`AdminUserDetailContent`): acción
+  "Eliminar usuario…" solo para no-admin con estado
+  `pending`/`rejected`/`disabled`. Excepción deliberada al patrón
+  "reversible, no confirmable": es irreversible, así que va con Sheet de
+  confirmación explícita en vez de toast con Deshacer. `adminRepo` gana
+  `deleteUser()`; claves `adminPage.users.delete*` en los tres idiomas.
+- Efecto documentado: el email eliminado puede volver a registrarse y
+  entra como `pending` nuevo — el "ban" sigue siendo `rejected` sin
+  eliminar.
+
 ## [0.44.0] — 2026-08-22
 
 ### Ayuda (FAQs), mail de OTP copiable e idea de acompañamiento guiado

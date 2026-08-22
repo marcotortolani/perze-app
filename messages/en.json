@@ -960,7 +960,13 @@
     "roleAdmin": "Instance operator",
     "adminLocked": "They're an instance operator: their access is changed from the database, not from here.",
     "profileId": "Profile ID"
-   }
+   },
+   "delete": "Delete user…",
+   "deleteConfirmTitle": "Delete permanently",
+   "deleteConfirmBody": "This removes {label} entirely: their access, their profile and any data they created. This cannot be undone. If they sign up again with the same email, they start over as a new pending user.",
+   "deleteConfirmAction": "Delete permanently",
+   "deleted": "User deleted.",
+   "deleteError": "Couldn't delete the user. Try again."
   },
   "metricsSectionTitle": "Metrics",
   "totalUsers": "Total users",

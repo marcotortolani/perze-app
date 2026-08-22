@@ -76,4 +76,26 @@ export const adminRepo = {
     const { error } = await supabase.rpc("admin_set_access_status", { target_id: profileId, new_status: status });
     if (error) throw error;
   },
+
+  /**
+   * Eliminación DEFINITIVA de un usuario no aprobado — la única acción del
+   * panel que no es una RPC directa: pasa por `/api/admin/delete-user` →
+   * Edge Function `delete-user`, porque borrar de `auth.users` exige
+   * `service_role` y eso solo vive en una Edge Function. Las guardas
+   * reales (nunca un `approved`, nunca otro operador, nunca alguien que
+   * comparte hogar) viven en la RPC `admin_purge_user` del otro lado; los
+   * mensajes de esas guardas llegan acá como `Error.message` para que el
+   * panel los muestre tal cual.
+   */
+  async deleteUser(profileId: string): Promise<void> {
+    const res = await fetch("/api/admin/delete-user", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profileId }),
+    });
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null)) as { message?: string } | null;
+      throw new Error(detail?.message ?? "delete_failed");
+    }
+  },
 };

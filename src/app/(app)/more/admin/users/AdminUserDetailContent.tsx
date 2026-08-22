@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, IconButton, ListRow, Skeleton, StatusBadge } from "@/design-system";
+import { Button, EmptyState, IconButton, ListRow, Sheet, Skeleton, StatusBadge } from "@/design-system";
 import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import { ACCESS_STATUS_BADGE_STATUS, ACCESS_STATUS_MESSAGE_KEY, ACCESS_STATUS_NEXT_ACTION, ACCESS_STATUS_TOAST_KEY } from "@/lib/reference/access-status";
 import { ACCESS_REQUESTS_KEY, useAccessRequest, useInvalidateAdmin } from "@/hooks/use-admin-users";
@@ -34,6 +34,7 @@ export function AdminUserDetailContent({ id, onClose }: { id: string; onClose?: 
   const queryClient = useQueryClient();
   const invalidateAdmin = useInvalidateAdmin();
   const [acting, setActing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const { data: user, isLoading } = useAccessRequest(id, true);
 
@@ -79,6 +80,34 @@ export function AdminUserDetailContent({ id, onClose }: { id: string; onClose?: 
         },
       },
     });
+  };
+
+  /**
+   * Excepción deliberada al "reversible, no confirmable" de `applyStatus`:
+   * esto borra `auth.users` + todos los datos — no hay Deshacer posible,
+   * así que va con confirmación explícita en un Sheet. Las guardas reales
+   * (nunca un aprobado, nunca otro operador, nunca alguien que comparte
+   * hogar) viven en la RPC `admin_purge_user`; si rechazan, su mensaje
+   * llega acá y se muestra tal cual.
+   */
+  const applyDelete = async (target: AccessRequest) => {
+    if (acting) return;
+    setActing(true);
+    try {
+      await adminRepo.deleteUser(target.profileId);
+    } catch (error) {
+      const message = error instanceof Error && error.message !== "delete_failed" ? error.message : t("adminPage.users.deleteError");
+      toast.error(message);
+      setActing(false);
+      return;
+    }
+    setConfirmingDelete(false);
+    setActing(false);
+    queryClient.setQueryData<AccessRequest[]>(ACCESS_REQUESTS_KEY, (prev) => prev?.filter((u) => u.profileId !== target.profileId));
+    invalidateAdmin();
+    toast(t("adminPage.users.deleted"));
+    if (onClose) onClose();
+    else router.back();
   };
 
   if (isLoading) {
@@ -155,6 +184,35 @@ export function AdminUserDetailContent({ id, onClose }: { id: string; onClose?: 
           {t(nextAction.labelKey as Parameters<typeof t>[0])}
         </Button>
       ) : null}
+
+      {/* Solo para no aprobados (pending/rejected/disabled): eliminar de
+          verdad — limpia la lista y la base de un usuario de prueba. A un
+          aprobado la RPC lo rechaza igual; no dibujar el botón evita
+          ofrecer algo que va a fallar. */}
+      {!user.isAppAdmin && user.accessStatus !== "approved" ? (
+        <button
+          type="button"
+          disabled={acting}
+          onClick={() => setConfirmingDelete(true)}
+          style={{ background: "none", border: 0, padding: "4px 8px", alignSelf: "center", cursor: acting ? "default" : "pointer", color: "var(--critical)", fontFamily: "var(--font-sans)", fontSize: 14, fontWeight: 600 }}
+        >
+          {t("adminPage.users.delete")}
+        </button>
+      ) : null}
+
+      <Sheet open={confirmingDelete} title={t("adminPage.users.deleteConfirmTitle")} onClose={() => setConfirmingDelete(false)} height="auto">
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: 8 }}>
+          <p className="t-body" style={{ margin: 0, lineHeight: 1.5, color: "var(--text-secondary)" }}>
+            {t("adminPage.users.deleteConfirmBody", { label })}
+          </p>
+          <Button variant="danger" disabled={acting} onClick={() => applyDelete(user)}>
+            {t("adminPage.users.deleteConfirmAction")}
+          </Button>
+          <Button variant="secondary" disabled={acting} onClick={() => setConfirmingDelete(false)}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      </Sheet>
     </div>
   );
 }

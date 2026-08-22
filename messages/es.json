@@ -960,7 +960,13 @@
     "roleAdmin": "Operador de la instancia",
     "adminLocked": "Es operador de la instancia: su acceso se cambia desde la base de datos, no desde acá.",
     "profileId": "ID de perfil"
-   }
+   },
+   "delete": "Eliminar usuario…",
+   "deleteConfirmTitle": "Eliminar definitivamente",
+   "deleteConfirmBody": "Se elimina {label} por completo: su acceso, su perfil y todos los datos que haya cargado. Esta acción no se puede deshacer. Si vuelve a registrarse con el mismo email, entra como un usuario nuevo pendiente de aprobación.",
+   "deleteConfirmAction": "Eliminar definitivamente",
+   "deleted": "Usuario eliminado.",
+   "deleteError": "No se pudo eliminar el usuario. Probá de nuevo."
   },
   "metricsSectionTitle": "Métricas",
   "totalUsers": "Usuarios totales",

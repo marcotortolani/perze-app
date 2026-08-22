@@ -960,7 +960,13 @@
     "roleAdmin": "Operador da instância",
     "adminLocked": "É operador da instância: o acesso dele se muda pelo banco de dados, não por aqui.",
     "profileId": "ID do perfil"
-   }
+   },
+   "delete": "Excluir usuário…",
+   "deleteConfirmTitle": "Excluir definitivamente",
+   "deleteConfirmBody": "Remove {label} por completo: o acesso, o perfil e todos os dados que tenha criado. Esta ação não pode ser desfeita. Se se cadastrar de novo com o mesmo e-mail, entra como um usuário novo pendente de aprovação.",
+   "deleteConfirmAction": "Excluir definitivamente",
+   "deleted": "Usuário excluído.",
+   "deleteError": "Não foi possível excluir o usuário. Tente de novo."
   },
   "metricsSectionTitle": "Métricas",
   "totalUsers": "Usuários totais",
