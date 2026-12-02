@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.49.2] — 2026-12-02
+
+### Radar de categorías en SVG propio, fuera recharts (PERF-02)
+
+- `CategoryRadarChart` reescrito en SVG con el patrón de `LineChart`: geometría
+  pura en `radar-geometry.ts` (radio que se adapta a etiquetas largas, recorte
+  a 14 caracteres con `<title>`), dibujo 1:1 (máx. 320 px, etiquetas de 11 px),
+  markers de 10 px y tooltip táctil que no tapa la etiqueta del eje.
+- `recharts` eliminado de `package.json` y del lockfile (decisión de Marco:
+  gráficos sin librerías).
+- First-load (suma de `firstLoadChunkPaths`, gzip): `/` 720 → 629 KB,
+  `/transactions` 740 → 648 KB, `/add` 671 → 580 KB.
+- Sin toggle de tabla: el radar no vive dentro de `ChartCard` (pendiente aparte).
+
 ## [0.49.1] — 2026-12-02
 
 ### Precache del SW sin splash de iOS ni `/dev` (PERF-05)
