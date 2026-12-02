@@ -251,7 +251,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
       // también aloja el calendario, que quiere más ancho — y hacer que el
       // grid cambie de geometría según el ocupante daría un salto al abrir un
       // movimiento desde el calendario. Mismo criterio que ya está escrito en
-      // `(app)/layout.tsx` sobre el ancho de lectura de cada pantalla.
+      // `(app)/app-shell.tsx` sobre el ancho de lectura de cada pantalla.
       <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingTop: 16, paddingBottom: 24, maxWidth: 420 }}>
       <div style={{ textAlign: "center" }}>
         {/* Lo que te cobraron, en la moneda en que te lo cobraron. Va ARRIBA

@@ -346,7 +346,7 @@ export function AdminUsersListContent({ activeId }: { activeId: string | undefin
       {/* `pb-[...]`: espacio real al final para que el FAB del shell no tape
           la última fila — mismo patrón que `AccountsListContent`/
           `TransactionsListContent`, obligatorio en toda pantalla listada en
-          `OWN_SCROLLER_ROUTES` (ver `(app)/layout.tsx`). */}
+          `OWN_SCROLLER_ROUTES` (ver `(app)/app-shell.tsx`). */}
       <div ref={scrollerRefCallback} className="pb-[calc(var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right" style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
         {showBanner ? (
           <Banner

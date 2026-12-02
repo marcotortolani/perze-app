@@ -93,7 +93,7 @@ function NewTradeForm({ portfolioId, prefillInstrumentId, prefillKind, prefillLo
   // Labels ya resueltos, no un mapa de claves-string: `t()` exige una
   // clave literal conocida en build-time (`NamespacedMessageKeys`) — un
   // `Record<Kind, string>` de claves y un `t(map[kind])` posterior pierde
-  // ese chequeo. Igual que `scopeLabels` en `(app)/layout.tsx`.
+  // ese chequeo. Igual que `scopeLabels` en `(app)/app-shell.tsx`.
   const KIND_LABEL: Record<(typeof KINDS)[number], string> = {
     buy: t("newTradePage.buy"),
     sell: t("newTradePage.sell"),

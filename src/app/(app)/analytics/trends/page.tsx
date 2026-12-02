@@ -8,7 +8,7 @@ import { NeedsFxBanner, Skeleton, StatTile, usePageHeader } from "@/design-syste
 // C15/auditoría: importar `BarChart` directo de su archivo (no del barrel
 // `@/design-system`, que re-exporta los 13 componentes de charts juntos)
 // y diferirlo con `next/dynamic` — así su código queda en un chunk propio
-// de esta ruta, no en el chunk compartido de `(app)/layout.tsx`.
+// de esta ruta, no en el chunk compartido de `(app)/app-shell.tsx`.
 const BarChart = dynamic(() => import("@/design-system/charts/BarChart").then((m) => m.BarChart), { ssr: false });
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useTransactions } from "@/hooks/use-transactions";

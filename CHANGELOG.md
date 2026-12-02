@@ -6,6 +6,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.49.4] — 2026-12-02
+
+### i18n: mensajes por segmento, no el catálogo entero (PERF-04, fase 1)
+
+- `IntlBoundary` ya no serializa `getMessages()` completo: manda solo las rutas
+  del mapa `SEGMENT_MESSAGES` (`src/i18n/segment-messages.ts`) para `root`, y
+  los segmentos `onboarding` y `(app)` suman las suyas con
+  `SegmentIntlProvider` + `SegmentIntlMerge` (un provider anidado reemplaza,
+  no fusiona, así que se fusiona del lado cliente con `useMessages()`).
+- `(app)/layout.tsx` pasa a ser layout de servidor; el shell cliente se movió
+  tal cual a `(app)/app-shell.tsx`.
+- Test de cobertura con la API de TypeScript: falla si una clave usada por un
+  archivo de un segmento no está en su mapa ni en el de sus ancestros, si una
+  ruta del mapa no existe o si un hijo repite lo del padre.
+- HTML (ES, demo, gzip): `/add` 37,6 → 15,9 KB, `/start` 39,6 → 17,9 KB,
+  `/onboarding/welcome` 38,5 → 19,4 KB. `/` sin cambio (fase 2 a decidir).
+
 ## [0.49.3] — 2026-12-02
 
 ### motion con LazyMotion (PERF-03)

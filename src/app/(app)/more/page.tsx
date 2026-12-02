@@ -118,7 +118,7 @@ export default function MorePage() {
     {/* `scroll-fade-bottom`: esta pantalla pasa a manejar su propio scroll
         (antes dependía del `<main>` compartido del shell) para tener el
         mismo fade de `/accounts` — sumada a `OWN_SCROLLER_ROUTES` en
-        `(app)/layout.tsx`. */}
+        `(app)/app-shell.tsx`. */}
     <div className="scroll-fade-bottom" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px", height: "100%", minHeight: 0 } as CSSProperties}>
       <div
         ref={scrollerRef}
@@ -145,7 +145,7 @@ export default function MorePage() {
           Se oculta por CSS (`lg:hidden`) y no con `useIsDesktop()`: ese hook
           devuelve `false` en el snapshot de servidor, así que habría un frame
           con la lista larga antes de hidratar. Mismo criterio que el
-          `hidden lg:flex` con el que `(app)/layout.tsx` oculta el sidebar. */}
+          `hidden lg:flex` con el que `(app)/app-shell.tsx` oculta el sidebar. */}
       <div className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: 20 }}>
         {/* `display` por clase y no inline: un `style={{display:"flex"}}`
             le gana por especificidad a `lg:hidden` y la columna no se

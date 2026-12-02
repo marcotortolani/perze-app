@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.49.4 — 2 de diciembre de 2026
+
+- Cargar un gasto y la bienvenida abren más rápido: esas páginas pesan menos de la mitad.
+
 ## 0.49.2 — 2 de diciembre de 2026
 
 - La app abre más rápido: cada pantalla descarga unos 90 KB menos.

@@ -27,7 +27,7 @@ const SLIDES = ["one", "two", "three"] as const;
 /**
  * A1 — welcome, fuera del camino crítico. Se ofrece una sola vez, solo si
  * la app se abre sin sesión y sin household todavía (ver el gate en
- * `(app)/layout.tsx`).
+ * `(app)/app-shell.tsx`).
  *
  * Tres slides deslizables (`docs/03-prompts-wireframes.md` A1, y los tres
  * puntos del mockup en `docs/design/bloque-a-onboarding.html`). El botón

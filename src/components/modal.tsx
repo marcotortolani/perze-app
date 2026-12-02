@@ -35,7 +35,7 @@ export function useModalClose(): () => void {
  *
  * `background: var(--page)` es a propósito, aunque algunas pantallas
  * envueltas (las que usan `ScreenShell`) ya pintan la suya propia: sin
- * esto acá, una pantalla que vive normalmente DENTRO de `(app)/layout.tsx`
+ * esto acá, una pantalla que vive normalmente DENTRO de `(app)/app-shell.tsx`
  * (como los detalles de movimiento/cuenta, sin `ScreenShell` porque asumen
  * el fondo del shell) queda transparente al interceptarse — en mobile,
  * `children` y `detail` se apilan en el mismo DOM (`transactions/layout.tsx`,
@@ -60,13 +60,13 @@ export function useModalClose(): () => void {
  *
  * `contained`: esas mismas pantallas (sin `ScreenShell`) tampoco traen su
  * propio padding lateral ni el ancho máximo centrado que les da
- * `(app)/layout.tsx` normalmente — interceptadas sin esto quedaban
+ * `(app)/app-shell.tsx` normalmente — interceptadas sin esto quedaban
  * pegadas borde a borde, ocupando el 100% del viewport sin control. Las
  * que sí usan `ScreenShell` (`/add`, `/accounts/new`) ya se centran solas
  * y quedan con `contained` en false (default) para no duplicar el padding.
  *
  * `contained` también dibuja su propio botón de volver: el `AppHeader`
- * único del shell (`(app)/layout.tsx`) queda tapado debajo de este overlay
+ * único del shell (`(app)/app-shell.tsx`) queda tapado debajo de este overlay
  * (`z-index: 50`), así que las pantallas de detalle interceptadas —que
  * registran su `onBack` ahí vía `usePageHeader`, asumiendo que ese header
  * siempre está visible— quedaban sin ninguna forma de volver en mobile

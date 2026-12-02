@@ -128,7 +128,7 @@ function NavButton({
 
 /**
  * Navegación de escritorio — a partir de 1024px (`lg`) reemplaza la
- * `TabBar` inferior, que queda oculta (ver `(app)/layout.tsx`). El FAB deja
+ * `TabBar` inferior, que queda oculta (ver `(app)/app-shell.tsx`). El FAB deja
  * de tener sentido como elemento flotante en un layout de escritorio: acá
  * es un botón normal, primero en la lista. La visibilidad (`hidden lg:flex`)
  * la decide quien lo usa vía `className` — este componente no fija `display`.

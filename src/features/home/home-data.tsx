@@ -175,7 +175,7 @@ export function useHomeDataState(): HomeDataState {
     return map;
   }, [transactionTagLinks, tagById]);
   // El switch Personal/Compartido/Todo del header (`AppHeader`, montado en
-  // `(app)/layout.tsx`) filtraba nada hasta acá — se pintaba, cambiaba el
+  // `(app)/app-shell.tsx`) filtraba nada hasta acá — se pintaba, cambiaba el
   // store, pero ningún cálculo del dashboard lo leía. `scopedAccounts`
   // filtra por `visibility` (`match-scope.ts`) y `scopedTransactions` sigue
   // pertenece por `accountId`/`counterAccountId` — todo lo que se muestra

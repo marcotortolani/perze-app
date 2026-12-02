@@ -14,7 +14,7 @@ import { BACKGROUND_REFRESH_MS } from "@/lib/prices/refresh-cadence";
  * a `/investments` después de un rato mostraba el cache tal cual quedó al
  * salir, aunque hubieran pasado horas.
  *
- * Montado una sola vez en `(app)/layout.tsx` (todo el shell autenticado).
+ * Montado una sola vez en `(app)/app-shell.tsx` (todo el shell autenticado).
  * Escribe SOLO en el store persistido (`useInstrumentPricesStore`), nunca
  * en el cache de `useLatestPrices` — cada pantalla arma su query key con
  * un subconjunto distinto de instrumentIds (tenidos vs. todo el catálogo),
