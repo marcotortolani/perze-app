@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.46.3 — 2 de diciembre de 2026
+
+- Con el bloqueo por PIN activo, los detalles de la carga rápida ya no
+  muestran los saldos de tus cuentas, ni ofrecen cuentas archivadas.
+
 ## 0.46.2 — 2 de diciembre de 2026
 
 - Descartar un cambio pendiente de sincronizar ya no lo sube igual por
