@@ -39,6 +39,7 @@ import { lastUsedAccount } from "@/lib/analytics/account-usage";
 import { currencyAfterAccountChange, currencyForAccount } from "./account-currency";
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
+import { useSaveGuard } from "./use-save-guard";
 
 type Step = "amount" | "category";
 type SheetKind = "none" | "account" | "counterAccount" | "currency" | "details" | "voice";
@@ -328,6 +329,12 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     });
   };
 
+  // Un solo guardado a la vez (chip + botón comparten la guardia). Si falla,
+  // el aviso propone la salida y NO se toca el borrador: ni reset ni cierre.
+  const runSave = useSaveGuard(() => {
+    toast.error(t("capture.saveFailed"));
+  });
+
   const handleAfterSaveComplete = () => {
     if (draft.burstMode) {
       resetForBurst();
@@ -377,8 +384,13 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
           setStep("category");
           return;
         }
-        await doSave();
+        // `runSave` devuelve false si falló (ya avisó) o si había otro
+        // guardado en curso: en ambos casos tiene que lanzar para que el
+        // botón vuelva a idle en vez de animar un éxito que no ocurrió.
+        if (!(await runSave(doSave))) throw new Error("save-not-completed");
       }}
+      // El toast ya salió desde `runSave`; evita relanzar al handler del clic.
+      onError={() => undefined}
       onComplete={handleAfterSaveComplete}
     >
       {step === "amount" && draft.kind !== "transfer" && !draft.categoryId ? t("capture.next") : t("capture.save")}
@@ -459,8 +471,9 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
             // Mismo gate que el botón "Guardar" — el atajo rápido no puede
             // saltearse el bloqueo de saldo insuficiente.
             if (expenseInsufficientFunds()) return;
-            await doSave();
-            handleAfterSaveComplete();
+            // Sin `await` directo a `doSave`: la guardia evita el doble
+            // guardado por doble tap y atrapa la falla (REC-03 / UX-05).
+            if (await runSave(doSave)) handleAfterSaveComplete();
           }}
           onOpenCategoryPicker={() => setStep("category")}
           onOpenDetails={() => setSheet("details")}

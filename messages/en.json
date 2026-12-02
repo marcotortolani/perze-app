@@ -356,6 +356,7 @@
   "save": "Save",
   "savedPendingFx": "Saved without an exchange rate — it'll resolve once you're back online.",
   "saved": "Transaction saved",
+  "saveFailed": "Could not save. Tap Save to try again; what you entered is still here.",
   "undo": "Undo",
   "accountPicker": {
    "sourceTitle": "Choose account",

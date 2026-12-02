@@ -356,6 +356,7 @@
   "save": "Guardar",
   "savedPendingFx": "Guardado sin tipo de cambio — se resuelve solo al reconectar.",
   "saved": "Movimiento guardado",
+  "saveFailed": "No se pudo guardar. Tocá Guardar para reintentar; lo que cargaste sigue acá.",
   "undo": "Deshacer",
   "accountPicker": {
    "sourceTitle": "Elegir cuenta",

@@ -6,6 +6,24 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.46.4] — 2026-12-02
+
+### Doble tap en un chip de categoría guardaba el gasto dos veces (REC-03 / UX-05)
+
+- El atajo de categoría de `AmountStep` llamaba a `doSave()` sin guardia: dos
+  taps en el mismo frame creaban dos movimientos. Si `doSave` fallaba, el
+  rechazo quedaba sin manejar y no había aviso.
+- `useSaveGuard` (nuevo, `src/features/capture/use-save-guard.ts`): `useRef`
+  síncrono, un solo guardado a la vez; `run` nunca lanza y devuelve si guardó.
+  Chip y botón Guardar comparten la guardia.
+- Si falla, `toast.error(capture.saveFailed)` propone reintentar y el borrador
+  queda intacto (sin reset ni cierre). El botón vuelve a idle en vez de animar
+  un éxito falso.
+- `MorphButton` suma `onError` opcional para no relanzar un error ya avisado
+  (sin la prop, el comportamiento no cambia).
+- `use-save-guard.test.tsx`: doble tap → un guardado; falla → aviso y borrador
+  intacto; reintento posible.
+
 ## [0.46.3] — 2026-12-02
 
 ### Detalles de la captura mostraban saldos con el PIN bloqueado (UX-02)

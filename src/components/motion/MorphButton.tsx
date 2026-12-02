@@ -14,6 +14,12 @@ export interface MorphButtonProps {
   onConfirm: () => void | Promise<void>;
   /** Se dispara cuando termina la secuencia completa (≤700ms) — ahí va el toast con Deshacer. */
   onComplete?: (() => void) | undefined;
+  /**
+   * Si se pasa, recibe el error de `onConfirm` en vez de relanzarlo: quien
+   * llama ya lo comunicó (toast) y relanzar solo produciría un rechazo sin
+   * manejar en el handler del clic.
+   */
+  onError?: ((error: unknown) => void) | undefined;
   disabled?: boolean | undefined;
   style?: React.CSSProperties | undefined;
 }
@@ -36,7 +42,7 @@ export interface MorphButtonProps {
  * pero no el componente — así que sin este fix solo se podía guardar una
  * vez por ráfaga.
  */
-export function MorphButton({ children, onConfirm, onComplete, disabled, style }: MorphButtonProps) {
+export function MorphButton({ children, onConfirm, onComplete, onError, disabled, style }: MorphButtonProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const vibrate = useHaptics();
   const intensity = useMotionIntensity();
@@ -81,7 +87,9 @@ export function MorphButton({ children, onConfirm, onComplete, disabled, style }
       // solo se cuida de no quedar inutilizable después de una.
       busyRef.current = false;
       if (mountedRef.current) setPhase("idle");
-      throw error;
+      if (!onError) throw error;
+      onError(error);
+      return;
     }
 
     const morphMs = animated ? 240 : 0;
