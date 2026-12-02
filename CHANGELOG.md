@@ -6,6 +6,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.49.1] — 2026-12-02
+
+### Precache del SW sin splash de iOS ni `/dev` (PERF-05)
+
+- El SW precacheaba 209 entradas (6868 KiB): 32 eran los splash de iOS
+  (2,48 MB) que Android y desktop nunca usan, y uno el chunk exclusivo de
+  `/dev/*` (que en producción da `notFound()`).
+- `scripts/build-sw.mjs`: `globIgnores` con `public/splash/**` y un
+  `manifestTransform` que saca los chunks usados solo por rutas `/dev/*`
+  (leyendo los `client-reference-manifest` de `next build`; si el formato
+  cambia, avisa y no excluye nada).
+- Resultado: 176 entradas (4357 KiB) — 2,5 MB menos en el primer install.
+- Los splash siguen sirviéndose: iOS los guarda al "Agregar a inicio" y los
+  pinta sin pasar por el SW; si se piden en runtime los toma la regla de
+  imágenes de `defaultCache`.
+- Funciones puras en `scripts/sw-precache-filter.mjs` con tests.
+
 ## [0.49.0] — 2026-12-02
 
 ### Sin fetch de inversiones con el módulo apagado y menos prefetch (PERF-06, PERF-08)

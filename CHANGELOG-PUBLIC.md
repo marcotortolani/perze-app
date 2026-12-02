@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.49.1 — 2 de diciembre de 2026
+
+- Instalar la app descarga 2,5 MB menos.
+
 ## 0.48.3 — 2 de diciembre de 2026
 
 - Elegir una categoría desde "Otras" ahora guarda con un toque, igual que

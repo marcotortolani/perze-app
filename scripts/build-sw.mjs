@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getManifest } from "@serwist/build";
 import * as esbuild from "esbuild";
+import { PRECACHE_GLOB_IGNORES, findDevOnlyChunks, readRouteChunks } from "./sw-precache-filter.mjs";
 
 /**
  * Genera `public/sw.js` DESPUÉS de `next build` — por eso corre como paso
@@ -59,6 +60,17 @@ function buildRevision() {
 const revision = buildRevision();
 
 /**
+ * Chunks exclusivos de `/dev/*` (ver `sw-precache-filter.mjs`). Si no se
+ * pueden identificar, no se excluye nada y se avisa: sobra peso, no falta
+ * ningún archivo.
+ */
+const routeChunks = readRouteChunks(DIST_DIR);
+const devOnlyChunks = routeChunks ? findDevOnlyChunks(routeChunks.routes, routeChunks.shared) : new Set();
+if (!routeChunks) {
+  console.warn("[sw] no se pudieron leer los manifests de rutas de Next: los chunks de /dev/* quedan en el precache");
+}
+
+/**
  * `.next/static/**` y `public/**`, igual que los globs por defecto de
  * `@serwist/turbopack`. Los chunks de `.next/static` ya llevan hash en el
  * nombre, así que no se les agrega query de cache-busting
@@ -73,18 +85,20 @@ const { count, size, manifestEntries, warnings } = await getManifest({
   // El propio worker y su sourcemap viven en `public/` desde el build
   // anterior: sin esto se precachearían a sí mismos, que además de absurdo
   // deja una copia vieja del worker dentro del worker nuevo.
-  globIgnores: ["public/sw.js", "public/sw.js.map"],
+  globIgnores: ["public/sw.js", "public/sw.js.map", ...PRECACHE_GLOB_IGNORES],
   dontCacheBustURLsMatching: new RegExp(`^${DIST_DIR}static/`),
   manifestTransforms: [
     (entries) => ({
-      manifest: entries.map((entry) => {
-        if (entry.url.startsWith(DIST_DIR)) {
-          entry.url = `/_next/${entry.url.slice(DIST_DIR.length)}`;
-        } else if (entry.url.startsWith("public/")) {
-          entry.url = `/${entry.url.slice("public/".length)}`;
-        }
-        return entry;
-      }),
+      manifest: entries
+        .map((entry) => {
+          if (entry.url.startsWith(DIST_DIR)) {
+            entry.url = `/_next/${entry.url.slice(DIST_DIR.length)}`;
+          } else if (entry.url.startsWith("public/")) {
+            entry.url = `/${entry.url.slice("public/".length)}`;
+          }
+          return entry;
+        })
+        .filter((entry) => !devOnlyChunks.has(entry.url)),
       warnings: [],
     }),
   ],
