@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.48.3] — 2026-12-02
+
+### "Otras" categorías: tocar una burbuja guarda (UX-12 / REC-09)
+
+- Elegir desde "Otras" costaba dos taps más que el chip (burbuja → "Listo" →
+  monto → "Guardar"). Ahora tocar una hoja, una hija o "Usar general" guarda
+  por el mismo camino que el chip; una madre con hijas solo abre las hijas
+  (también en los resultados de búsqueda).
+- `CaptureFlow`: el cuerpo de `onQuickCategory` pasa a `commitCategory`
+  (monto en 0, gate de saldo, `runSave`, cierre), compartido por el chip y la
+  grilla. Si no se guarda, la categoría queda marcada y vuelve al monto.
+- `CategoryStep`: props `commitOnPick` y `onCommit`, con guardia propia
+  contra el doble tap; sin `commitOnPick` (edición) nada cambia.
+- 9 tests nuevos en `CategoryStep.test.tsx`.
+
 ## [0.48.2] — 2026-12-02
 
 ### Segunda oferta de instalar la PWA al décimo gasto (UX-07)

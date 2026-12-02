@@ -18,7 +18,7 @@ import { usePayees } from "@/hooks/use-payees";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { categoriesRepo } from "@/lib/repos/categories-repo";
 import { tagsRepo } from "@/lib/repos/tags-repo";
-import type { AccountRow } from "@/lib/db/schema";
+import type { AccountRow, CategoryRow } from "@/lib/db/schema";
 import { CaptureDraftProvider, useCaptureDraftStore, useCaptureDraftStoreApi, type CaptureKind } from "@/stores/capture-draft-store";
 import { useCaptureRecencyStore } from "@/stores/capture-recency-store";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
@@ -372,6 +372,27 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     }
   };
 
+  // Camino único de "elegir categoría y guardar": lo usan el chip rápido y,
+  // desde #033, las burbujas de "Otras" (`commitOnPick`). Devuelve true si
+  // guardó; si no (monto en 0 o saldo insuficiente) la categoría queda marcada.
+  const commitCategory = async (category: CategoryRow): Promise<boolean> => {
+    setField("categoryId", category.id);
+    // Atajo rápido: si ya hay un monto tipeado, elegir categoría guarda
+    // directo (ahorra el paso de tocar "Guardar"). Si el monto todavía está
+    // en 0 — categoría elegida ANTES de tipear el monto — no hay nada que
+    // guardar: la categoría queda marcada y `canSave()` habilita el botón
+    // recién cuando el monto deje de ser cero.
+    if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return false;
+    // Mismo gate que el botón "Guardar" — el atajo no puede saltearse el
+    // bloqueo de saldo insuficiente.
+    if (expenseInsufficientFunds()) return false;
+    // Sin `await` directo a `doSave`: la guardia evita el doble guardado por
+    // doble tap y atrapa la falla (REC-03 / UX-05).
+    if (!(await runSave(doSave))) return false;
+    handleAfterSaveComplete();
+    return true;
+  };
+
   const handleCancel = () => {
     if (step === "category") {
       setStep("amount");
@@ -480,21 +501,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
             setField("amountPinnedTo", "account");
           }}
           onQuickCategory={async (category) => {
-            setField("categoryId", category.id);
-            // Atajo rápido: si ya hay un monto tipeado, un chip de
-            // categoría guarda directo (ahorra el paso de tocar
-            // "Guardar"). Si el monto todavía está en 0 — categoría
-            // elegida ANTES de tipear el monto — no hay nada que guardar
-            // todavía: la categoría queda marcada y el botón de abajo
-            // pasa a "Guardar" (ya no "Siguiente", `canSave()` lo
-            // habilita recién cuando el monto deje de ser cero.
-            if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return;
-            // Mismo gate que el botón "Guardar" — el atajo rápido no puede
-            // saltearse el bloqueo de saldo insuficiente.
-            if (expenseInsufficientFunds()) return;
-            // Sin `await` directo a `doSave`: la guardia evita el doble
-            // guardado por doble tap y atrapa la falla (REC-03 / UX-05).
-            if (await runSave(doSave)) handleAfterSaveComplete();
+            await commitCategory(category);
           }}
           onOpenCategoryPicker={() => setStep("category")}
           onOpenDetails={() => setSheet("details")}
@@ -508,6 +515,12 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
             selectedId={draft.categoryId}
             onSelect={(c) => setField("categoryId", c.id)}
             onCreate={handleCreateCategory}
+            commitOnPick
+            onCommit={async (category) => {
+              // Si no guardó (monto en 0 o saldo insuficiente) se vuelve al
+              // monto, igual que "Listo": ahí el botón explica el bloqueo.
+              if (!(await commitCategory(category))) setStep("amount");
+            }}
           />
           <div style={{ marginTop: "auto" }}>{categoryConfirmButton}</div>
         </>

@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.48.3 — 2 de diciembre de 2026
+
+- Elegir una categoría desde "Otras" ahora guarda con un toque, igual que
+  las categorías frecuentes.
+
 ## 0.48.2 — 2 de diciembre de 2026
 
 - Si no instalaste la app, te la volvemos a ofrecer una sola vez, al décimo

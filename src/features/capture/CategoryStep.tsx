@@ -16,6 +16,10 @@ export interface CategoryStepProps {
   selectedId: string | null;
   onSelect: (category: CategoryRow) => void;
   onCreate: (name: string) => Promise<CategoryRow>;
+  /** #033 — si es true, tocar una categoría hoja (o "Usar general", o una hija) guarda por `onCommit` en vez de solo marcarla. Solo la captura nueva lo activa: edición y otros flujos mantienen "marcar + Listo". */
+  commitOnPick?: boolean;
+  /** Guardado que dispara `commitOnPick`; lo resuelve el padre (guardia anti doble tap y gate de saldo incluidos). */
+  onCommit?: (category: CategoryRow) => void | Promise<void>;
   /** Ítem 13 — editar nombre/ícono de una categoría propia. Ya no vive acá: la edición se mudó a Ajustes → Categorías (con el household entero a la vista, no solo el `kind` de esta captura), así que esta prop quedó sin uso — se deja documentado el motivo, no un `TODO`. */
 }
 
@@ -35,13 +39,16 @@ export interface CategoryStepProps {
  * mantener presionado ~500ms despliega sus hijas en una vista aparte,
  * donde se puede confirmar igual la general o afinar a una específica.
  */
-export function CategoryStep({ categories, selectedId, onSelect, onCreate }: CategoryStepProps) {
+export function CategoryStep({ categories, selectedId, onSelect, onCreate, commitOnPick = false, onCommit }: CategoryStepProps) {
   const t = useTranslations();
   const categoryLabel = useCategoryLabel();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [expandedParent, setExpandedParent] = useState<CategoryRow | null>(null);
   const searchWrapperRef = useRef<HTMLDivElement>(null);
+  // Refuerzo local de la guardia del padre: ignora toques mientras el
+  // guardado anterior sigue en curso (doble tap sobre la misma burbuja).
+  const committingRef = useRef(false);
 
   const needle = normalize(query);
   const searching = needle !== "";
@@ -57,7 +64,24 @@ export function CategoryStep({ categories, selectedId, onSelect, onCreate }: Cat
   }, [categories]);
   const exactMatch = query.trim() !== "" && findExistingCategoryByName(query, categories, categories[0]?.kind ?? "expense", categoryLabel) !== undefined;
 
-  const handleSelect = (category: CategoryRow) => {
+  const handleSelect = async (category: CategoryRow) => {
+    if (commitOnPick && onCommit) {
+      // Antes de `onSelect`: un toque en otra burbuja mientras guarda no
+      // debe dejar marcada una categoría distinta a la que se está guardando.
+      if (committingRef.current) return;
+      onSelect(category);
+      committingRef.current = true;
+      try {
+        await onCommit(category);
+      } catch {
+        // El padre ya avisó la falla (`runSave` muestra el toast); acá solo
+        // se evita un rechazo sin manejar desde el handler del clic. El
+        // `finally` libera la guardia para poder reintentar.
+      } finally {
+        committingRef.current = false;
+      }
+      return;
+    }
     onSelect(category);
     // Elegir desde la vista de subcategorías vuelve a la grilla principal
     // — la selección ya quedó marcada ahí, y es donde está el botón de
@@ -103,10 +127,10 @@ export function CategoryStep({ categories, selectedId, onSelect, onCreate }: Cat
                 icon={expandedParent.icon as IconName}
                 label={t("capture.category.selectGeneral", { name: categoryLabel(expandedParent) })}
                 selected={expandedParent.id === selectedId}
-                onClick={() => handleSelect(expandedParent)}
+                onClick={() => void handleSelect(expandedParent)}
               />
               {expandedChildren.map((child) => (
-                <CategoryBubble key={child.id} icon={child.icon as IconName} label={categoryLabel(child)} selected={child.id === selectedId} onClick={() => handleSelect(child)} />
+                <CategoryBubble key={child.id} icon={child.icon as IconName} label={categoryLabel(child)} selected={child.id === selectedId} onClick={() => void handleSelect(child)} />
               ))}
             </div>
           </div>
@@ -136,7 +160,9 @@ export function CategoryStep({ categories, selectedId, onSelect, onCreate }: Cat
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }}>
               {(searching ? filtered : roots).map((c) => {
-                const kids = searching ? [] : (childrenOf.get(c.id) ?? []);
+                // Con `commitOnPick` la búsqueda también abre las hijas de una madre,
+                // igual que la grilla; sin él se mantiene el comportamiento de siempre.
+                const kids = searching && !commitOnPick ? [] : (childrenOf.get(c.id) ?? []);
                 const hasKids = kids.length > 0;
                 return (
                   <CategoryBubble
@@ -159,7 +185,15 @@ export function CategoryStep({ categories, selectedId, onSelect, onCreate }: Cat
                           }
                         : undefined
                     }
-                    onClick={() => handleSelect(c)}
+                    // Con `commitOnPick`, tocar una madre solo abre sus hijas
+                    // (elegir es tocar una hija o "Usar general"); una hoja guarda.
+                    onClick={() => {
+                      if (commitOnPick && hasKids) {
+                        setExpandedParent(c);
+                        return;
+                      }
+                      void handleSelect(c);
+                    }}
                   />
                 );
               })}
