@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { useLocale, useTranslations } from "next-intl";
 import { AmountScrubber, Button, Chip, FxEditor, Icon, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
@@ -506,7 +506,7 @@ export function AmountStep({
             `flex` anima solo, sin tocar el ancho real de "=" o del botón,
             que ya son `width: 100%` de su celda. */}
         <div style={{ display: "flex", gap: 8 }}>
-          <motion.div animate={{ flex: pending ? 2 : 1 }} transition={{ duration: 0.24, ease: [0.24, 1.05, 0.32, 1] }} style={{ minWidth: 0 }}>
+          <m.div animate={{ flex: pending ? 2 : 1 }} transition={{ duration: 0.24, ease: [0.24, 1.05, 0.32, 1] }} style={{ minWidth: 0 }}>
             <KeypadKey
               label="="
               ariaLabel={t("ds.keypad.equals")}
@@ -520,10 +520,10 @@ export function AmountStep({
                 if (pending) onAmountChange(amountToExpression(evaluated.amount, currency, locale));
               }}
             />
-          </motion.div>
-          <motion.div animate={{ flex: pending ? 2 : 3 }} transition={{ duration: 0.24, ease: [0.24, 1.05, 0.32, 1] }} style={{ minWidth: 0 }}>
+          </m.div>
+          <m.div animate={{ flex: pending ? 2 : 3 }} transition={{ duration: 0.24, ease: [0.24, 1.05, 0.32, 1] }} style={{ minWidth: 0 }}>
             {footerButton}
-          </motion.div>
+          </m.div>
         </div>
       </div>
 

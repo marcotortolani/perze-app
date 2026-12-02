@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { useHaptics } from "./use-haptics";
 import { useMotionIntensity } from "./use-motion-intensity";
 
@@ -122,7 +122,7 @@ export function MorphButton({ children, onConfirm, onComplete, onError, disabled
   const isCircle = phase !== "idle";
 
   return (
-    <motion.button
+    <m.button
       type="button"
       disabled={disabled || phase !== "idle"}
       onClick={handleClick}
@@ -158,7 +158,7 @@ export function MorphButton({ children, onConfirm, onComplete, onError, disabled
         children
       ) : phase === "morphing" ? null : (
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <motion.path
+          <m.path
             d="M20 6L9 17l-5-5"
             stroke="currentColor"
             strokeWidth={2.5}
@@ -170,6 +170,6 @@ export function MorphButton({ children, onConfirm, onComplete, onError, disabled
           />
         </svg>
       )}
-    </motion.button>
+    </m.button>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { Button, Icon, Sheet } from "@/design-system";
 import { useMotionIntensity } from "@/components/motion/use-motion-intensity";
 import { matchVoiceCategory, matchVoiceTags, parseVoiceCapture, type VoiceCaptureKind, type VoiceCategoryMatch, type VoiceTagMatch } from "./parse-voice";
@@ -282,13 +282,13 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
           <div style={{ position: "relative", alignSelf: "center", width: 120, height: 120, display: "flex", alignItems: "center", justifyContent: "center" }}>
             {listening && intensity !== "minimal" ? (
               <>
-                <motion.div
+                <m.div
                   aria-hidden
                   style={{ position: "absolute", inset: 24, borderRadius: 999, background: "var(--critical)", pointerEvents: "none" }}
                   animate={{ scale: [1, 1 + 0.6 * amplitudeFactor], opacity: [0.35 * amplitudeFactor, 0] }}
                   transition={{ duration: 1.4, repeat: Infinity, ease: "easeOut" }}
                 />
-                <motion.div
+                <m.div
                   aria-hidden
                   style={{ position: "absolute", inset: 24, borderRadius: 999, background: "var(--critical)", pointerEvents: "none" }}
                   animate={{ scale: [1, 1 + 0.4 * amplitudeFactor], opacity: [0.3 * amplitudeFactor, 0] }}

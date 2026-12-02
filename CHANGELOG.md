@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.49.3] — 2026-12-02
+
+### motion con LazyMotion (PERF-03)
+
+- `MotionProvider` (en `Providers`) monta `LazyMotion` con `domAnimation`
+  diferido y `strict`; los 15 archivos usan `m.*` de `motion/react-m` (el
+  barrel de `motion/react` arrastraba el motor al first-load).
+- `domMax` solo en el carrusel de `/onboarding/welcome` (único `drag`), con un
+  `MotionMaxProvider` anidado.
+- `CountUp` importa `animate` en diferido.
+- First-load (gzip): `/` −28 KB, `/add` −27 KB; el chunk de 248 KB de motion ya
+  no entra en las 117 rutas (quedan ~18 KB de core).
+- QA en demo: morph de guardado, flex de `AmountStep`, swipe del onboarding y
+  `PageEnter` sin cambios; sin errores de `strict`.
+
 ## [0.49.2] — 2026-12-02
 
 ### Radar de categorías en SVG propio, fuera recharts (PERF-02)

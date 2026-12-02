@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { animate } from "motion/react";
 import { Amount, type AmountProps } from "@/design-system/money/Amount";
 import { money, roundHalfEven } from "@/lib/money/money";
 import { exceptionDuration } from "@/lib/motion/springs";
@@ -47,12 +46,23 @@ export function CountUp({ value, currency, ...amountProps }: CountUpProps) {
 
     // 0 → 1 es el progreso de la animación, no el monto — `animate()` solo
     // ve este ratio, nunca `prev`/`value` en bigint.
-    const controls = animate(0, 1, {
-      duration: exceptionDuration.countUp / 1000,
-      ease: [0.16, 1, 0.3, 1], // easeOutExpo
-      onUpdate: (progress) => setDisplay(interpolateAmount(prev, value, progress)),
+    // `animate` se carga en diferido para que el motor completo de Motion no
+    // entre al first-load (ver `MotionProvider`).
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import("motion/react").then(({ animate }) => {
+      if (cancelled) return;
+      const controls = animate(0, 1, {
+        duration: exceptionDuration.countUp / 1000,
+        ease: [0.16, 1, 0.3, 1], // easeOutExpo
+        onUpdate: (progress) => setDisplay(interpolateAmount(prev, value, progress)),
+      });
+      stop = () => controls.stop();
     });
-    return () => controls.stop();
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
   }, [value, intensity]);
 
   const shown = intensity === "full" ? display : value;
