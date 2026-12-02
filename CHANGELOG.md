@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.47.3] — 2026-12-02
+
+### Dos pestañas drenaban el outbox a la vez (TEC-07)
+
+- `withSyncLock` era una cola por pestaña y `recoverInterrupted` re-encolaba
+  toda entrada `syncing`, incluida la que otra pestaña estaba empujando: en
+  `transactions` el re-push con el mismo `clientRev` daba un conflicto falso y
+  un insert recurrente con 23505 se descartaba.
+- `withSyncLock` además toma `navigator.locks.request("perze-sync")` cuando
+  existe (serializa entre pestañas; sin la API queda la cola por pestaña).
+- `markSyncing` setea `syncingSince`; `recoverInterrupted` solo re-encola las
+  `syncing` de más de 2 min (`SYNCING_STALE_AFTER_MS`) o sin `syncingSince`
+  (legado). Campo no indexado: sin bump de versión de Dexie.
+- Tests nuevos en `sync-mutex.test.ts` y `outbox.test.ts`.
+
 ## [0.47.2] — 2026-12-02
 
 ### Una edición vieja en backoff ya no pisa una más nueva de la misma entidad (TEC-06)

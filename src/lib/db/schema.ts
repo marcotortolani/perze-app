@@ -430,6 +430,12 @@ export interface OutboxEntryRow {
   lastError: string | null;
   /** Backoff exponencial con jitter (C9) — `null` hasta el primer fallo. `drainOutbox` no toma una entrada con `nextAttemptAt` en el futuro. */
   nextAttemptAt: string | null;
+  /**
+   * TEC-07 — ISO del momento en que una pestaña tomó la entrada (`markSyncing`).
+   * Opcional y sin índice (no requiere subir la versión de Dexie). Ausente en
+   * una `syncing` = legado previo al campo: se trata como vieja.
+   */
+  syncingSince?: string | undefined;
 }
 
 export interface MetaRow {
