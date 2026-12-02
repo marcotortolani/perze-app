@@ -14,6 +14,8 @@ export interface DetailsSheetProps {
   draft: CaptureDraft;
   accounts: AccountRow[];
   onSetField: <K extends keyof CaptureDraft>(key: K, value: CaptureDraft[K]) => void;
+  /** Cambio de cuenta de origen: limpia overrides de tasa y aplica la moneda de la cuenta (ver `CaptureFlow`). Opcional: la edición de un movimiento (`EditTransactionFlow`) conserva el cambio directo del campo, fuera del alcance de este ticket. */
+  onSelectAccount?: ((account: AccountRow) => void) | undefined;
   /** Ítem 7 — todas las etiquetas del household, para la grilla completa detrás de "Otras". */
   tags: TagRow[];
   /** Top-5 por uso real (`useFrequentTags`, calculado en el caller igual que las categorías). */
@@ -203,7 +205,7 @@ function PayeeField({
 }
 
 /** C3 — detalles colapsados: etiquetas, cuenta, fecha, comercio, nota. Todo con default, ninguna fila obligatoria. */
-export function DetailsSheet({ open, onClose, draft, accounts, onSetField, tags, frequentTags, onCreateTag, payees, frequentPayees }: DetailsSheetProps) {
+export function DetailsSheet({ open, onClose, draft, accounts, onSetField, onSelectAccount, tags, frequentTags, onCreateTag, payees, frequentPayees }: DetailsSheetProps) {
   const t = useTranslations();
   const todayIso = todayIsoLocal(); // D10 — día calendario local, no UTC
   const dateValue = draft.occurredAt.slice(0, 10);
@@ -226,7 +228,12 @@ export function DetailsSheet({ open, onClose, draft, accounts, onSetField, tags,
           <AccountCarousel
             accounts={accounts.map((a) => ({ id: a.id, institution: a.name, name: a.kind, balance: { amount: a.currentBalance, currency: a.currencyCode }, country: a.countryCode ?? undefined }))}
             activeId={draft.accountId ?? undefined}
-            onSelect={(id) => onSetField("accountId", id)}
+            onSelect={(id) => {
+              const selected = accounts.find((a) => a.id === id);
+              if (!selected) return;
+              if (onSelectAccount) onSelectAccount(selected);
+              else onSetField("accountId", id);
+            }}
           />
         </div>
         <div>

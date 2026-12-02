@@ -6,6 +6,27 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.5] — 2026-12-02
+
+### La captura recuerda la moneda de cada cuenta
+
+La moneda por defecto salía de `transactions[0]` (el último movimiento de
+cualquier cuenta, ordenado por `occurredAt`): con una cuenta en USD y otra en
+UYU la moneda "saltaba", un gasto con fecha atrasada la cambiaba, y elegir
+otra cuenta no aplicaba la moneda con la que se suele cargar en ella. Además,
+cambiar de cuenta desde Detalles no limpiaba la tasa ajustada a mano de otro
+par.
+
+#### Corregido
+
+- `lastCaptureCurrencyFor(accountId, transactions)`: moneda del último
+  gasto/ingreso de esa cuenta por `createdAt`.
+- `CaptureFlow`: un solo `handleSelectAccount` para el selector principal y
+  `DetailsSheet`; limpia los dos overrides de tasa y aplica la moneda de la
+  cuenta salvo que se haya elegido a mano en esta captura (`CurrencyPicker`,
+  voz o prefill).
+- Decisión extraída a funciones puras (`account-currency.ts`) con tests.
+
 ## [0.45.4] — 2026-12-02
 
 ### Pagar una tarjeta y pasar una compra a cuotas ya no fallan por FK

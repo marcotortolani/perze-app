@@ -36,6 +36,7 @@ import { buildNewCategoryInput } from "./create-category";
 import { useFrequentCategories } from "./use-frequent-categories";
 import { dedupeCategoriesByIdentity } from "@/lib/analytics/category-usage";
 import { lastUsedAccount } from "@/lib/analytics/account-usage";
+import { currencyAfterAccountChange, currencyForAccount } from "./account-currency";
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
 
@@ -166,33 +167,56 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   // que `AmountStep` lo use para su propia vista previa.
   const suggestedRate = useSuggestedFxRate(household?.id, account?.currencyCode, counterAccount?.currencyCode);
 
-  // Moneda por defecto: mismo criterio que la cuenta arriba (último
-  // movimiento cargado), pero acá sí hay que escribir al store una vez
-  // resueltos los datos, porque `""` es un valor válido y ambiguo —
-  // significa tanto "todavía no se tocó" como "elegí explícitamente la
-  // misma moneda de la cuenta" (`CurrencyPickerSheet`). Sin esta escritura
-  // no hay forma de distinguir los dos casos derivando en cada render, a
-  // diferencia de `accountId` que arranca en `null`. Se aplica una sola vez
-  // por montaje (guardado en el ref) y solo si la última moneda usada fue
-  // distinta a la de la cuenta por defecto — si coinciden, `""` ya resuelve
-  // exactamente lo mismo sin necesidad de fijarla.
+  // Moneda por defecto: la última con la que se cargó un gasto/ingreso en
+  // ESTA cuenta (`currencyForAccount`, por `createdAt`), no el `[0]` global
+  // ordenado por `occurredAt` — con una cuenta en USD y otra en UYU, la
+  // moneda "saltaba" según cuál fuera el último movimiento de cualquiera.
+  // Acá sí hay que escribir al store una vez resueltos los datos, porque
+  // `""` es ambiguo: significa tanto "todavía no se tocó" como "elegí la
+  // misma moneda de la cuenta". Se aplica una sola vez por montaje (el
+  // remontaje por apertura lo hace `Modal`) y solo si difiere de la moneda
+  // de la cuenta — si coinciden, `""` ya resuelve lo mismo.
   const appliedDefaultCurrencyRef = useRef(false);
+  // "Tocada a mano" es estado de UI de esta captura, no del borrador: un
+  // prefill (share target, "pagar tarjeta", voz) o la elección en
+  // `CurrencyPickerSheet` la marcan; cambiar de cuenta ya no la pisa.
+  const currencyTouchedRef = useRef(false);
   useEffect(() => {
     if (appliedDefaultCurrencyRef.current || draft.kind === "transfer") return;
-    // Antes solo esperaba a `transactions` — si `useAccounts` todavía no
-    // había resuelto, `defaultAccount` era `undefined` y la comparación de
-    // abajo pasaba siempre, fijando una moneda de sobra (o, según cómo
-    // cayera la carrera, ninguna). Con las dos queries resueltas, la
-    // comparación contra `defaultAccount?.currencyCode` es siempre la real.
-    if (transactions === undefined || accounts.length === 0) return;
+    // Hay que esperar a las dos queries: sin cuentas no hay contra qué
+    // comparar, y sin movimientos el default sería siempre `""`.
+    if (transactions === undefined || accounts.length === 0 || !account) return;
     appliedDefaultCurrencyRef.current = true;
-    if (draft.currency) return;
-    const last = transactions[0];
-    const lastUsedCurrency = last?.originalCurrency ?? last?.currencyCode;
-    if (lastUsedCurrency && lastUsedCurrency !== defaultAccount?.currencyCode) {
-      setField("currency", lastUsedCurrency);
+    if (draft.currency) {
+      currencyTouchedRef.current = true;
+      return;
     }
-  }, [transactions, accounts.length, draft.currency, draft.kind, defaultAccount, setField]);
+    const remembered = currencyForAccount(account, transactions);
+    if (remembered) setField("currency", remembered);
+  }, [transactions, accounts.length, account, draft.currency, draft.kind, setField]);
+
+  // Único camino para cambiar la cuenta de origen (selector principal y
+  // `DetailsSheet`). Antes `DetailsSheet` hacía `setField("accountId")`
+  // directo y dejaba vivo un `captureFxRateOverride` de otro par.
+  const handleSelectAccount = (selected: AccountRow) => {
+    setField("accountId", selected.id);
+    setField("counterFxRateOverride", null);
+    // Cambiar de cuenta cambia el par de la conversión de captura, así que
+    // un rate tocado a mano deja de aplicar.
+    setField("captureFxRateOverride", null);
+    // Un origen recién elegido en una transferencia precargada (p. ej.
+    // "pagar tarjeta") vuelve a interpretar el monto en SU moneda, no
+    // en la que traía el prefill — evita una doble conversión que
+    // nadie ve (captura→origen silenciosa más origen→destino ajustable).
+    if (draft.kind === "transfer") {
+      setField("currency", "");
+      return;
+    }
+    setField(
+      "currency",
+      currencyAfterAccountChange({ touchedByHand: currencyTouchedRef.current, current: draft.currency, account: selected, transactions: transactions ?? [] })
+    );
+  };
 
   // La OTRA conversión (`CLAUDE.md` § "son dos conversiones, no una"): de
   // la moneda en que se tipeó a la de la cuenta. Solo existe cuando el
@@ -465,6 +489,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         accountCurrency={account?.currencyCode}
         value={draft.currency}
         onChange={(code) => {
+          currencyTouchedRef.current = true;
           setField("currency", code);
           // Cambiar de moneda invalida un rate tocado a mano para el par
           // anterior: dejarlo puesto aplicaría la tasa de USD/UYU a un par
@@ -479,18 +504,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         accounts={accounts.filter((a: AccountRow) => a.id !== draft.counterAccountId)}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
-        onSelect={(a) => {
-          setField("accountId", a.id);
-          setField("counterFxRateOverride", null);
-          // Mismo motivo: cambiar de cuenta cambia el par de la conversión
-          // de captura, así que un rate tocado a mano deja de aplicar.
-          setField("captureFxRateOverride", null);
-          // Un origen recién elegido en una transferencia precargada (p. ej.
-          // "pagar tarjeta") vuelve a interpretar el monto en SU moneda, no
-          // en la que traía el prefill — evita una doble conversión que
-          // nadie ve (captura→origen silenciosa más origen→destino ajustable).
-          if (draft.kind === "transfer") setField("currency", "");
-        }}
+        onSelect={handleSelectAccount}
         onClose={() => setSheet("none")}
       />
       <AccountPickerSheet
@@ -511,6 +525,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         draft={draft}
         accounts={accounts}
         onSetField={setField}
+        onSelectAccount={handleSelectAccount}
         tags={tags}
         frequentTags={frequentTags}
         onCreateTag={handleCreateTag}
@@ -537,6 +552,9 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
           // prefill de "pagar tarjeta"), convertido a la moneda de la
           // cuenta, y el usuario cambia de cuenta a mano si no era esa.
           if (currencyCode && (voiceKind ?? draft.kind) !== "transfer" && currencyCode !== account?.currencyCode) {
+            // La moneda dicha por voz es una elección explícita: cambiar de
+            // cuenta después no la pisa.
+            currencyTouchedRef.current = true;
             const matches = accounts.filter((a: AccountRow) => a.currencyCode === currencyCode);
             if (matches.length === 1) {
               setField("accountId", matches[0]!.id);
