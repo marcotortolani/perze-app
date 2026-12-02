@@ -6,6 +6,25 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.3] — 2026-12-02
+
+### Un ajuste de conciliación ya no se puede editar como gasto
+
+El swipe a la derecha de la lista de movimientos ofrecía editar un
+`adjustment` (solo excluía `investing`), aunque el detalle ya escondía
+"Editar". `EditTransactionFlow` no tiene modo ajuste y lo abría como
+`expense`: al guardar, la conciliación pasaba a contar como consumo y, si era
+negativa, el servidor la rechazaba por `amount_sign` (`sync_state =
+rejected`).
+
+#### Corregido
+
+- `isEditableKind` (`src/features/movements/editable-kind.ts`) es la única
+  regla para el "Editar" del detalle, el swipe de la lista y la ruta de
+  edición: `adjustment` e `investing` no se editan.
+- `/transactions/[id]/edit` sobre un ajuste (link viejo) muestra un estado
+  vacío que explica borrarlo y volver a conciliar.
+
 ## [0.45.2] — 2026-12-02
 
 ### Conciliación de tarjetas y préstamos con el signo correcto

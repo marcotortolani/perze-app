@@ -35,6 +35,7 @@ import { useCalendarView, useHistoryView } from "./use-calendar-view";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
 import type { AccountRow, TransactionRow as TransactionRecord } from "@/lib/db/schema";
+import { isEditableKind } from "@/features/movements/editable-kind";
 
 type ListItem = { type: "header"; date: string; total: bigint; currency: string; count: number } | { type: "row"; tx: TransactionRecord };
 
@@ -779,7 +780,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                       // detalle de la transacción). Sin los dos callbacks,
                       // el swipe en cualquier dirección no hace nada.
                       onSwipeLeftCommit={item.tx.kind === "investing" ? undefined : () => handleDelete(item.tx)}
-                      onSwipeRightCommit={item.tx.kind === "investing" ? undefined : () => router.push(`/transactions/${item.tx.id}/edit`)}
+                      onSwipeRightCommit={isEditableKind(item.tx.kind) ? () => router.push(`/transactions/${item.tx.id}/edit`) : undefined}
                       onLongPress={() => setSelection(new Set([item.tx.id]))}
                       confirmLabel={t("transactions.list.confirmDelete")}
                       confirmActionLabel={t("transactions.list.confirmDeleteAction")}

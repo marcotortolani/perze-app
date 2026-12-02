@@ -613,7 +613,8 @@
   },
   "edit": {
    "notFound": "We couldn't find that transaction.",
-   "back": "Back"
+   "back": "Back",
+   "adjustmentNotEditable": "A reconciliation adjustment can't be edited: delete it and reconcile the account again."
   }
  },
  "accountsPage": {
