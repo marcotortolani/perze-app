@@ -172,7 +172,7 @@ describe("transactionsRepo — mantiene el saldo de cuenta sin trigger de Postgr
       const before = await outbox.count();
       const tx = await transactionsRepo.create(baseTx({ accountId: account.id, amount: 1000n }));
 
-      const pending = await outbox.listPending();
+      const pending = await outbox.listAll();
       const own = pending.filter((e) => e.entityId === tx.id);
       expect(own).toHaveLength(1);
       expect(own[0]?.table).toBe("transactions");
@@ -189,7 +189,7 @@ describe("transactionsRepo — mantiene el saldo de cuenta sin trigger de Postgr
       await transactionsRepo.softDelete(tx.id);
       await transactionsRepo.restore(tx.id);
 
-      const entries = (await outbox.listPending()).filter((e) => e.entityId === tx.id);
+      const entries = (await outbox.listAll()).filter((e) => e.entityId === tx.id);
       expect(entries).toHaveLength(3);
       expect(entries.every((e) => e.op === "update")).toBe(true);
       expect(entries.map((e) => e.clientRev)).toEqual([2, 3, 4]);
