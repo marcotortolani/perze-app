@@ -210,6 +210,9 @@ export default function AppShellLayout({
     () =>
       desktopNav.map((group) => ({
         id: group.id,
+        // PERF-08: solo el grupo primario (los 4 tabs principales) se
+        // prefetchea; el resto son listas largas de destinos secundarios.
+        prefetch: group.id === "primary",
         // `labelKey`/`captionKey` vienen de `desktop-nav.ts`, un módulo de
         // datos puro que no tipa contra las claves de next-intl (a
         // diferencia de los `Record<Kind, string> as const satisfies ...`
