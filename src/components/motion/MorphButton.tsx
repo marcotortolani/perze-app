@@ -43,17 +43,33 @@ export function MorphButton({ children, onConfirm, onComplete, disabled, style }
   const animated = intensity !== "minimal";
   const timeoutIds = useRef<ReturnType<typeof setTimeout>[]>([]);
   const mountedRef = useRef(true);
+  // Guard síncrono contra el doble tap: `phase` recién cambia en el próximo
+  // render, así que dos clics en el mismo frame pasaban los dos el chequeo
+  // y disparaban `onConfirm` dos veces (movimiento duplicado).
+  const busyRef = useRef(false);
 
-  useEffect(
-    () => () => {
+  // Con `cacheComponents` Next 16 no desmonta la captura al cerrarla: la
+  // oculta con `<Activity>`, que corre este cleanup al ocultar y el setup al
+  // volver a mostrar (StrictMode hace lo mismo en dev). Antes el setup no
+  // volvía `mountedRef` a `true` y el cleanup cancelaba el timeout que
+  // devuelve a "idle": si la pantalla se ocultaba entre el tilde y el reset
+  // (el modal hace `router.back()` a ~680 ms), el botón quedaba con el tilde
+  // y deshabilitado para siempre. Por eso el cleanup cancela la secuencia
+  // y deja el botón en "idle", y el setup lo marca montado otra vez.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
       mountedRef.current = false;
       timeoutIds.current.forEach(clearTimeout);
-    },
-    []
-  );
+      timeoutIds.current = [];
+      busyRef.current = false;
+      setPhase("idle");
+    };
+  }, []);
 
   const handleClick = async () => {
-    if (phase !== "idle") return;
+    if (phase !== "idle" || busyRef.current) return;
+    busyRef.current = true;
     setPhase("morphing");
     vibrate("success");
     try {
@@ -63,6 +79,7 @@ export function MorphButton({ children, onConfirm, onComplete, disabled, style }
       // "morphing" — el usuario tiene que poder reintentar. El error
       // sigue subiendo: este botón no decide cómo se comunica la falla,
       // solo se cuida de no quedar inutilizable después de una.
+      busyRef.current = false;
       if (mountedRef.current) setPhase("idle");
       throw error;
     }
@@ -87,6 +104,8 @@ export function MorphButton({ children, onConfirm, onComplete, disabled, style }
     // llega a pintarse — el tilde desaparecería antes de que nadie lo vea.
     timeoutIds.current.push(
       setTimeout(() => {
+        busyRef.current = false;
+        timeoutIds.current = [];
         if (mountedRef.current) setPhase("idle");
       }, morphMs + checkMs + holdMs)
     );

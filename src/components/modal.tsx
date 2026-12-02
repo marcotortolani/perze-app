@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/design-system/core/Icon";
 import { useMotionIntensity } from "@/components/motion";
@@ -132,6 +132,15 @@ export function Modal({ children, contained = false }: { children: ReactNode; co
     };
   }, [pathname]);
 
+  // Con `cacheComponents`, Next no desmonta la ruta interceptada al cerrarla:
+  // la oculta con `<Activity>` y al volver a abrirla muestra el MISMO árbol,
+  // con todo su estado (borrador de la captura, fase del botón de guardar).
+  // El cleanup de este efecto corre al ocultar; sumar `openId` ahí hace que
+  // la próxima apertura monte los hijos de cero con un `key` nuevo, igual
+  // que si la ruta se hubiera desmontado de verdad.
+  const [openId, setOpenId] = useState(0);
+  useEffect(() => () => setOpenId((id) => id + 1), []);
+
   // `router.back()` real se retrasa `duration` — tiempo para que el panel
   // termine de deslizarse afuera antes de que Next desmonte el slot
   // interceptado. El gesto de swipe-back del sistema (o el botón físico de
@@ -181,11 +190,11 @@ export function Modal({ children, contained = false }: { children: ReactNode; co
             </button>
           </div>
           <div style={{ width: "100%", maxWidth: "var(--content-max-width)", margin: "0 auto", paddingInline: "var(--screen-padding)", paddingBottom: "var(--safe-bottom)" }}>
-            <ModalCloseContext.Provider value={close}>{children}</ModalCloseContext.Provider>
+            <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>
           </div>
         </>
       ) : (
-        <ModalCloseContext.Provider value={close}>{children}</ModalCloseContext.Provider>
+        <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>
       )}
     </div>
   );

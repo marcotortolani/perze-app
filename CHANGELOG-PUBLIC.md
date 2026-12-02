@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.45.1 — 2 de diciembre de 2026
+
+- Arreglamos el botón de guardar que, después de varias cargas seguidas,
+  podía quedar trabado con el tilde y obligaba a cerrar la app.
+
 ## 0.44.0 — 22 de agosto de 2026
 
 ### Nuevo
