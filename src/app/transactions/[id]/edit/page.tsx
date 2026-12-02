@@ -12,8 +12,10 @@ import { useTransaction } from "@/hooks/use-transactions";
 import { useTrade } from "@/hooks/use-investments";
 
 /** D4 — editar movimiento. Ruta de página completa, mismo patrón que `/add`. */
-export default function EditTransactionPage({ params }: { params: Promise<{ id: string }> }) {
+export default function EditTransactionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string }> }) {
   const { id } = use(params);
+  // `?as=payment` ("Era un pago" en el detalle): abre directo en Transferencia.
+  const { as } = use(searchParams);
   const t = useTranslations();
   const router = useRouter();
   const { data: household } = useCurrentHousehold();
@@ -52,6 +54,7 @@ export default function EditTransactionPage({ params }: { params: Promise<{ id: 
       household={household}
       accounts={accounts}
       categories={categories}
+      asPayment={as === "payment" && transaction.kind === "expense"}
       // `back()`, no `replace`/`push` — se llega acá con push desde el
       // detalle o desde un swipe-right en una lista, que ya está en el
       // historial justo debajo en los dos casos; `onClose` dispara tanto
