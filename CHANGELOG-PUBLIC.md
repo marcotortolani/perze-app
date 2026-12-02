@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.45.5 — 2 de diciembre de 2026
+
+- Al cargar un gasto, la moneda ahora es la que usás habitualmente en esa
+  cuenta, y cambia sola cuando elegís otra cuenta (salvo que la hayas cambiado
+  vos).
+
 ## 0.45.4 — 2 de diciembre de 2026
 
 - Pagar el resumen de una tarjeta ya no falla al marcarlo como pagado. Si
