@@ -9,6 +9,8 @@ import { drainOutbox } from "./sync-worker";
 import { pullFromRemote } from "./pull";
 import { invalidateAfterPull } from "./invalidate-after-pull";
 import { retryPendingPurgeFinish } from "@/lib/repos/purge-household-repo";
+import { processPendingCardLinks } from "@/features/cards/pending-card-links";
+import { isDemoModeActive } from "@/lib/demo/demo-mode";
 
 const POLL_INTERVAL_MS = 30_000;
 const CURRENT_HOUSEHOLD_META_KEY = "currentHouseholdId";
@@ -58,6 +60,12 @@ export function useSyncLoop(): void {
               queryClient.invalidateQueries({ queryKey: ["conflicts", householdIdForConflicts] });
             }
           }
+
+          // Vínculos de pago de tarjeta que esperaban a que la transferencia
+          // subiera (FK a `transactions`): recién ahora, con el outbox
+          // drenado, se pueden completar. Best-effort e idempotente; en demo
+          // no hay servidor al que escribir.
+          if (!isDemoModeActive()) await processPendingCardLinks().catch(() => {});
 
           const householdId = (await getDb().meta.get(CURRENT_HOUSEHOLD_META_KEY))?.value as string | undefined;
           if (householdId) {

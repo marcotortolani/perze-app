@@ -17,6 +17,7 @@ import { generateSchedule, type AmortizationSystem } from "@/lib/analytics/insta
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
 import { toMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { todayIso } from "@/lib/repos/ids";
+import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
 import { DEBT_KIND_MESSAGE_KEY } from "@/lib/reference/debt-labels";
 
 const KINDS: DebtKind[] = ["installment_plan", "loan", "personal", "credit_line"];
@@ -85,6 +86,11 @@ export default function NewDebtPage() {
     try {
       const principal = evaluateKeypadExpression(expr, household.baseCurrency, numberLocaleForUiLocale(locale));
       const startDate = new Date();
+      // `debts.origin_transaction_id` tiene FK a `transactions` y el movimiento
+      // puede seguir en el outbox (sube cada 30 s): si no se puede confirmar
+      // en el servidor, la deuda se crea igual sin el vínculo — guardar no
+      // puede fallar — y el toast lo avisa.
+      const originLinked = fromTransactionId ? await ensureTransactionOnServer(fromTransactionId) : false;
       const debt = await debtsRepo.create({
         householdId: household.id,
         accountId,
@@ -97,7 +103,7 @@ export default function NewDebtPage() {
         startDate: todayIso(),
         counterpart: null,
         direction: "owe",
-        originTransactionId: fromTransactionId ?? null,
+        originTransactionId: originLinked ? (fromTransactionId ?? null) : null,
         installmentCount: kind === "installment_plan" ? installmentCount : null,
         amortizationSystem: effectiveSystem,
         createdBy: userId,
@@ -107,7 +113,7 @@ export default function NewDebtPage() {
         await debtsRepo.createSchedule(schedule.map((s) => ({ debtId: debt.id, dueDate: s.dueDate, number: s.number, principalAmount: s.principalAmount, interestAmount: s.interestAmount, paidAt: null, transactionId: null })));
       }
       invalidateDebts();
-      toast(t("debtsPage.created"));
+      toast(fromTransactionId && !originLinked ? t("debtsPage.createdWithoutOrigin") : t("debtsPage.created"));
       // `back()`, no `replace`/`push` — se llega acá con push desde la
       // lista o desde la tarjeta, que ya está en el historial justo
       // debajo en cualquiera de los dos casos. `replace("/debts")`
@@ -115,6 +121,10 @@ export default function NewDebtPage() {
       // tarjeta" (siempre mandaba a la lista). `back()` vuelve a donde
       // realmente se estaba, sea cual sea.
       router.back();
+    } catch {
+      // El formulario queda intacto para reintentar: antes el rechazo se
+      // perdía sin ningún aviso.
+      toast.error(t("debtsPage.saveError"));
     } finally {
       setSaving(false);
     }
