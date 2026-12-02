@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import * as m from "motion/react-m";
+import { AnimatePresence } from "motion/react";
 import { spring } from "@/lib/motion/springs";
 import { useMotionIntensity } from "./use-motion-intensity";
 
@@ -31,7 +32,7 @@ export function AnimatedBanner({ show, children }: AnimatedBannerProps) {
   return (
     <AnimatePresence initial={false}>
       {show ? (
-        <motion.div
+        <m.div
           layout
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
@@ -40,7 +41,7 @@ export function AnimatedBanner({ show, children }: AnimatedBannerProps) {
           style={{ overflow: "hidden", flexShrink: 0 }}
         >
           {children}
-        </motion.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );

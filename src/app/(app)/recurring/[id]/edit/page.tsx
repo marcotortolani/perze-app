@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { motion } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useLocale, useTranslations } from 'next-intl'
 import {
   Amount,
@@ -487,7 +487,7 @@ export default function EditRecurringRulePage({
           {/* "=" + "Guardar" comparten fila, igual que `AmountStep.tsx` en
               `/add`: 1:3 en reposo, 2:2 mientras hay un operador pendiente. */}
           <div className="flex gap-2">
-            <motion.div
+            <m.div
               animate={{ flex: pending ? 2 : 1 }}
               transition={EQUALS_TRANSITION}
               style={{ minWidth: 0 }}
@@ -513,14 +513,14 @@ export default function EditRecurringRulePage({
                   }
                 }}
               />
-            </motion.div>
-            <motion.div
+            </m.div>
+            <m.div
               animate={{ flex: pending ? 2 : 3 }}
               transition={EQUALS_TRANSITION}
               style={{ minWidth: 0 }}
             >
               <Button onClick={() => setSheet('none')}>{t('common.save')}</Button>
-            </motion.div>
+            </m.div>
           </div>
         </div>
       </Sheet>

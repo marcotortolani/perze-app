@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
@@ -69,6 +70,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <MotionProvider>
       <ServiceWorkerRegister />
       <PagesCacheWarmup />
       <PwaInstallListener />
@@ -79,6 +81,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <PinGate>
         <OnboardingGate>{children}</OnboardingGate>
       </PinGate>
+      </MotionProvider>
       <Toaster richColors position="top-center" />
       {process.env.NODE_ENV === "development" && (
         <ReactQueryDevtools initialIsOpen={false} />

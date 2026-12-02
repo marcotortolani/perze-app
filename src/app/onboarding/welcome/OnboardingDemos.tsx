@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { Icon, type IconName } from "@/design-system";
 import { Amount } from "@/design-system/money/Amount";
 import { money } from "@/lib/money/money";
@@ -78,7 +78,7 @@ export function KeypadDemo() {
     <div aria-hidden style={CARD_STYLE}>
       <div style={{ height: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {saved ? (
-          <motion.div
+          <m.div
             initial={animated ? { opacity: 0, scale: 0.9 } : false}
             animate={{ opacity: 1, scale: 1 }}
             transition={spring.snappy}
@@ -86,7 +86,7 @@ export function KeypadDemo() {
           >
             <Icon name="check" size={18} />
             <span className="t-label">{t("onboarding.welcome.demoSaved")}</span>
-          </motion.div>
+          </m.div>
         ) : (
           <Amount value={money(amount, "UYU")} size="title" polarity="neutral" showSign={false} />
         )}
