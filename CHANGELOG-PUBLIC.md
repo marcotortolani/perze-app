@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.48.0 — 2 de diciembre de 2026
+
+- Al guardar, el aviso te dice qué se guardó —monto y categoría, o la cuenta
+  destino en una transferencia—, así un toque equivocado se nota en el acto.
+
 ## 0.47.4 — 2 de diciembre de 2026
 
 - Descartar un movimiento que no se pudo sincronizar, o resolver un conflicto,

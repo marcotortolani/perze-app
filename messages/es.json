@@ -355,6 +355,14 @@
   "next": "Siguiente",
   "save": "Guardar",
   "savedPendingFx": "Guardado sin tipo de cambio — se resuelve solo al reconectar.",
+  "savedSummary": {
+   "expense": "Gasto {amount} · {category}",
+   "expenseNoCategory": "Gasto {amount}",
+   "income": "Ingreso {amount} · {category}",
+   "incomeNoCategory": "Ingreso {amount}",
+   "transfer": "Transferencia {amount} → {account}",
+   "transferNoAccount": "Transferencia {amount}"
+  },
   "saved": "Movimiento guardado",
   "saveFailed": "No se pudo guardar. Tocá Guardar para reintentar; lo que cargaste sigue acá.",
   "undo": "Deshacer",

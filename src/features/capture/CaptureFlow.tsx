@@ -40,6 +40,9 @@ import { currencyAfterAccountChange, currencyForAccount } from "./account-curren
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
 import { useSaveGuard } from "./use-save-guard";
+import { buildSavedToast } from "./saved-toast";
+import { money } from "@/lib/money";
+import { useCategoryLabel } from "@/hooks/use-category-label";
 
 type Step = "amount" | "category";
 type SheetKind = "none" | "account" | "counterAccount" | "currency" | "details" | "voice";
@@ -92,6 +95,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   const userId = useEffectiveUserId();
   const { data: accounts = [] } = useAccounts(household?.id);
   const { data: categories = [] } = useCategories(household?.id);
+  const categoryLabel = useCategoryLabel();
   const { data: transactions } = useTransactions(household?.id);
   const { data: tags = [] } = useTags(household?.id);
   const { data: payees = [] } = usePayees(household?.id);
@@ -316,8 +320,22 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     // offline al guardar (el mismo movimiento, otra razón) — son dos
     // problemas distintos y el usuario necesita saber cuál es.
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
-    const savedMessage = tx.fxSource === "pending" ? t("capture.savedPendingFx") : offline ? t("capture.savedOffline") : t("capture.saved");
-    toast(savedMessage, {
+    // El resumen muestra lo que el usuario tipeó (moneda capturada si difiere
+    // de la de la cuenta), no el monto ya convertido a la cuenta.
+    const shownAmount = tx.originalAmount !== null && tx.originalCurrency !== null ? money(tx.originalAmount, tx.originalCurrency) : money(tx.amount, tx.currencyCode);
+    const savedCategory = latestDraft.categoryId ? categories.find((c) => c.id === latestDraft.categoryId) : undefined;
+    const { title, description } = buildSavedToast({
+      kind: latestDraft.kind,
+      amount: shownAmount,
+      numberLocale: numberLocaleForUiLocale(locale),
+      categoryName: savedCategory ? categoryLabel(savedCategory) : null,
+      counterAccountName: latestCounterAccount?.name ?? null,
+      pendingFx: tx.fxSource === "pending",
+      offline,
+      t,
+    });
+    toast(title, {
+      description,
       duration: 5000,
       action: {
         label: t("capture.undo"),
