@@ -3,6 +3,7 @@
   "version": "0.45.0",
   "private": true,
   "license": "MIT",
+  "packageManager": "pnpm@9.12.3",
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/build-sw.mjs",
