@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.48.0] — 2026-12-02
+
+### El toast de guardado dice qué se guardó (UX-13)
+
+- Antes decía solo "Movimiento guardado": como el chip guarda en un tap, un
+  tap equivocado recién se notaba en la lista.
+- Ahora el título resume el movimiento: "Gasto $U 1.250,00 · Comida",
+  "Transferencia $U 2.000,00 → Ahorro". Monto completo (no abreviado) en la
+  moneda que se cargó; sin categoría o destino, se omite esa parte.
+- Lo pendiente (FX sin tasa u offline) pasa a la descripción del toast; se
+  mantienen Deshacer y la duración.
+- Helper puro `buildSavedToast` con tests; textos en ES/EN/PT.
+
 ## [0.47.4] — 2026-12-02
 
 ### Descartar o resolver una entrada terminal no descuadra el saldo (TEC-05)

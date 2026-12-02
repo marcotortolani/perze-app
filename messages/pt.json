@@ -355,6 +355,14 @@
   "next": "Avançar",
   "save": "Salvar",
   "savedPendingFx": "Salvo sem taxa de câmbio — resolve sozinho ao reconectar.",
+  "savedSummary": {
+   "expense": "Despesa {amount} · {category}",
+   "expenseNoCategory": "Despesa {amount}",
+   "income": "Receita {amount} · {category}",
+   "incomeNoCategory": "Receita {amount}",
+   "transfer": "Transferência {amount} → {account}",
+   "transferNoAccount": "Transferência {amount}"
+  },
   "saved": "Movimentação salva",
   "saveFailed": "Não foi possível salvar. Toque em Salvar para tentar de novo; o que você preencheu continua aqui.",
   "undo": "Desfazer",
