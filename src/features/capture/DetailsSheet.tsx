@@ -7,6 +7,7 @@ import { todayIso as todayIsoLocal } from "@/lib/dates/today";
 import type { AccountRow, PayeeRow, TagRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
 import { findExistingTagByName } from "./create-tag";
+import { usePinUnlocked } from "@/components/pin-gate";
 
 export interface DetailsSheetProps {
   open: boolean;
@@ -207,6 +208,11 @@ function PayeeField({
 /** C3 — detalles colapsados: etiquetas, cuenta, fecha, comercio, nota. Todo con default, ninguna fila obligatoria. */
 export function DetailsSheet({ open, onClose, draft, accounts, onSetField, onSelectAccount, tags, frequentTags, onCreateTag, payees, frequentPayees }: DetailsSheetProps) {
   const t = useTranslations();
+  // UX-02 — la captura es pre-auth con el PIN activo: escribir no revela
+  // nada, leer sí. Mismo criterio que `AccountPickerSheet` (C22): el saldo
+  // va en privacidad y no se ofrecen cuentas archivadas como destino.
+  const pinUnlocked = usePinUnlocked();
+  const activeAccounts = accounts.filter((a) => a.archivedAt === null);
   const todayIso = todayIsoLocal(); // D10 — día calendario local, no UTC
   const dateValue = draft.occurredAt.slice(0, 10);
   const dayLabels = { today: t("capture.details_sheet.today"), yesterday: t("capture.details_sheet.yesterday") };
@@ -226,10 +232,11 @@ export function DetailsSheet({ open, onClose, draft, accounts, onSetField, onSel
             {t("capture.details_sheet.account")}
           </p>
           <AccountCarousel
-            accounts={accounts.map((a) => ({ id: a.id, institution: a.name, name: a.kind, balance: { amount: a.currentBalance, currency: a.currencyCode }, country: a.countryCode ?? undefined }))}
+            accounts={activeAccounts.map((a) => ({ id: a.id, institution: a.name, name: a.kind, balance: { amount: a.currentBalance, currency: a.currencyCode }, country: a.countryCode ?? undefined }))}
             activeId={draft.accountId ?? undefined}
+            privacy={!pinUnlocked}
             onSelect={(id) => {
-              const selected = accounts.find((a) => a.id === id);
+              const selected = activeAccounts.find((a) => a.id === id);
               if (!selected) return;
               if (onSelectAccount) onSelectAccount(selected);
               else onSetField("accountId", id);

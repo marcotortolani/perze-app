@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.46.3] — 2026-12-02
+
+### Detalles de la captura mostraban saldos con el PIN bloqueado (UX-02)
+
+- `DetailsSheet` dibujaba `AccountCarousel` sin `privacy` y con cuentas
+  archivadas. La captura es pre-auth con el PIN activo ("escribir no revela
+  nada, leer sí"): tocar Detalles mostraba el saldo de cada cuenta.
+- Ahora pasa `privacy={!usePinUnlocked()}` y filtra `archivedAt`, mismo
+  criterio que `AccountPickerSheet` (C22).
+- `DetailsSheet.test.tsx`: PIN bloqueado → saldos ocultos; sin PIN → visibles;
+  archivadas fuera (rojo antes del fix).
+
 ## [0.46.2] — 2026-12-02
 
 ### El drain del outbox empujaba entradas ya descartadas (TEC-02)
