@@ -155,7 +155,10 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
   const localKeys = local.map((m) => `${m.householdId}:${m.profileId}`);
   const blocked = await blockedEntityIds(localKeys, "household_members");
 
-  await db.householdMembers.bulkPut(active);
+  // TEC-09: igual que `commitSimpleTable`, un miembro con entrada pendiente
+  // en el outbox no se pisa con la versión del servidor — su edición
+  // optimista todavía está en camino y el pull la revertía en pantalla.
+  await db.householdMembers.bulkPut(active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`)));
 
   const toDelete = local.filter((m) => !activeProfileIds.has(m.profileId) && !blocked.has(`${m.householdId}:${m.profileId}`));
   if (toDelete.length) {
@@ -364,7 +367,10 @@ async function refreshTrades(householdId: string): Promise<{ count: number; prun
   const localIds = (await db.trades.where("portfolioId").anyOf(portfolioIds).primaryKeys()) as string[];
   const blocked = await blockedEntityIds(localIds, "trades");
 
-  await db.trades.bulkPut(rows);
+  // TEC-09: una fila con entrada pendiente en el outbox no se pisa con la
+  // versión del servidor (mismo criterio que `commitSimpleTable`). Si el push
+  // falla y el pull funciona, la edición optimista se revertía en pantalla.
+  await db.trades.bulkPut(rows.filter((r) => !blocked.has(r.id)));
 
   const toPrune = localIds.filter((id) => !fetchedIds.has(id) && !blocked.has(id));
   if (toPrune.length) await db.trades.bulkDelete(toPrune);

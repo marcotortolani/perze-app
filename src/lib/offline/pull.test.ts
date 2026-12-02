@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDbForTests } from "../db/client";
-import type { AccountRow, CategoryRow, TagRow, TransactionRow } from "../db/schema";
+import type { AccountRow, CategoryRow, HouseholdMemberRow, TagRow, TradeRow, TransactionRow } from "../db/schema";
 import { outbox } from "./outbox";
 
 /**
@@ -44,6 +44,10 @@ function makeFakeSupabase(tables: Record<string, Record<string, unknown>[]>) {
       select: () => builder,
       eq: (col: string, val: unknown) => {
         filters.push((r) => r[col] === val);
+        return builder;
+      },
+      in: (col: string, vals: unknown[]) => {
+        filters.push((r) => vals.includes(r[col]));
         return builder;
       },
       is: (col: string, val: unknown) => {
@@ -266,6 +270,56 @@ function rawCategory(id: string, name: string, updatedAt: string): Record<string
     created_by: "u1",
     created_at: updatedAt,
     updated_at: updatedAt,
+    deleted_at: null,
+    client_rev: 1,
+  };
+}
+
+function localTrade(id: string, note: string): TradeRow {
+  return {
+    id,
+    portfolioId: "pf-1",
+    instrumentId: "inst-1",
+    createdBy: "u1",
+    kind: "buy",
+    executedAt: "2026-07-01T12:00:00.000Z",
+    quantity: 1,
+    price: 10,
+    currencyCode: "USD",
+    grossAmount: 1000n,
+    netAmount: 1000n,
+    settlementAccountId: null,
+    fxRate: null,
+    fxSource: "pending",
+    fxResolvedAt: null,
+    amountBase: null,
+    note,
+    createdAt: "2026-07-01T12:00:00.000Z",
+    deletedAt: null,
+    clientRev: 1,
+  };
+}
+
+function rawTrade(id: string, note: string): Record<string, unknown> {
+  return {
+    id,
+    portfolio_id: "pf-1",
+    instrument_id: "inst-1",
+    created_by: "u1",
+    kind: "buy",
+    executed_at: "2026-07-01T12:00:00.000Z",
+    quantity: 1,
+    price: 10,
+    currency_code: "USD",
+    gross_amount: "1000",
+    net_amount: "1000",
+    settlement_account_id: null,
+    fx_rate: null,
+    fx_source: "pending",
+    fx_resolved_at: null,
+    amount_base: null,
+    note,
+    created_at: "2026-07-01T12:00:00.000Z",
     deleted_at: null,
     client_rev: 1,
   };
@@ -533,6 +587,40 @@ describe("pullFromRemote", () => {
     await pullFromRemote(HOUSEHOLD_ID);
 
     expect((await getDb().categories.get("cat-1"))?.name).toBe("Nombre local recién tipeado");
+  });
+
+  it("TEC-09: un trade con edición pendiente en el outbox no se pisa; uno sin pendiente sí se actualiza", async () => {
+    await getDb().trades.bulkAdd([localTrade("trade-pendiente", "nota local recién tipeada"), localTrade("trade-limpio", "nota vieja")]);
+    await outbox.enqueue({ table: "trades", op: "update", entityId: "trade-pendiente", payload: {}, clientRev: 2 });
+
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      portfolios: [{ id: "pf-1", household_id: HOUSEHOLD_ID, deleted_at: null }],
+      trades: [rawTrade("trade-pendiente", "nota vieja del servidor"), rawTrade("trade-limpio", "nota nueva del servidor")],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().trades.get("trade-pendiente"))?.note).toBe("nota local recién tipeada");
+    expect((await getDb().trades.get("trade-limpio"))?.note).toBe("nota nueva del servidor");
+  });
+
+  it("TEC-09: un miembro con edición pendiente en el outbox no se pisa; uno sin pendiente sí se actualiza", async () => {
+    const base = { householdId: HOUSEHOLD_ID, role: "member", status: "active" } as unknown as Omit<HouseholdMemberRow, "profileId">;
+    await getDb().householdMembers.bulkAdd([
+      { ...base, profileId: "p-pendiente", role: "owner" } as HouseholdMemberRow,
+      { ...base, profileId: "p-limpio", role: "owner" } as HouseholdMemberRow,
+    ]);
+    await outbox.enqueue({ table: "household_members", op: "update", entityId: `${HOUSEHOLD_ID}:p-pendiente`, payload: {}, clientRev: 2 });
+
+    const rawMember = (profileId: string) => ({ household_id: HOUSEHOLD_ID, profile_id: profileId, role: "member", status: "active" });
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      household_members: [rawMember("p-pendiente"), rawMember("p-limpio")],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().householdMembers.get([HOUSEHOLD_ID, "p-pendiente"]))?.role).toBe("owner");
+    expect((await getDb().householdMembers.get([HOUSEHOLD_ID, "p-limpio"]))?.role).toBe("member");
   });
 
   it("señala novedad (`changedTables`) ante un alta remota o una edición remota, y no la señala en un tick sin cambios", async () => {
