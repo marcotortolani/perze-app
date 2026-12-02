@@ -5,6 +5,7 @@ import { TRANSACTIONS_COLUMNS } from "./sync-columns";
 import { transactionFromRow, type RawTransaction } from "./hydrate";
 import { transactionsRepo } from "../repos/transactions-repo";
 import { fromServerTransaction } from "../repos/conflicts-repo";
+import { withSyncLock } from "./sync-mutex";
 
 /** Todo lo que borra un descarte, para poder deshacerlo desde el toast. */
 export interface DiscardSnapshot {
@@ -67,7 +68,14 @@ async function restoreServerTransaction(entityId: string): Promise<boolean> {
  * Devuelve el snapshot para `undoDiscardOutboxEntry`, o `null` si no se
  * pudo tomar la entrada (el caller no debe anunciar el descarte).
  */
-export async function discardOutboxEntry(entry: OutboxEntryRow): Promise<DiscardSnapshot | null> {
+export function discardOutboxEntry(entry: OutboxEntryRow): Promise<DiscardSnapshot | null> {
+  // Bajo el mismo lock que el drain: así no puede colarse entre la foto de
+  // `listPending()` y `markSyncing()`. Los llamadores (pantalla de Más) no
+  // están dentro del lock, no hay riesgo de deadlock.
+  return withSyncLock(() => doDiscardOutboxEntry(entry));
+}
+
+async function doDiscardOutboxEntry(entry: OutboxEntryRow): Promise<DiscardSnapshot | null> {
   if (entry.id === undefined) return null;
   const db = getDb();
 
@@ -116,7 +124,13 @@ export async function discardOutboxEntry(entry: OutboxEntryRow): Promise<Discard
  * la hubo), las entradas del outbox con sus ids y estados originales, y las
  * filas de conflicto.
  */
-export async function undoDiscardOutboxEntry(snapshot: DiscardSnapshot): Promise<void> {
+export function undoDiscardOutboxEntry(snapshot: DiscardSnapshot): Promise<void> {
+  // Mismo lock que el descarte y el drain: reponer entradas a mitad de un
+  // drain las dejaría fuera de su foto, o dentro de ella a medio reponer.
+  return withSyncLock(() => doUndoDiscardOutboxEntry(snapshot));
+}
+
+async function doUndoDiscardOutboxEntry(snapshot: DiscardSnapshot): Promise<void> {
   const db = getDb();
   if (snapshot.localRow) {
     await transactionsRepo.discardLocal(snapshot.localRow.id);

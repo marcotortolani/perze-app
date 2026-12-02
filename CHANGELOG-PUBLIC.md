@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.46.2 — 2 de diciembre de 2026
+
+- Descartar un cambio pendiente de sincronizar ya no lo sube igual por
+  detrás.
+
 ## 0.46.1 — 2 de diciembre de 2026
 
 - Si quitás una cotización manual en un dispositivo, los demás dejan de
