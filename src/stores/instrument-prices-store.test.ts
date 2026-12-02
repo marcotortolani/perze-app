@@ -1,9 +1,16 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRICE_CACHE_MAX_AGE_DAYS, prunePrices, useInstrumentPricesStore } from "./instrument-prices-store";
 
 describe("instrument-prices-store", () => {
   beforeEach(() => {
+    // setPrices prunes by age against Date.now(): pin the clock so the fixed `asOf` dates stay fresh.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-08T12:00:00Z"));
     useInstrumentPricesStore.setState({ prices: {} });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("D36 — setPrices agrega sin pisar lo que ya había de otros instrumentos", () => {
