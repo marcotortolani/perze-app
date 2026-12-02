@@ -6,6 +6,29 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.6] — 2026-12-02
+
+### Deudas: su propia moneda, pendiente correcto, editar capital y eliminar
+
+- **Moneda:** una deuda nace en la moneda del movimiento de origen, si no en
+  la de la cuenta vinculada, y recién al final en la base
+  (`resolveDebtCurrency`). Antes siempre era la base: una compra en USD
+  pasada a cuotas quedaba como deuda en pesos.
+- **Pendiente:** `debtOutstanding` (`src/lib/analytics/debt-outstanding.ts`)
+  lo calcula igual en la lista y el detalle: cuotas sin pagar; sin
+  cronograma, el saldo de la cuenta pasiva vinculada en la misma moneda; si
+  no, el capital. Antes una deuda sin cuotas mostraba "Pendiente 0" y la
+  lista mostraba otro número. La lista trae los cronogramas en una consulta
+  (`listScheduleByDebts`).
+- **Editar capital:** permitido solo sin cuotas pagas; regenera el
+  cronograma. `debtsRepo.update` rechaza antes de escribir si hay pagas.
+- **Eliminar:** acción en el detalle → `archive` + toast con Deshacer
+  (`debtsRepo.restore`). `useInvalidateDebts` invalida también
+  `debts-by-account` y `debt-schedules`.
+- El selector de cuenta del alta ya no lista cuentas archivadas.
+
+Saldar una deuda moviendo plata queda para el pago con transferencia.
+
 ## [0.45.5] — 2026-12-02
 
 ### La captura recuerda la moneda de cada cuenta

@@ -2040,7 +2040,13 @@
   "editDebt": "Edit debt",
   "updated": "Debt updated",
   "editInstallmentsHint": "{paid} installments are already paid — you can't go below that count.",
-  "editFrozenNotice": "The {paid} already-paid installments stay as they are: only the pending ones are recalculated."
+  "editFrozenNotice": "The {paid} already-paid installments stay as they are: only the pending ones are recalculated.",
+  "deleteDebt": "Delete debt",
+  "deleted": "Debt deleted",
+  "deleteError": "Couldn't delete the debt. Try again.",
+  "restoreError": "Couldn't undo. Try again.",
+  "editPrincipal": "Principal",
+  "editPrincipalHint": "Changing it recalculates the whole schedule."
  },
  "cardCyclePage": {
   "notFound": "This account isn't a credit card.",

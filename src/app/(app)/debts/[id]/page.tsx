@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Amount, Button, EmptyState, ListRow, ProgressBar, Skeleton, StatTile, usePageHeader } from "@/design-system";
-import { useDebt, useDebtSchedule, useInvalidateDebt } from "@/hooks/use-debts";
+import { useCurrentHousehold } from "@/hooks/use-current-household";
+import { useAccounts } from "@/hooks/use-accounts";
+import { useDebt, useDebtSchedule, useInvalidateDebt, useInvalidateDebts } from "@/hooks/use-debts";
 import { debtsRepo } from "@/lib/repos/debts-repo";
 import { formatDateShort } from "@/i18n/formatting";
 import type { Locale } from "@/i18n/formatting";
 import { money } from "@/lib/money/money";
+import { debtOutstanding } from "@/lib/analytics/debt-outstanding";
 import { formatAmountCompact } from "@/lib/money/format";
 import { DEBT_KIND_MESSAGE_KEY } from "@/lib/reference/debt-labels";
 
@@ -28,6 +31,9 @@ export default function DebtDetailPage({ params }: { params: Promise<{ id: strin
   const { data: debt, isLoading: debtLoading } = useDebt(id);
   const { data: schedule, isLoading: scheduleLoading } = useDebtSchedule(id);
   const invalidateDebt = useInvalidateDebt(id);
+  const { data: household } = useCurrentHousehold();
+  const { data: accounts = [] } = useAccounts(household?.id);
+  const invalidateDebts = useInvalidateDebts(household?.id);
   usePageHeader({ ...(debt ? { title: debt.name } : {}), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
 
   const toggleInstallmentPaid = async (scheduleId: string, currentlyPaid: boolean) => {
@@ -51,6 +57,37 @@ export default function DebtDetailPage({ params }: { params: Promise<{ id: strin
     });
   };
 
+  // Eliminar = archivar, reversible con Deshacer (nunca un diálogo de
+  // confirmación, mismo patrón que borrar un movimiento). Se invalida
+  // también `["debts-by-account"]` (dentro de `invalidateDebts`) para que la
+  // pantalla de la cuenta vinculada deje de mostrar la deuda.
+  const deleteDebt = async () => {
+    try {
+      await debtsRepo.archive(id);
+    } catch {
+      toast.error(t("debtDetailPage.deleteError"));
+      return;
+    }
+    invalidateDebts();
+    invalidateDebt();
+    toast(t("debtDetailPage.deleted"), {
+      duration: 5000,
+      action: {
+        label: t("transactions.list.undo"),
+        onClick: async () => {
+          try {
+            await debtsRepo.restore(id);
+            invalidateDebts();
+            invalidateDebt();
+          } catch {
+            toast.error(t("debtDetailPage.restoreError"));
+          }
+        },
+      },
+    });
+    router.replace("/debts");
+  };
+
   if (debtLoading || scheduleLoading) return <Skeleton height={300} style={{ marginTop: 16 }} />;
   if (!debt) return <EmptyState message={t("debtDetailPage.notFound")} actionLabel={t("recurringPage.back")} onAction={() => router.push("/debts")} />;
 
@@ -58,7 +95,9 @@ export default function DebtDetailPage({ params }: { params: Promise<{ id: strin
   const paid = items.filter((i) => i.paidAt !== null);
   const pending = items.filter((i) => i.paidAt === null);
   const paidTotal = paid.reduce((s, i) => s + i.principalAmount + i.interestAmount, 0n);
-  const remainingTotal = pending.reduce((s, i) => s + i.principalAmount + i.interestAmount, 0n);
+  const linkedAccount = debt.accountId ? accounts.find((a) => a.id === debt.accountId) : undefined;
+  // Mismo cálculo que la lista: sin cronograma ya no muestra "Pendiente 0".
+  const remainingTotal = debtOutstanding(debt, items, linkedAccount);
   const progress = items.length > 0 ? paid.length / items.length : 0;
   const nextInstallment = [...pending].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
 
@@ -110,9 +149,15 @@ export default function DebtDetailPage({ params }: { params: Promise<{ id: strin
           )}
         </div>
 
-        <Button variant="secondary" fullWidth={false} onClick={() => router.push(`/debts/${debt.id}/edit`)}>
-          {t("debtDetailPage.editDebt")}
-        </Button>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <Button variant="secondary" fullWidth={false} onClick={() => router.push(`/debts/${debt.id}/edit`)}>
+            {t("debtDetailPage.editDebt")}
+          </Button>
+          {/* Destructiva pero neutra (borde, sin relleno): no suma violeta ni compite con "Editar". */}
+          <Button variant="danger" fullWidth={false} onClick={deleteDebt}>
+            {t("debtDetailPage.deleteDebt")}
+          </Button>
+        </div>
       </div>
     </div>
   );

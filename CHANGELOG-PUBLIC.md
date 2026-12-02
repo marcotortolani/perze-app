@@ -40,6 +40,15 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.45.6 — 2 de diciembre de 2026
+
+- Las deudas guardan su moneda: una compra en dólares pasada a cuotas queda
+  en dólares.
+- Una deuda sin cuotas ya no muestra "Pendiente 0", y la lista y el detalle
+  muestran el mismo número.
+- Ahora podés eliminar una deuda (con Deshacer) y corregir el capital si
+  todavía no pagaste ninguna cuota.
+
 ## 0.45.5 — 2 de diciembre de 2026
 
 - Al cargar un gasto, la moneda ahora es la que usás habitualmente en esa

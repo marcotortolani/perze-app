@@ -2040,7 +2040,13 @@
   "editDebt": "Editar dívida",
   "updated": "Dívida atualizada",
   "editInstallmentsHint": "Já há {paid} parcelas pagas — não é possível reduzir abaixo dessa quantidade.",
-  "editFrozenNotice": "As {paid} parcelas já pagas continuam como estão: só as pendentes são recalculadas."
+  "editFrozenNotice": "As {paid} parcelas já pagas continuam como estão: só as pendentes são recalculadas.",
+  "deleteDebt": "Excluir dívida",
+  "deleted": "Dívida excluída",
+  "deleteError": "Não foi possível excluir a dívida. Tente de novo.",
+  "restoreError": "Não foi possível desfazer. Tente de novo.",
+  "editPrincipal": "Capital",
+  "editPrincipalHint": "Se você alterar, todo o cronograma é recalculado."
  },
  "cardCyclePage": {
   "notFound": "Essa conta não é um cartão de crédito.",
