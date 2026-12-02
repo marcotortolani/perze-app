@@ -27,6 +27,13 @@ export async function withoutOutbox<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * TEC-07 — una `syncing` más joven que esto la está empujando otra pestaña
+ * ahora mismo: `recoverInterrupted` no la toca. Debe superar con holgura el
+ * peor push razonable (timeout de red) para no re-encolar entradas vivas.
+ */
+export const SYNCING_STALE_AFTER_MS = 2 * 60_000;
+
 export const outbox = {
   async enqueue(entry: {
     table: string;
@@ -94,9 +101,23 @@ export const outbox = {
    * una que de verdad está sincronizando en otra pestaña ahora mismo, así
    * que el costo de un falso positivo (reintentar una que ya iba a
    * terminar) es mucho menor que el de perderla para siempre.
+   *
+   * TEC-07 — ese falso positivo no era tan barato: en `transactions` el
+   * re-push con el mismo `clientRev` daba un conflicto falso, y un insert
+   * recurrente que devolvía 23505 se descartaba localmente. Ahora solo se
+   * re-encolan las `syncing` más viejas que `SYNCING_STALE_AFTER_MS`; una
+   * sin `syncingSince` es legado de antes del campo y cuenta como vieja.
    */
   async recoverInterrupted(): Promise<number> {
-    return getDb().outbox.where("status").equals("syncing").modify({ status: "pending" });
+    const cutoff = Date.now() - SYNCING_STALE_AFTER_MS;
+    return getDb()
+      .outbox.where("status")
+      .equals("syncing")
+      .filter((e) => !e.syncingSince || Date.parse(e.syncingSince) <= cutoff)
+      .modify((e) => {
+        e.status = "pending";
+        delete e.syncingSince;
+      });
   },
 
   async count(): Promise<number> {
@@ -117,8 +138,9 @@ export const outbox = {
     return db.transaction("rw", db.outbox, async () => {
       const current = await db.outbox.get(id);
       if (!current || (current.status !== "pending" && current.status !== "failed")) return null;
-      await db.outbox.update(id, { status: "syncing" });
-      return { ...current, status: "syncing" };
+      const syncingSince = new Date().toISOString();
+      await db.outbox.update(id, { status: "syncing", syncingSince });
+      return { ...current, status: "syncing", syncingSince };
     });
   },
 
@@ -142,6 +164,7 @@ export const outbox = {
         attempts,
         lastError: error,
         nextAttemptAt: null,
+        syncingSince: undefined,
       });
       // Una entrada muerta deja de bloquear el saldo (`blockingAccountIds`
       // solo cuenta estados activos), así que la fila local sigue visible
@@ -158,12 +181,13 @@ export const outbox = {
       attempts,
       lastError: error,
       nextAttemptAt: nextAttemptAtFor(attempts),
+      syncingSince: undefined,
     });
   },
 
   /** Terminal — a diferencia de `markFailed`, `listPending` no vuelve a levantar esta entrada: espera resolución explícita (`conflicts-repo.ts`). */
   async markConflict(id: number): Promise<void> {
-    await getDb().outbox.update(id, { status: "conflict" });
+    await getDb().outbox.update(id, { status: "conflict", syncingSince: undefined });
   },
 
   /** Todas las entradas, en orden de llegada — pantalla de diagnóstico (C32). */
@@ -178,7 +202,7 @@ export const outbox = {
    * intento nuevo los reemplace (éxito los borra del todo al sincronizar).
    */
   async retry(id: number): Promise<void> {
-    await getDb().outbox.update(id, { status: "pending", nextAttemptAt: null });
+    await getDb().outbox.update(id, { status: "pending", nextAttemptAt: null, syncingSince: undefined });
   },
 
   /**
