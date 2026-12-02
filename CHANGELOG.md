@@ -6,6 +6,36 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.8] — 2026-12-02
+
+### Pagar una deuda con transferencia, interés como gasto y sumar a la deuda (decisión de Marco)
+
+- **Pagar** (`PayDebtSheet`, `pay-debt.ts`): el capital es una transferencia
+  cuenta → préstamo (no un gasto); el interés, opcional, es un gasto en la
+  categoría "Intereses" (`interest-category.ts`, buscada por los tres nombres
+  localizados y creada recién después del chequeo de fondos). Capital topeado
+  al pendiente de la cuenta (`principalExceedsOutstanding`). Saldar arranca con
+  interés 0.
+- **Después de guardar el capital nada tira**: si falla el interés devuelve
+  `interestFailed`, si falla el vínculo de la cuota devuelve `linkPending` — un
+  reintento duplicaría la transferencia.
+- **Cuotas**: una cuota con vínculo pendiente (`pending-debt-links.ts`, `meta`
+  + set en memoria para demo) no se puede volver a pagar y se muestra
+  "sincronizando".
+- **Sumar a la deuda** (`AddToDebtSheet`): transferencia préstamo → cuenta.
+- **Cuenta de la deuda** (`debt-account.ts`, `LinkDebtAccountSheet`): el alta
+  con "¿Dónde entró la plata?" crea primero la deuda y después la cuenta
+  `loan` y la transferencia; las deudas viejas se vinculan con solo el capital
+  pendiente. Si falla el vínculo sin plata movida, la cuenta se archiva; si la
+  transferencia ya se registró, queda activa y elegible en "Vincular una
+  existente" (`linkLaterExisting`).
+- `debtOutstanding`: con cuenta `loan` vinculada en su moneda, manda el saldo
+  de la cuenta (incluye lo sumado); con una tarjeta, el cronograma.
+- `transferBlockedByBalance` (`transfer-guard.ts`): bloquea transferir desde
+  liquidez sin saldo; los orígenes pasivos pueden ir a negativo.
+- Tests: `pay-debt.test.ts`, `debt-outstanding.test.ts`, `pending-debt-links`,
+  `interest-category`, `transfer-guard`.
+
 ## [0.45.7] — 2026-12-02
 
 ### Corregir movimientos mal cargados: convertir en ajuste o en pago

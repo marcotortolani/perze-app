@@ -16,6 +16,7 @@ import type { AccountRow, CategoryRow, TransactionRow } from "@/lib/db/schema";
 import type { CaptureDraft, CaptureKind } from "@/stores/capture-draft-store";
 import { computeExpenseDebitAmount, computeTransferDebitAmount, resolveAmountCurrency } from "./save-transaction";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { useTrackedCurrencies } from "@/hooks/use-tracked-currencies";
@@ -214,7 +215,7 @@ export function AmountStep({
   // recalcula igual al confirmar.
   const transferDebit = computeTransferDebitAmount(draft, account, counterAccount, suggestedRate.data?.rate ?? null, numberLocale);
   const pinnedSourcePreview = pinnedToCounter && crossCurrencyTransfer && transferDebit !== null ? money(transferDebit, account!.currencyCode) : null;
-  const insufficientFunds = isTransfer && !!account && transferDebit !== null && transferDebit > account.currentBalance;
+  const insufficientFunds = isTransfer && transferBlockedByBalance(account, transferDebit);
   // Mismo criterio que `CaptureFlow.expenseInsufficientFunds()` — vista
   // previa de solo lectura, la validación real vuelve a calcularse ahí al
   // confirmar. Nunca para cuentas de tipo pasivo (tarjeta/préstamo): esas

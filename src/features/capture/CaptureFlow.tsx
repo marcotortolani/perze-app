@@ -31,6 +31,7 @@ import { DetailsSheet } from "./DetailsSheet";
 import { VoiceCaptureSheet } from "./VoiceCaptureSheet";
 import { computeExpenseDebitAmount, computeTransferDebitAmount, hasNonZeroAmount, resolveAmountCurrency, saveDraftAsTransaction } from "./save-transaction";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { buildNewCategoryInput } from "./create-category";
 import { useFrequentCategories } from "./use-frequent-categories";
@@ -269,12 +270,11 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return false;
     if (draft.kind === "transfer") {
       if (!counterAccount) return false;
-      // Saldo insuficiente: no se permite dejar una cuenta en negativo por
-      // una transferencia a otra cuenta propia — mismo criterio que el
-      // gasto de abajo, salvo que acá no hay excepción por tipo de cuenta:
-      // el origen de una transferencia nunca es una tarjeta de crédito.
+      // Saldo insuficiente: una cuenta de liquidez no puede quedar en
+      // negativo por una transferencia. Un origen pasivo (préstamo,
+      // tarjeta) sí puede: ver `transferBlockedByBalance`.
       const debit = computeTransferDebitAmount(draft, account, counterAccount, suggestedRate.data?.rate ?? null, numberLocaleForUiLocale(locale));
-      if (debit !== null && debit > account.currentBalance) return false;
+      if (transferBlockedByBalance(account, debit)) return false;
       return true;
     }
     if (expenseInsufficientFunds()) return false;
