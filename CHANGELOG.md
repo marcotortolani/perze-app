@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.47.1] — 2026-12-02
+
+### La preferencia de cotización elegida sin señal se revertía en el pull (TEC-04)
+
+- `setPreference`/`clearPreference` hacían el push best-effort sin anotar el
+  fallo; `syncFromServer` pisaba la local con la del servidor (y un clear
+  offline resucitaba la fila), así que los gastos siguientes congelaban el
+  rate equivocado.
+- Mismo patrón que los overrides: marca `fxPrefPush:<household>|<par>` en
+  `meta` (set con provider/kind o `{clear: true}`). `syncFromServer` re-empuja
+  las pendientes antes del pull y no pisa los pares que siguen sin llegar.
+- `fx-repo.test.ts`: 5 casos (set y clear offline sobreviven y se re-empujan,
+  re-push fallido conserva la marca, push exitoso no deja marca).
+
 ## [0.47.0] — 2026-12-02
 
 ### El pull revertía trades y miembros con edición pendiente (TEC-09)

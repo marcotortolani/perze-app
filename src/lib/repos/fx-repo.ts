@@ -41,6 +41,21 @@ const liveRefetchAttemptedAt = new Map<string, number>();
 /** Push de override que falló sin red — `syncFromServer` lo re-empuja y mientras tanto NO pisa ese par con el valor viejo del servidor. */
 const overridePushKey = (householdId: string, base: string, quote: string) => `fxOverridePush:${householdId}|${base}|${quote}`;
 
+/**
+ * TEC-04 — push de preferencia (set o clear) que falló sin red. Mismo patrón que
+ * `overridePushKey`: `syncFromServer` lo re-empuja y, mientras siga pendiente, NO
+ * pisa ese par local con el valor del servidor (si no, un blue elegido offline
+ * vuelve a "oficial" y un clear offline resucita la fila). Va por `meta`, no por
+ * el outbox: la preferencia es una fila con PK (household, par), no un movimiento.
+ */
+const preferencePushKey = (householdId: string, currencyPair: string) => `fxPrefPush:${householdId}|${currencyPair}`;
+
+interface PendingPreferencePush {
+  clear?: boolean;
+  preferredProvider?: string | null;
+  preferredQuoteKind?: string | null;
+}
+
 function toRecord(row: FxRateRow): FxRateRecord {
   return {
     base: row.base,
@@ -111,8 +126,12 @@ export const fxRepo = {
     // aplicada — nunca bloquea el guardado.
     try {
       await (await fxPreferencesRepoAsync()).set(householdId, currencyPair, preferredProvider, preferredQuoteKind);
+      await getDb().meta.delete(preferencePushKey(householdId, currencyPair));
     } catch {
-      // sin red o error del servidor: la preferencia sigue vigente local, se reintentará en el próximo `setPreference` o pull.
+      // TEC-04: sin red o error del servidor, la preferencia sigue vigente local y
+      // queda anotada para que `syncFromServer` la re-empuje (y no la pise).
+      const pending: PendingPreferencePush = { preferredProvider, preferredQuoteKind };
+      await getDb().meta.put({ key: preferencePushKey(householdId, currencyPair), value: pending });
     }
   },
 
@@ -121,8 +140,12 @@ export const fxRepo = {
     await getDb().householdFxPreferences.delete([householdId, currencyPair]);
     try {
       await (await fxPreferencesRepoAsync()).clear(householdId, currencyPair);
+      await getDb().meta.delete(preferencePushKey(householdId, currencyPair));
     } catch {
-      // sin red o error del servidor: la preferencia local ya se borró.
+      // TEC-04: la fila local ya se borró pero el servidor todavía la tiene; sin
+      // marca, el próximo pull la resucitaría y se congelaría el rate equivocado.
+      const pending: PendingPreferencePush = { clear: true };
+      await getDb().meta.put({ key: preferencePushKey(householdId, currencyPair), value: pending });
     }
   },
 
@@ -282,10 +305,26 @@ export const fxRepo = {
       }
     }
 
+    // TEC-04 — igual para las preferencias: re-empujar las pendientes y no pisar
+    // localmente (set ni clear) los pares que sigan sin llegar al servidor.
+    const pendingPrefs = await getDb().meta.where("key").startsWith(`fxPrefPush:${householdId}|`).toArray();
+    const prefsStillPending = new Set<string>();
+    for (const pendingPref of pendingPrefs) {
+      const currencyPair = pendingPref.key.slice(`fxPrefPush:${householdId}|`.length);
+      const value = pendingPref.value as PendingPreferencePush;
+      try {
+        if (value.clear) await preferencesRepo.clear(householdId, currencyPair);
+        else await preferencesRepo.set(householdId, currencyPair, value.preferredProvider ?? null, value.preferredQuoteKind ?? null);
+        await getDb().meta.delete(pendingPref.key);
+      } catch {
+        prefsStillPending.add(currencyPair);
+      }
+    }
+
     const [overrides, preferences] = await Promise.all([overridesRepo.listActive(householdId), preferencesRepo.listForHousehold(householdId)]);
     await Promise.all([
       ...overrides.filter((o) => !stillPending.has(`${o.baseCurrency}|${o.quoteCurrency}`)).map((o) => putManualOverrideLocal(householdId, o.baseCurrency, o.quoteCurrency, o.rate, "custom")),
-      ...preferences.map((p) => getDb().householdFxPreferences.put({ householdId, currencyPair: p.currencyPair, preferredProvider: p.preferredProvider, preferredQuoteKind: p.preferredQuoteKind })),
+      ...preferences.filter((p) => !prefsStillPending.has(p.currencyPair)).map((p) => getDb().householdFxPreferences.put({ householdId, currencyPair: p.currencyPair, preferredProvider: p.preferredProvider, preferredQuoteKind: p.preferredQuoteKind })),
     ]);
 
     // TEC-03 — el `put` de arriba solo suma. Un override que otro
