@@ -6,6 +6,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.48.1] — 2026-12-02
+
+### Otra fecha: calendario en la captura (UX-03)
+
+- La captura solo ofrecía la tira de ±3 días. Ahora, debajo de la tira, el
+  botón "Otra fecha" abre un calendario de mes (`MonthCalendar` en un `Sheet`)
+  con cualquier fecha pasada y hasta hoy+31 (decisión de Marco); lo de más
+  allá queda deshabilitado y la flecha de mes siguiente se corta en el tope.
+- La fecha elegida fuera de la tira se suma a ella con el mes ("2 ene") y se
+  desplaza a la vista; se guarda a mediodía UTC (`toNoonUtcIso`).
+- Fecha futura → `Banner` de aviso debajo del botón. No cambia cómo afecta
+  el saldo. La edición usa el mismo `DetailsSheet`.
+- `Overlay`: pila de overlays abiertos; solo el de arriba reacciona a Escape
+  y atrapa Tab (antes Escape cerraba el calendario y la hoja de detalles).
+- `MonthCalendar`: prop opcional `isDisabled`. Helper puro
+  `lib/dates/capture-date.ts` con tests (bordes de mes/año, hoy+31, huso).
+
 ## [0.48.0] — 2026-12-02
 
 ### El toast de guardado dice qué se guardó (UX-13)
