@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.47.4 — 2 de diciembre de 2026
+
+- Descartar un movimiento que no se pudo sincronizar, o resolver un conflicto,
+  ya no deja el saldo de la cuenta con un número equivocado.
+
 ## 0.47.1 — 2 de diciembre de 2026
 
 - Si elegís qué cotización usar (oficial, blue, etc.) sin conexión, la
