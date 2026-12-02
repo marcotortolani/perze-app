@@ -10,6 +10,7 @@ import { pullFromRemote } from "./pull";
 import { invalidateAfterPull } from "./invalidate-after-pull";
 import { retryPendingPurgeFinish } from "@/lib/repos/purge-household-repo";
 import { processPendingCardLinks } from "@/features/cards/pending-card-links";
+import { processPendingDebtLinks } from "@/features/debts/pending-debt-links";
 import { isDemoModeActive } from "@/lib/demo/demo-mode";
 
 const POLL_INTERVAL_MS = 30_000;
@@ -66,6 +67,7 @@ export function useSyncLoop(): void {
           // drenado, se pueden completar. Best-effort e idempotente; en demo
           // no hay servidor al que escribir.
           if (!isDemoModeActive()) await processPendingCardLinks().catch(() => {});
+          if (!isDemoModeActive()) await processPendingDebtLinks().catch(() => {});
 
           const householdId = (await getDb().meta.get(CURRENT_HOUSEHOLD_META_KEY))?.value as string | undefined;
           if (householdId) {

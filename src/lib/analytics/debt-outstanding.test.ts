@@ -23,6 +23,19 @@ describe("debtOutstanding", () => {
     expect(debtOutstanding(debt, [], { kind: "loan", currencyCode: "UYU", currentBalance: 10n })).toBe(0n);
   });
 
+  it("con cuenta de préstamo vinculada manda el saldo de la cuenta, aunque haya cronograma", () => {
+    const loan = { kind: "loan" as const, currencyCode: "UYU", currentBalance: -7000n };
+    // Cronograma todo pago pero la cuenta todavía debe (se sumó más plata).
+    expect(debtOutstanding({ ...debt, kind: "loan" }, [item(1, 1000n, 0n, true)], loan)).toBe(7000n);
+    // Un plan de cuotas no usa el saldo de su tarjeta.
+    expect(debtOutstanding({ ...debt, kind: "installment_plan" }, [item(1, 1000n, 0n, false)], loan)).toBe(1000n);
+  });
+
+  it("con cronograma y una tarjeta vinculada manda el cronograma: el saldo de la tarjeta mezcla otras compras", () => {
+    const card = { kind: "credit_card" as const, currencyCode: "UYU", currentBalance: -999999n };
+    expect(debtOutstanding({ ...debt, kind: "loan" }, [item(1, 1000n, 0n, false)], card)).toBe(1000n);
+  });
+
   it("sin cronograma ni cuenta cae al capital", () => {
     expect(debtOutstanding(debt, [], null)).toBe(120000n);
     expect(debtOutstanding(debt, [], undefined)).toBe(120000n);
