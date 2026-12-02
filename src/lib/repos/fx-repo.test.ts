@@ -5,6 +5,7 @@ import { formatRate, invertRate, parseRate, rateFromInteger } from "../fx/rate";
 import { todayIso } from "./ids";
 import { fxRepo } from "./fx-repo";
 import { fxOverridesRepo, type FxOverrideRow } from "./fx-overrides-repo";
+import { fxPreferencesRepo } from "./fx-preferences-repo";
 
 // D27 — `setManualOverride`/`clearManualOverride`/`setPreference` ahora
 // también hablan con Supabase (`fx-overrides-repo.ts`,
@@ -371,5 +372,89 @@ describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-0
     const rows = await getDb().fxRates.toArray();
     expect(rows.some((r) => r.provider === "dolarapi")).toBe(true);
     expect((await fxRepo.getManualOverride("household-b", "EUR", "UYU"))?.rate).toBe(parseRate("45"));
+  });
+});
+
+describe("fxRepo — preferencia de cotización con push fallido (TEC-04)", () => {
+  const HOUSEHOLD = "household-a";
+  const PAIR = "USD/ARS";
+  const markKey = `fxPrefPush:${HOUSEHOLD}|${PAIR}`;
+  const serverRow = { currencyPair: PAIR, preferredProvider: "dolarapi", preferredQuoteKind: "oficial" };
+
+  beforeEach(() => {
+    resetDbForTests(`perze-test-fx-pref-${crypto.randomUUID()}`);
+    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await getDb().delete();
+  });
+
+  // El "servidor" es un Map: `listForHousehold` se lee DESPUÉS del re-push, así
+  // que tiene que reflejarlo (un mock estático devolvería un estado imposible).
+  function fakeServer(initial: Array<typeof serverRow>) {
+    const rows = new Map(initial.map((r) => [r.currencyPair, r]));
+    const set = vi.spyOn(fxPreferencesRepo, "set").mockImplementation(async (_h, pair, provider, kind) => {
+      rows.set(pair, { currencyPair: pair, preferredProvider: provider as string, preferredQuoteKind: kind as string });
+    });
+    const clear = vi.spyOn(fxPreferencesRepo, "clear").mockImplementation(async (_h, pair) => {
+      rows.delete(pair);
+    });
+    vi.spyOn(fxPreferencesRepo, "listForHousehold").mockImplementation(async () => [...rows.values()]);
+    return { set, clear };
+  }
+
+  it("una preferencia elegida con el push fallando sobrevive al pull y se re-empuja", async () => {
+    const server = fakeServer([serverRow]);
+    server.set.mockRejectedValueOnce(new Error("offline"));
+
+    await fxRepo.setPreference(HOUSEHOLD, PAIR, "dolarapi", "blue");
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    expect((await fxRepo.getPreference(HOUSEHOLD, PAIR)).preferredQuoteKind).toBe("blue");
+    expect(server.set).toHaveBeenCalledTimes(2);
+    expect(server.set).toHaveBeenLastCalledWith(HOUSEHOLD, PAIR, "dolarapi", "blue");
+    expect(await getDb().meta.get(markKey)).toBeUndefined();
+  });
+
+  it("un clear offline no reaparece con el pull y se re-empuja", async () => {
+    const server = fakeServer([serverRow]);
+    await fxRepo.setPreference(HOUSEHOLD, PAIR, "dolarapi", "oficial");
+    server.clear.mockRejectedValueOnce(new Error("offline"));
+
+    await fxRepo.clearPreference(HOUSEHOLD, PAIR);
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    expect(await getDb().householdFxPreferences.get([HOUSEHOLD, PAIR])).toBeUndefined();
+    expect(server.clear).toHaveBeenCalledTimes(2);
+    expect(await getDb().meta.get(markKey)).toBeUndefined();
+  });
+
+  it("si el re-push también falla, la marca y el valor local se conservan", async () => {
+    vi.spyOn(fxPreferencesRepo, "set").mockRejectedValue(new Error("offline"));
+    vi.spyOn(fxPreferencesRepo, "listForHousehold").mockResolvedValue([serverRow]);
+
+    await fxRepo.setPreference(HOUSEHOLD, PAIR, "dolarapi", "blue");
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    expect((await fxRepo.getPreference(HOUSEHOLD, PAIR)).preferredQuoteKind).toBe("blue");
+    expect(await getDb().meta.get(markKey)).toBeDefined();
+  });
+
+  it("cuando el push entra a la primera no deja marca", async () => {
+    vi.spyOn(fxPreferencesRepo, "set").mockResolvedValue(undefined);
+    await fxRepo.setPreference(HOUSEHOLD, PAIR, "dolarapi", "blue");
+    expect(await getDb().meta.get(markKey)).toBeUndefined();
+  });
+
+  it("un set exitoso posterior limpia la marca de un clear pendiente", async () => {
+    vi.spyOn(fxPreferencesRepo, "clear").mockRejectedValueOnce(new Error("offline"));
+    await fxRepo.clearPreference(HOUSEHOLD, PAIR);
+    expect(await getDb().meta.get(markKey)).toBeDefined();
+
+    vi.spyOn(fxPreferencesRepo, "set").mockResolvedValue(undefined);
+    await fxRepo.setPreference(HOUSEHOLD, PAIR, "dolarapi", "blue");
+    expect(await getDb().meta.get(markKey)).toBeUndefined();
   });
 });

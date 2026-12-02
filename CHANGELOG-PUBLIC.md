@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.47.1 — 2 de diciembre de 2026
+
+- Si elegís qué cotización usar (oficial, blue, etc.) sin conexión, la
+  elección ya no se pierde cuando vuelve la señal.
+
 ## 0.46.4 — 2 de diciembre de 2026
 
 - Tocar dos veces rápido una categoría en la carga rápida ya no guarda el
