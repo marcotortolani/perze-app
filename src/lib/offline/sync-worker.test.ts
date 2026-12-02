@@ -464,4 +464,68 @@ describe("drainOutbox — BASE-05", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.args[2]).toBe("acc-b");
   });
+
+  // TEC-06 — una edición vieja en backoff no puede ser adelantada por una nueva.
+  it("TEC-06 (A) — la edición 2 no se empuja mientras la 1 de la misma cuenta está en backoff", async () => {
+    const first = await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-1", payload: { id: "acc-1", name: "Vieja" }, clientRev: 1 });
+    await outbox.markFailed(first, "network error");
+    await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-1", payload: { id: "acc-1", name: "Nueva" }, clientRev: 2 });
+
+    const { client, calls } = fakeSupabase();
+    const result = await drainOutbox(client);
+
+    expect(calls).toHaveLength(0); // si empujara la nueva, el reintento de la vieja la pisaría después
+    expect(result).toEqual({ synced: 0, failed: 0, conflicts: 0 });
+    expect(await outbox.listAll()).toHaveLength(2);
+  });
+
+  it("TEC-06 (B) — en transactions, la edición 2 no genera un conflicto falso contra la propia edición 1 en backoff", async () => {
+    const first = await outbox.enqueue({
+      table: "transactions",
+      op: "update",
+      entityId: "tx-6",
+      payload: { id: "tx-6", householdId: "hh-1", note: "uno", amount: 100n, currencyCode: "UYU", clientRev: 2 },
+      clientRev: 2,
+    });
+    await outbox.markFailed(first, "network error");
+    await outbox.enqueue({
+      table: "transactions",
+      op: "update",
+      entityId: "tx-6",
+      payload: { id: "tx-6", householdId: "hh-1", note: "dos", amount: 200n, currencyCode: "UYU", clientRev: 3 },
+      clientRev: 3,
+    });
+
+    const { client, calls } = fakeSupabase({ serverRowsById: { "tx-6": { id: "tx-6", client_rev: 1 } } });
+    const result = await drainOutbox(client);
+
+    expect(result.conflicts).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(await getDb().conflicts.count()).toBe(0);
+  });
+
+  it("TEC-06 — una entidad bloqueada no frena a las demás del mismo drain", async () => {
+    const blocked = await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-a", payload: { id: "acc-a" }, clientRev: 1 });
+    await outbox.markFailed(blocked, "network error");
+    await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-b", payload: { id: "acc-b" }, clientRev: 1 });
+
+    const { client, calls } = fakeSupabase();
+    const result = await drainOutbox(client);
+
+    expect(result).toEqual({ synced: 1, failed: 0, conflicts: 0 });
+    expect(calls[0]?.args[2]).toBe("acc-b");
+  });
+
+  it("TEC-06 — tres ediciones offline de la misma entidad suben en un solo drain, en orden", async () => {
+    for (const name of ["uno", "dos", "tres"]) {
+      await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-9", payload: { id: "acc-9", name }, clientRev: 1 });
+    }
+
+    const { client, calls } = fakeSupabase();
+    const result = await drainOutbox(client);
+
+    expect(result).toEqual({ synced: 3, failed: 0, conflicts: 0 });
+    expect(calls).toHaveLength(3);
+    expect(await outbox.listPending()).toHaveLength(0);
+  });
 });

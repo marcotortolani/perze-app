@@ -52,13 +52,36 @@ export const outbox = {
    * monótona con la llegada), nunca por el índice de `status`. C9 — una
    * entrada `"failed"` con `nextAttemptAt` en el futuro no se levanta
    * todavía (backoff en curso). `"dead"` nunca vuelve sola — C32.
+   *
+   * TEC-06 — orden por entidad: una entrada no se devuelve mientras exista
+   * otra ANTERIOR de la misma `table`+`entityId` sin sincronizar
+   * (`pending`, `failed` —aunque esté en backoff— o `syncing`). Sin esto, la
+   * edición 1 caía en backoff, la edición 2 se empujaba igual y después el
+   * reintento de la 1 pisaba el valor nuevo con el viejo (tablas sin
+   * `conflictSensitive`), o la 2 —con `clientRev` n+2 contra un servidor en
+   * n— daba un conflicto falso contra el propio usuario (`transactions`).
+   *
+   * `"dead"` y `"conflict"` NO bloquean: son terminales que resuelve el
+   * usuario a mano (reintento/descarte/`conflicts-repo.ts`). Si bloquearan,
+   * una entrada muerta congelaría la entidad para siempre. Dejar pasar la
+   * posterior es seguro: en tablas sin chequeo la edición más nueva gana
+   * (lo correcto), y en `conflictSensitive` el salto de `clientRev` se
+   * detecta como conflicto en vez de pisar en silencio.
    */
   async listPending(): Promise<OutboxEntryRow[]> {
     const now = new Date().toISOString();
-    return getDb()
-      .outbox.toCollection()
-      .filter((row) => (row.status === "pending" || row.status === "failed") && (row.nextAttemptAt === null || row.nextAttemptAt <= now))
-      .toArray();
+    const all = await getDb().outbox.toCollection().toArray();
+    const blockedKeys = new Set<string>();
+    const ready: OutboxEntryRow[] = [];
+    for (const row of all) {
+      const key = `${row.table}\u0000${row.entityId}`;
+      const unsynced = row.status === "pending" || row.status === "failed" || row.status === "syncing";
+      if (!unsynced) continue;
+      if (blockedKeys.has(key)) continue;
+      blockedKeys.add(key);
+      if (row.status !== "syncing" && (row.nextAttemptAt === null || row.nextAttemptAt <= now)) ready.push(row);
+    }
+    return ready;
   },
 
   /**

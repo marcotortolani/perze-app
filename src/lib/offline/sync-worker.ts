@@ -56,43 +56,61 @@ export function drainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
   return withSyncLock(() => doDrainOutbox(supabase));
 }
 
+/** Tope de re-listados por corrida del drain (TEC-06). */
+const MAX_DRAIN_PASSES = 10;
+
 async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
   await outbox.recoverInterrupted();
-  const pending = await outbox.listPending();
   let synced = 0;
   let failedCount = 0;
   let conflictCount = 0;
 
-  for (const snapshotEntry of pending) {
-    const config = SYNC_TABLES[snapshotEntry.table];
-    if (!config) {
-      // Tabla sin mapeo todavía (ej. household_members) — no es un error
-      // de esta entrada puntual, es que BASE-05 no la cubre aún. Se deja
-      // en la cola tal cual, sin marcar como fallida (evita spam de
-      // reintentos sobre algo que nunca va a poder resolver solo).
-      continue;
-    }
+  // TEC-06: `listPending` devuelve UNA entrada por entidad (la más vieja sin
+  // sincronizar). Para que tres ediciones offline de la misma fila no tarden
+  // tres ticks del sync loop, se re-lista mientras la pasada anterior haya
+  // sincronizado algo — cada éxito puede liberar la siguiente de su entidad.
+  // `attempted` evita reintentar en la misma corrida lo que ya se intentó, y
+  // el tope acota el peor caso.
+  const attempted = new Set<number>();
+  for (let pass = 0; pass < MAX_DRAIN_PASSES; pass++) {
+    const pending = (await outbox.listPending()).filter((e) => !attempted.has(e.id!));
+    if (pending.length === 0) break;
+    const syncedBefore = synced;
 
-    // `pending` es una foto: el usuario pudo descartar la entrada después de
-    // `listPending()`. El compare-and-set la saltea si ya no está disponible
-    // y devuelve la versión vigente, que es la que se empuja (no la foto).
-    const entry = await outbox.markSyncing(snapshotEntry.id!);
-    if (!entry) continue;
-
-    try {
-      await syncOne(supabase, entry, config);
-      await outbox.markSynced(entry.id!);
-      synced++;
-    } catch (error) {
-      if (error instanceof SyncConflictError) {
-        await recordConflict(entry, error.serverRow);
-        await outbox.markConflict(entry.id!);
-        conflictCount++;
+    for (const snapshotEntry of pending) {
+      attempted.add(snapshotEntry.id!);
+      const config = SYNC_TABLES[snapshotEntry.table];
+      if (!config) {
+        // Tabla sin mapeo todavía (ej. household_members) — no es un error
+        // de esta entrada puntual, es que BASE-05 no la cubre aún. Se deja
+        // en la cola tal cual, sin marcar como fallida (evita spam de
+        // reintentos sobre algo que nunca va a poder resolver solo).
         continue;
       }
-      await outbox.markFailed(entry.id!, errorMessage(error));
-      failedCount++;
+
+      // `pending` es una foto: el usuario pudo descartar la entrada después de
+      // `listPending()`. El compare-and-set la saltea si ya no está disponible
+      // y devuelve la versión vigente, que es la que se empuja (no la foto).
+      const entry = await outbox.markSyncing(snapshotEntry.id!);
+      if (!entry) continue;
+
+      try {
+        await syncOne(supabase, entry, config);
+        await outbox.markSynced(entry.id!);
+        synced++;
+      } catch (error) {
+        if (error instanceof SyncConflictError) {
+          await recordConflict(entry, error.serverRow);
+          await outbox.markConflict(entry.id!);
+          conflictCount++;
+          continue;
+        }
+        await outbox.markFailed(entry.id!, errorMessage(error));
+        failedCount++;
+      }
     }
+
+    if (synced === syncedBefore) break;
   }
 
   return { synced, failed: failedCount, conflicts: conflictCount };

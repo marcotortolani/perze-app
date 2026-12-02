@@ -6,6 +6,24 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.47.2] — 2026-12-02
+
+### Una edición vieja en backoff ya no pisa una más nueva de la misma entidad (TEC-06)
+
+- `listPending` salteaba las `failed` en backoff y seguía con `pending` más
+  nuevas de la misma entidad: en tablas sin `conflictSensitive` el reintento
+  de la edición vieja terminaba pisando la nueva en el servidor; en
+  `transactions`, la nueva (`clientRev` n+2) daba un conflicto falso.
+- Ahora devuelve una sola entrada por `table`+`entityId`: la más vieja sin
+  sincronizar (`pending`, `failed` en backoff o `syncing` bloquean a las
+  siguientes). `dead` y `conflict` no bloquean: los resuelve el usuario y
+  bloquear congelaría la entidad para siempre.
+- `doDrainOutbox` re-lista mientras la pasada anterior sincronice algo (tope
+  10), así varias ediciones offline de la misma fila suben en un solo drain.
+- Tests en `outbox.test.ts` y `sync-worker.test.ts` (escenarios A y B,
+  entidades independientes, tres ediciones en un drain); dos tests de repos
+  pasan de `listPending` a `listAll`.
+
 ## [0.47.1] — 2026-12-02
 
 ### La preferencia de cotización elegida sin señal se revertía en el pull (TEC-04)
