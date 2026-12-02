@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.46.4 — 2 de diciembre de 2026
+
+- Tocar dos veces rápido una categoría en la carga rápida ya no guarda el
+  gasto duplicado, y si no se pudo guardar te avisamos sin perder lo cargado.
+
 ## 0.46.3 — 2 de diciembre de 2026
 
 - Con el bloqueo por PIN activo, los detalles de la carga rápida ya no
