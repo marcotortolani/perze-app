@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.48.1 — 2 de diciembre de 2026
+
+- Podés cargar un movimiento en cualquier fecha: "Otra fecha" abre un
+  calendario, y si elegís un día futuro (hasta un mes) te avisamos.
+
 ## 0.48.0 — 2 de diciembre de 2026
 
 - Al guardar, el aviso te dice qué se guardó —monto y categoría, o la cuenta

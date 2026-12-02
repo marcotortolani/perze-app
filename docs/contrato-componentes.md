@@ -163,10 +163,11 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 
 ### DateStrip
 - **Existe para:** fechar un movimiento con una tira horizontal de días con snap, sin abrir un date picker del sistema.
-- **Props:** `days: (string | { date: string; label?: string })[]` (ISO; `label` reemplaza la letra del día para "Hoy"/"Ayer") · `value?: string` · `onChange?: (date: string) => void` · `onLongPress?: (date: string) => void` (abre el calendario completo).
+- **Props:** `days: (string | { date: string; label?: string })[]` (ISO; `label` reemplaza la letra del día para "Hoy"/"Ayer") · `value?: string` · `onChange?: (date: string) => void` · `onLongPress?: (date: string) => void`.
+- **Uso en la captura:** `DetailsSheet` pone debajo de la tira un botón de texto neutro de 44 px, "Otra fecha", que abre un `Sheet` con `MonthCalendar` (pasado sin límite, futuro hasta hoy + 31). Si la fecha elegida cae fuera de ±3 días de hoy, se suma a la tira con el mes en el `label` ("2 ene", `formatDateShort`).
 - **Estados:** normal · seleccionado (`--selection-surface` + anillo, cifra en tinta primaria peso 600) · nombrado ("Hoy"/"Ayer", tinta primaria aunque no esté seleccionado).
 - **Tokens:** `--selection-surface --selection-ring --surface-2 --radius-input --text-primary --text-secondary --text-muted --font-mono`.
-- **A11y:** cada día es un `button` con snap-scroll nativo (foco y flechas del sistema operativo funcionan solos). El long-press no tiene equivalente de teclado propio todavía — pendiente para cuando se programe el calendario completo (`onLongPress`) contra un flujo real.
+- **A11y:** cada día es un `button` con snap-scroll nativo (foco y flechas del sistema operativo funcionan solos). El calendario completo se abre con el botón "Otra fecha" (un `button` real, alcanzable con teclado); `onLongPress` queda como atajo opcional, no como único camino.
 - **Bloques:** C1, C5.
 
 ### SectionGroup
@@ -575,10 +576,10 @@ ficha de ese componente en § 2/§ 2.5, no acá dos veces.
 
 ### MonthCalendar (LIB-04)
 - **Existe para:** la grilla de mes de presupuestos (G1) y el calendario de movimientos (D5) — celdas de 44px.
-- **Props:** `month: string` (ISO "YYYY-MM") · `marks?: { date: string; level: number }[]` (level 0-7, mapea a `--ramp-N`) · `value?: string` · `onSelect?: (date: string) => void`.
-- **Estados:** celda sin marca · con nivel (1-7) · seleccionada (anillo `--selection-ring`).
+- **Props:** `month: string` (ISO "YYYY-MM") · `marks?: { date: string; level: number }[]` (level 0-7, mapea a `--ramp-N`) · `value?: string` · `onSelect?: (date: string) => void` · `isDisabled?: (date: string) => boolean` (días no elegibles: `button` con `disabled`, tinta `--text-muted`; lo usa la captura para el tope de hoy + 31).
+- **Estados:** celda sin marca · con nivel (1-7) · seleccionada (anillo `--selection-ring`) · deshabilitada.
 - **Tokens:** `--ramp-1..7 --selection-ring --text-muted --text-primary --font-mono`.
-- **A11y:** cada día es un `button` de 44px real; los encabezados de día de semana usan `formatWeekdayNarrow` del locale activo.
+- **A11y:** cada día es un `button` de 44px real (`disabled` nativo si `isDisabled`); los encabezados de día de semana usan `formatWeekdayNarrow` del locale activo.
 - **Bloques:** G1, D5.
 
 ### CalendarHeatmap (LIB-05)

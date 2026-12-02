@@ -17,6 +17,8 @@ export interface MonthCalendarProps {
   marks?: MonthCalendarMark[] | undefined;
   value?: string | undefined;
   onSelect?: ((date: string) => void) | undefined;
+  /** Días que no se pueden elegir (p. ej. más allá de hoy + 31 en la captura): botón `disabled`, tinta apagada. */
+  isDisabled?: ((date: string) => boolean) | undefined;
   /** `Date.getDay()` — 0 = domingo, 1 = lunes. Nunca hardcodeado acá: viene de `useWeekStartsOn()` (Ajustes → Formato). */
   weekStartsOn: 0 | 1;
   style?: CSSProperties | undefined;
@@ -27,7 +29,7 @@ function pad(n: number): string {
 }
 
 /** LIB-04: grilla de mes con celdas de 44px — presupuestos (G1) y calendario de movimientos (D5). */
-export function MonthCalendar({ month, marks = [], value, onSelect, weekStartsOn, style }: MonthCalendarProps) {
+export function MonthCalendar({ month, marks = [], value, onSelect, isDisabled, weekStartsOn, style }: MonthCalendarProps) {
   const locale = useLocale() as Locale;
   const [yStr, mStr] = month.split("-");
   const y = Number(yStr);
@@ -58,11 +60,13 @@ export function MonthCalendar({ month, marks = [], value, onSelect, weekStartsOn
           if (!iso) return <span key={`b${i}`} style={{ minHeight: 44 }} />;
           const level = levelByDate.get(iso) ?? 0;
           const selected = iso === value;
+          const disabled = isDisabled?.(iso) ?? false;
           const day = Number(iso.slice(-2));
           return (
             <button
               key={iso}
               type="button"
+              disabled={disabled}
               onClick={() => onSelect?.(iso)}
               style={{
                 minHeight: 44,
@@ -73,11 +77,11 @@ export function MonthCalendar({ month, marks = [], value, onSelect, weekStartsOn
                 borderRadius: 10,
                 border: 0,
                 boxShadow: selected ? "inset 0 0 0 2px var(--selection-ring)" : "none",
-                cursor: "pointer",
+                cursor: disabled ? "not-allowed" : "pointer",
                 fontFamily: "var(--font-mono)",
                 fontVariantNumeric: "tabular-nums",
                 fontSize: 14,
-                color: level >= 5 ? "#ffffff" : "var(--text-primary)",
+                color: disabled ? "var(--text-muted)" : level >= 5 ? "#ffffff" : "var(--text-primary)",
               }}
             >
               {day}
