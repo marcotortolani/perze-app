@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.45.4 — 2 de diciembre de 2026
+
+- Pagar el resumen de una tarjeta ya no falla al marcarlo como pagado. Si
+  estás sin señal, el pago queda guardado y el resumen se actualiza solo al
+  volver la conexión.
+- Pasar una compra recién cargada a cuotas ya no falla en silencio.
+
 ## 0.45.2 — 2 de diciembre de 2026
 
 - Conciliar una tarjeta de crédito o un préstamo ahora pregunta cuánto debés,

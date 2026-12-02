@@ -6,6 +6,43 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.4] — 2026-12-02
+
+### Pagar una tarjeta y pasar una compra a cuotas ya no fallan por FK
+
+Las transacciones se guardan en Dexie + outbox y suben cada 30 s, pero
+`card_statements.settlement_transaction_id`, `debt_schedule.transaction_id`
+y `debts.origin_transaction_id` viven solo en Supabase y tienen FK a
+`transactions`. `payCard` llamaba a `markPaid` enseguida → `23503`: la
+transferencia quedaba guardada, el resumen sin marcar, no se creaba el ajuste
+de "con esto queda saldada" y un reintento pagaba dos veces. Lo mismo al crear
+una deuda desde una compra recién cargada, y ahí el error se tragaba sin aviso.
+
+#### Corregido
+
+- `ensureTransactionOnServer(id)` (`src/lib/offline/ensure-on-server.ts`):
+  si la transacción tiene un INSERT pendiente en el outbox, drena (bajo el
+  `sync-mutex`) y dice si quedó en el servidor. En demo, sin red o con error
+  devuelve `false` sin tirar.
+- `payCard`: el ajuste de conciliación se crea siempre, antes de vincular.
+  Si la transacción no está en el servidor o la vinculación falla, queda un
+  vínculo pendiente en `meta` (`pending-card-links.ts`) y el resultado lleva
+  `linkPending: true`; nunca tira después de guardar la transferencia.
+  `statementLinked` evita volver a sumar `paid_amount` (`markPaid` acumula).
+- `useSyncLoop`: después de drenar completa los vínculos pendientes cuya
+  transacción ya está en el servidor (fuera de demo).
+- `PayCardSheet`: "pago guardado, el resumen se actualiza al sincronizar"
+  separado del error real.
+- `debts/new`: con `fromTransaction`, si la compra no está en el servidor la
+  deuda se crea sin `origin_transaction_id` y el toast lo avisa. `debts/new`
+  y `debts/[id]/edit` muestran el error al guardar en vez de tragarlo.
+
+#### Tests
+
+- `ensure-on-server.test.ts` (outbox real sobre fake-indexeddb).
+- `pay-card.test.ts`: el 23503 original, vínculo pendiente, nunca dos
+  transferencias, procesamiento en el sync.
+
 ## [0.45.3] — 2026-12-02
 
 ### Un ajuste de conciliación ya no se puede editar como gasto

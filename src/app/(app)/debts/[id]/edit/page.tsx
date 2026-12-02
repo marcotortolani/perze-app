@@ -86,6 +86,9 @@ export default function EditDebtPage({ params }: { params: Promise<{ id: string 
       invalidateDebt();
       toast(t("debtDetailPage.updated"));
       router.back();
+    } catch {
+      // Formulario intacto para reintentar; antes el rechazo no avisaba.
+      toast.error(t("debtsPage.saveError"));
     } finally {
       setSaving(false);
     }
