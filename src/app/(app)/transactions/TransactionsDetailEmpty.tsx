@@ -12,8 +12,8 @@ import { expenseByCategory } from "@/lib/analytics/period-summary";
 import { formatAmountCompact } from "@/lib/money/format";
 import { money } from "@/lib/money/money";
 
-// C15/auditoría — ver el mismo comentario en `analytics/trends/page.tsx`: `recharts` no
-// entra al bundle de ninguna pantalla que no lo pida.
+// Carga diferida: el radar solo se muestra en este panel de desktop, no hace falta
+// en el first-load de las demás pantallas.
 const CategoryRadarChart = dynamic(() => import("@/design-system/charts/CategoryRadarChart").then((m) => m.CategoryRadarChart), { ssr: false });
 
 /**

@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.49.2 — 2 de diciembre de 2026
+
+- La app abre más rápido: cada pantalla descarga unos 90 KB menos.
+
 ## 0.49.1 — 2 de diciembre de 2026
 
 - Instalar la app descarga 2,5 MB menos.
