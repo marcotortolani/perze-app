@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.47.0] — 2026-12-02
+
+### El pull revertía trades y miembros con edición pendiente (TEC-09)
+
+- `refreshTrades` y `refreshMembers` calculaban `blocked` (entidades con
+  entrada en el outbox) pero solo lo usaban para la poda: el `bulkPut` pisaba
+  la edición optimista con la versión del servidor cuando el push fallaba y el
+  pull no.
+- Ahora filtran las filas bloqueadas antes del `bulkPut`, mismo criterio que
+  `commitSimpleTable`.
+- `pull.test.ts`: trade y miembro con pendiente conservan el valor local; sin
+  pendiente se actualizan (rojo antes del fix).
+
 ## [0.46.4] — 2026-12-02
 
 ### Doble tap en un chip de categoría guardaba el gasto dos veces (REC-03 / UX-05)
