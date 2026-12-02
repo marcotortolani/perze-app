@@ -17,6 +17,7 @@ import { generateSchedule, type AmortizationSystem } from "@/lib/analytics/insta
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
 import { toMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { todayIso } from "@/lib/repos/ids";
+import { resolveDebtCurrency } from "@/lib/analytics/debt-outstanding";
 import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
 import { DEBT_KIND_MESSAGE_KEY } from "@/lib/reference/debt-labels";
 
@@ -75,6 +76,11 @@ export default function NewDebtPage() {
   const expr = exprOverride ?? defaultExpr;
   const accountId = accountIdOverride === undefined ? defaultAccountId : accountIdOverride;
   const account = accounts.find((a) => a.id === accountId);
+  // Cada deuda guarda SU moneda: la de la compra de origen, si no la de la
+  // cuenta vinculada, si no la base (antes siempre base, y una compra en USD
+  // quedaba guardada con el número en la moneda equivocada).
+  const debtCurrency = resolveDebtCurrency(sourceTransaction?.currencyCode, account?.currencyCode, household.baseCurrency);
+  const selectableAccounts = accounts.filter((a) => a.archivedAt === null);
   const installmentCount = Math.max(1, Number(installments) || 1);
   const interestRate = hasInterest ? Number(interestRateExpr.replace(",", ".")) || 0 : null;
   const effectiveSystem: AmortizationSystem = hasInterest && interestRate && interestRate > 0 ? amortizationSystem : "none";
@@ -84,7 +90,7 @@ export default function NewDebtPage() {
     if (!canSave || saving) return;
     setSaving(true);
     try {
-      const principal = evaluateKeypadExpression(expr, household.baseCurrency, numberLocaleForUiLocale(locale));
+      const principal = evaluateKeypadExpression(expr, debtCurrency, numberLocaleForUiLocale(locale));
       const startDate = new Date();
       // `debts.origin_transaction_id` tiene FK a `transactions` y el movimiento
       // puede seguir en el outbox (sube cada 30 s): si no se puede confirmar
@@ -97,7 +103,7 @@ export default function NewDebtPage() {
         kind,
         name: name.trim(),
         principal: principal.amount,
-        currencyCode: household.baseCurrency,
+        currencyCode: debtCurrency,
         interestRate,
         termMonths: kind === "installment_plan" ? installmentCount : null,
         startDate: todayIso(),
@@ -174,7 +180,7 @@ export default function NewDebtPage() {
           ) : null}
 
           <div style={{ textAlign: "center", fontFamily: "var(--font-mono)", fontSize: 32 }}>
-            {household.baseCurrency} {expr || "0"}
+            {debtCurrency} {expr || "0"}
           </div>
 
           <div style={{ marginTop: "auto" }}>
@@ -193,7 +199,7 @@ export default function NewDebtPage() {
       <Sheet open={accountSheetOpen} title={t("goalsPage.chooseAccount")} onClose={() => setAccountSheetOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <ListRow label={t("debtsPage.noLinkedAccount")} onClick={() => { setAccountIdOverride(null); setAccountSheetOpen(false); }} />
-          {accounts.map((a) => (
+          {selectableAccounts.map((a) => (
             <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setAccountIdOverride(a.id); setAccountSheetOpen(false); }} />
           ))}
         </div>

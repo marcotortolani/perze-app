@@ -2040,7 +2040,13 @@
   "editDebt": "Editar deuda",
   "updated": "Deuda actualizada",
   "editInstallmentsHint": "Ya hay {paid} cuotas pagas — no se pueden reducir por debajo de esa cantidad.",
-  "editFrozenNotice": "Las {paid} cuotas ya pagas quedan como están: solo se recalculan las pendientes."
+  "editFrozenNotice": "Las {paid} cuotas ya pagas quedan como están: solo se recalculan las pendientes.",
+  "deleteDebt": "Eliminar deuda",
+  "deleted": "Deuda eliminada",
+  "deleteError": "No se pudo eliminar la deuda. Probá de nuevo.",
+  "restoreError": "No se pudo deshacer. Probá de nuevo.",
+  "editPrincipal": "Capital",
+  "editPrincipalHint": "Si lo cambiás, se recalcula todo el cronograma."
  },
  "cardCyclePage": {
   "notFound": "Esta cuenta no es una tarjeta de crédito.",

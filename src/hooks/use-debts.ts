@@ -15,6 +15,16 @@ export function useDebts(householdId: string | undefined) {
   });
 }
 
+/** Cronogramas de todas las deudas dadas (una consulta) — para el pendiente de cada fila de la lista. */
+export function useDebtSchedules(debtIds: readonly string[]) {
+  const key = [...debtIds].sort().join(",");
+  return useQuery({
+    queryKey: ["debt-schedules", key],
+    queryFn: () => debtsRepo.listScheduleByDebts(debtIds),
+    enabled: debtIds.length > 0,
+  });
+}
+
 export function useDebtsByAccount(accountId: string | undefined) {
   return useQuery({
     queryKey: ["debts-by-account", accountId ?? ""],
@@ -41,7 +51,13 @@ export function useDebtSchedule(debtId: string | undefined) {
 
 export function useInvalidateDebts(householdId: string | undefined) {
   const queryClient = useQueryClient();
-  return () => householdId && queryClient.invalidateQueries({ queryKey: debtsKey(householdId), refetchType: "all" });
+  return () => {
+    if (!householdId) return;
+    queryClient.invalidateQueries({ queryKey: debtsKey(householdId), refetchType: "all" });
+    // Por prefijo: alcanza `["debts-by-account", accountId]` (que nadie invalidaba) y los cronogramas de la lista.
+    queryClient.invalidateQueries({ queryKey: ["debts-by-account"], refetchType: "all" });
+    queryClient.invalidateQueries({ queryKey: ["debt-schedules"], refetchType: "all" });
+  };
 }
 
 /** Invalida una deuda puntual + su cronograma — usado por la edición y por marcar/desmarcar una cuota a mano. */
@@ -49,6 +65,7 @@ export function useInvalidateDebt(id: string | undefined) {
   const queryClient = useQueryClient();
   return () => {
     if (!id) return;
+    queryClient.invalidateQueries({ queryKey: ["debt-schedules"], refetchType: "all" });
     queryClient.invalidateQueries({ queryKey: ["debt", id], refetchType: "all" });
     queryClient.invalidateQueries({ queryKey: ["debt-schedule", id], refetchType: "all" });
   };

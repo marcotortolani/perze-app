@@ -26,16 +26,18 @@ export interface Debt {
 }
 
 /**
- * Campos editables desde `debts/[id]/edit` — no capital ni fecha de
- * inicio (`principal`/`startDate`): si ya hay cuotas pagadas, esos dos
- * valores son la base sobre la que se calculó lo ya pago y tocarlos
- * corrompería el historial, mismo principio que `fx_rate` nunca se
- * recalcula. `installments` reemplaza tanto `installment_count` como
+ * Campos editables desde `debts/[id]/edit`. `principal` solo se acepta
+ * si NO hay cuotas pagas (`update()` lo verifica y tira error): con
+ * cuotas pagas el capital es la base sobre la que se calculó lo ya pago
+ * y tocarlo corrompería el historial, mismo principio que `fx_rate`
+ * nunca se recalcula. La fecha de inicio no se edita. `installments`
+ * reemplaza tanto `installment_count` como
  * `term_months` — hoy nacen sincronizados y no hay un caso real donde
  * difieran.
  */
 export interface DebtUpdatePatch {
   name?: string;
+  principal?: bigint;
   accountId?: string | null;
   interestRate?: number | null;
   amortizationSystem?: AmortizationSystem;
@@ -134,7 +136,14 @@ export const debtsRepo = {
     const current = await this.get(id);
     if (!current) return;
 
+    // Con cuotas pagas el capital queda congelado: se verifica ANTES de
+    // escribir nada para no dejar la deuda a medio editar.
+    if (patch.principal !== undefined && (await this.listSchedule(id)).some((item) => item.paidAt !== null)) {
+      throw new Error("Cannot change principal: the debt has paid installments");
+    }
+
     const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (patch.principal !== undefined) row.principal = patch.principal.toString();
     if (patch.name !== undefined) row.name = patch.name;
     if (patch.accountId !== undefined) row.account_id = patch.accountId;
     if (patch.interestRate !== undefined) row.interest_rate = patch.interestRate;
@@ -147,7 +156,7 @@ export const debtsRepo = {
     const { error } = await supabase.from("debts").update(row as never).eq("id", id);
     if (error) throw error;
 
-    const affectsSchedule = patch.interestRate !== undefined || patch.amortizationSystem !== undefined || patch.installments !== undefined;
+    const affectsSchedule = patch.principal !== undefined || patch.interestRate !== undefined || patch.amortizationSystem !== undefined || patch.installments !== undefined;
     if (!affectsSchedule) return;
 
     const schedule = await this.listSchedule(id);
@@ -155,7 +164,7 @@ export const debtsRepo = {
 
     const paidItems = schedule.filter((item) => item.paidAt !== null);
     const paidPrincipal = paidItems.reduce((sum, item) => sum + item.principalAmount, 0n);
-    const remainingPrincipal = current.principal - paidPrincipal;
+    const remainingPrincipal = (patch.principal ?? current.principal) - paidPrincipal;
 
     const totalInstallments = patch.installments ?? current.installmentCount ?? schedule.length;
     const remainingInstallments = totalInstallments - paidItems.length;
@@ -185,6 +194,26 @@ export const debtsRepo = {
     const supabase = createClient();
     const { error } = await supabase.from("debts").update({ deleted_at: new Date().toISOString() } as never).eq("id", id);
     if (error) throw error;
+  },
+
+  /** Deshace `archive()` — la RLS de `debts` no filtra `deleted_at`, así que el UPDATE alcanza. */
+  async restore(id: string): Promise<void> {
+    const supabase = createClient();
+    const { error } = await supabase.from("debts").update({ deleted_at: null } as never).eq("id", id);
+    if (error) throw error;
+  },
+
+  /** Cronogramas de varias deudas en una sola consulta (la lista necesita el pendiente de cada fila). */
+  async listScheduleByDebts(debtIds: readonly string[]): Promise<DebtScheduleItem[]> {
+    if (debtIds.length === 0) return [];
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("debt_schedule")
+      .select("id, debt_id, due_date, number, principal_amount::text, interest_amount::text, paid_at, transaction_id")
+      .in("debt_id", [...debtIds])
+      .order("number");
+    if (error) throw error;
+    return (data ?? []).map(fromScheduleRow);
   },
 
   async listSchedule(debtId: string): Promise<DebtScheduleItem[]> {
