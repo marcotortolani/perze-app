@@ -4,6 +4,7 @@ import { getDb, resetDbForTests } from "../db/client";
 import { formatRate, invertRate, parseRate, rateFromInteger } from "../fx/rate";
 import { todayIso } from "./ids";
 import { fxRepo } from "./fx-repo";
+import { fxOverridesRepo, type FxOverrideRow } from "./fx-overrides-repo";
 
 // D27 — `setManualOverride`/`clearManualOverride`/`setPreference` ahora
 // también hablan con Supabase (`fx-overrides-repo.ts`,
@@ -311,5 +312,64 @@ describe("fxRepo — overrides manuales scoped por household (A8)", () => {
       expect(resolution.provider).toBe("cross:UYU");
       expect(resolution.rate).toBe(parseRate("1518")); // 46 × 33
     });
+  });
+});
+
+describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-03)", () => {
+  const HOUSEHOLD = "household-a";
+
+  beforeEach(() => {
+    resetDbForTests(`perze-test-fx-sync-${crypto.randomUUID()}`);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await getDb().delete();
+  });
+
+  function serverOverride(base: string, quote: string, rate: string): FxOverrideRow {
+    return { id: crypto.randomUUID(), householdId: HOUSEHOLD, baseCurrency: base, quoteCurrency: quote, rate: parseRate(rate), validFrom: todayIso(), createdBy: null };
+  }
+
+  it("un override quitado en el servidor se borra del dispositivo", async () => {
+    await fxRepo.setManualOverride(HOUSEHOLD, "USD", "UYU", parseRate("40"));
+    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    expect(await fxRepo.getManualOverride(HOUSEHOLD, "USD", "UYU")).toBeNull();
+  });
+
+  it("un override reemplazado en el servidor queda con el valor nuevo", async () => {
+    await fxRepo.setManualOverride(HOUSEHOLD, "USD", "UYU", parseRate("40"));
+    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([serverOverride("USD", "UYU", "42")]);
+
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    expect((await fxRepo.getManualOverride(HOUSEHOLD, "USD", "UYU"))?.rate).toBe(parseRate("42"));
+  });
+
+  it("un override local pendiente de subir se conserva aunque el servidor no lo tenga", async () => {
+    await fxRepo.setManualOverride(HOUSEHOLD, "USD", "UYU", parseRate("40"), "user-1");
+    // Simula el push fallido: queda anotado en `meta` y el reintento también falla.
+    await getDb().meta.put({ key: `fxOverridePush:${HOUSEHOLD}|USD|UYU`, value: { rate: parseRate("40").toString(), createdBy: "user-1" } });
+    vi.spyOn(fxOverridesRepo, "setOverride").mockRejectedValue(new Error("offline"));
+    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    expect((await fxRepo.getManualOverride(HOUSEHOLD, "USD", "UYU"))?.rate).toBe(parseRate("40"));
+  });
+
+  it("no toca filas que no son manuales ni overrides de otro household", async () => {
+    await fxRepo.cacheQuotes([{ base: "USD", quote: "UYU", asOf: todayIso(), provider: "dolarapi", quoteKind: "oficial", rate: parseRate("39"), fetchedAt: "2026-07-27T10:00:00Z" }]);
+    await fxRepo.setManualOverride("household-b", "EUR", "UYU", parseRate("45"));
+    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+
+    await fxRepo.syncFromServer(HOUSEHOLD);
+
+    const rows = await getDb().fxRates.toArray();
+    expect(rows.some((r) => r.provider === "dolarapi")).toBe(true);
+    expect((await fxRepo.getManualOverride("household-b", "EUR", "UYU"))?.rate).toBe(parseRate("45"));
   });
 });

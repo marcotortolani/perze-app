@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.46.1] — 2026-12-02
+
+### Override de FX quitado en otro dispositivo seguía vivo localmente (TEC-03)
+
+- `fxRepo.syncFromServer` solo hacía `put` de los overrides activos: si otro
+  dispositivo o miembro quitaba o reemplazaba uno, este seguía resolviendo con
+  el viejo (paso 1 de la cadena) y congelaba ese rate en cada movimiento nuevo.
+- Ahora, después del `put`, borra las filas `provider === "manual"` del
+  household cuyo par ya no está activo en el servidor, salvo las pendientes de
+  subir. Filtro estricto al proveedor `manual`. 4 tests en `fx-repo.test.ts`.
+
 ## [0.46.0] — 2026-12-02
 
 ### "Hacer recurrente" precargaba el monto ×100
