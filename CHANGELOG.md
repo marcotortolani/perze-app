@@ -6,6 +6,38 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.2] — 2026-12-02
+
+### Conciliación de tarjetas y préstamos con el signo correcto
+
+`/accounts/[id]/reconcile` pedía "¿cuánto dice el banco que tenés?" y restaba
+lo tipeado contra `currentBalance`. En una tarjeta (deuda guardada en
+negativo) el banco dice "debés 50.000": tipear eso sobre una tarjeta en
+-48.000 daba un ajuste de +98.000 que daba vuelta la deuda, y tipear el mismo
+número que mostraba la pantalla daba +96.000. Para tipear un negativo no había
+camino: el "−" inicial del keypad se evaluaba como 0.
+
+#### Corregido
+
+- `computeReconcileDiff` recibe `isLiability`: en tarjetas y préstamos
+  (`LIABILITY_ACCOUNT_KINDS`) lo tipeado es lo que se debe y se invierte antes
+  de restar. Devuelve también `negativeLiquidity`.
+- Pantalla de conciliación: en pasivos pregunta "¿Cuánto debés según…?",
+  muestra la deuda registrada en positivo y la diferencia como "la deuda sube
+  o baja X". La diferencia pasa a texto neutro (fuera del home lo negativo no
+  va en rojo).
+- Cuentas de liquidez: si lo tipeado las deja en negativo, no se puede
+  confirmar y el mensaje propone cargarlo como préstamo o tarjeta (criterio de
+  saldo mínimo 0).
+- `evaluateKeypadExpression`: un "−" inicial es el signo del primer número
+  ("−50000" → -50.000), no 0.
+
+#### Tests
+
+- `reconcile-diff.test.ts`: tarjeta contra deuda mayor, tarjeta sin
+  diferencia, caja de ahorro en negativo.
+- `keypad.test.ts`: signo inicial, signo más operación, "−" solo.
+
 ## [0.45.1] — 2026-12-02
 
 ### Botón de guardar trabado en la tilde tras cargas seguidas

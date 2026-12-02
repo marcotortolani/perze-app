@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.45.2 — 2 de diciembre de 2026
+
+- Conciliar una tarjeta de crédito o un préstamo ahora pregunta cuánto debés,
+  como lo dice el banco, y ajusta la deuda sin darla vuelta.
+
 ## 0.45.1 — 2 de diciembre de 2026
 
 - Arreglamos el botón de guardar que, después de varias cargas seguidas,

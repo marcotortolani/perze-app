@@ -676,7 +676,12 @@
    "createAdjustment": "Crear ajuste",
    "noDifference": "Sin diferencia",
    "reconciled": "Cuenta conciliada — se creó un ajuste",
-   "adjustmentNote": "Ajuste por conciliación"
+   "adjustmentNote": "Ajuste por conciliación",
+   "promptLiability": "¿Cuánto debés según {account}?",
+   "yourRecordLiability": "Tu registro dice que debés",
+   "debtUp": "La deuda sube",
+   "debtDown": "La deuda baja",
+   "liquidityNegative": "Esta cuenta no puede quedar en negativo. Si debés plata, cargala como préstamo o como tarjeta."
   },
   "resolveFx": {
    "back": "Volver",

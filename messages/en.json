@@ -676,7 +676,12 @@
    "createAdjustment": "Create adjustment",
    "noDifference": "No difference",
    "reconciled": "Account reconciled — an adjustment was created",
-   "adjustmentNote": "Reconciliation adjustment"
+   "adjustmentNote": "Reconciliation adjustment",
+   "promptLiability": "How much do you owe according to {account}?",
+   "yourRecordLiability": "Your records say you owe",
+   "debtUp": "Debt goes up by",
+   "debtDown": "Debt goes down by",
+   "liquidityNegative": "This account can't go below zero. If you owe money, add it as a loan or a credit card."
   },
   "resolveFx": {
    "back": "Back",

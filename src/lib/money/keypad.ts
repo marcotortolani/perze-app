@@ -1,4 +1,4 @@
-import { add, type Money, scaleByFraction, subtract } from "./money";
+import { add, type Money, negate, scaleByFraction, subtract } from "./money";
 import { type NumberLocale, parseAmountString, parseScalarFraction } from "./parse";
 
 export type KeypadOperator = "+" | "−" | "×" | "÷";
@@ -39,9 +39,22 @@ export function evaluateKeypadExpression(
 
   const first = tokens[0];
   if (first === undefined) return parseAmountString("0", currency, locale);
-  let acc = parseAmountString(first, currency, locale);
 
-  let i = 1;
+  // Un "−" al principio es el signo del primer número, no una resta: "−50000"
+  // es -50.000. Antes el "−" suelto se parseaba como 0 y el loop no corría,
+  // así que daba 0 en silencio (una tarjeta conciliada así quedaba en 0).
+  let acc: Money;
+  let i: number;
+  const leadingOp = OPERATOR_ALIASES[first];
+  if (leadingOp === "−") {
+    const operand = tokens[1];
+    acc = operand === undefined ? parseAmountString("0", currency, locale) : negate(parseAmountString(operand, currency, locale));
+    i = 2;
+  } else {
+    acc = parseAmountString(first, currency, locale);
+    i = 1;
+  }
+
   while (i < tokens.length - 1) {
     const opToken = tokens[i];
     const operandToken = tokens[i + 1];

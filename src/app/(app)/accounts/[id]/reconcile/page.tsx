@@ -9,7 +9,8 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccount, useInvalidateAccounts } from "@/hooks/use-accounts";
 import { useInvalidateAfterTransactionWrite } from "@/hooks/use-transactions";
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
-import { money } from "@/lib/money/money";
+import { abs, money, negate } from "@/lib/money/money";
+import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { computeReconcileDiff } from "@/features/accounts/reconcile-diff";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { resolveFxForAccountCurrency } from "@/features/capture/save-transaction";
@@ -42,10 +43,15 @@ export default function ReconcileAccountPage({ params }: { params: Promise<{ id:
 
   const bankBalance = evaluateKeypadExpression(expr || "0", account.currencyCode, numberLocaleForUiLocale(locale));
   const currentBalance = money(account.currentBalance, account.currencyCode);
-  const { diff, hasDiff } = computeReconcileDiff({ bankBalance, currentBalance, expr });
+  // En una tarjeta o un préstamo el banco dice cuánto se debe, en positivo,
+  // y la app lo guarda en negativo: la pantalla pregunta y muestra la deuda
+  // como la dice el banco, y `computeReconcileDiff` invierte el signo.
+  const isLiability = LIABILITY_ACCOUNT_KINDS.has(account.kind);
+  const { diff, hasDiff, negativeLiquidity } = computeReconcileDiff({ bankBalance, currentBalance, expr, isLiability });
+  const canConfirm = hasDiff && !negativeLiquidity;
 
   const handleConfirm = async () => {
-    if (!hasDiff || saving) return;
+    if (!canConfirm || saving) return;
     setSaving(true);
     try {
       // Un ajuste de conciliación no es una compra en otra moneda — es una
@@ -109,18 +115,33 @@ export default function ReconcileAccountPage({ params }: { params: Promise<{ id:
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, paddingTop: 16, paddingBottom: 24, minHeight: "100%" }}>
       <div style={{ textAlign: "center" }}>
-        <span className="t-label" style={{ color: "var(--text-secondary)" }}>{t("accountsPage.reconcile.prompt", { account: account.name })}</span>
+        <span className="t-label" style={{ color: "var(--text-secondary)" }}>
+          {t(isLiability ? "accountsPage.reconcile.promptLiability" : "accountsPage.reconcile.prompt", { account: account.name })}
+        </span>
         <div style={{ marginTop: 8, fontFamily: "var(--font-mono)", fontSize: 32 }}>
           {account.currencyCode} {expr || "0"}
         </div>
         <div style={{ marginTop: 8, fontSize: 13, color: "var(--text-muted)" }}>
-          {t("accountsPage.reconcile.yourRecord")} <Amount value={currentBalance} size="label" showSign={false} polarity="neutral" tabular />
+          {t(isLiability ? "accountsPage.reconcile.yourRecordLiability" : "accountsPage.reconcile.yourRecord")}{" "}
+          <Amount value={isLiability ? negate(currentBalance) : currentBalance} size="label" showSign={false} polarity="neutral" tabular />
         </div>
-        {hasDiff ? (
-          <div style={{ marginTop: 8 }}>
-            <span style={{ fontSize: 14, color: diff.amount > 0n ? "var(--money-positive)" : "var(--money-negative-emphasis)" }}>
-              {t("accountsPage.reconcile.difference")} <Amount value={diff} size="label" tabular />
-            </span>
+        {negativeLiquidity ? (
+          <p role="alert" style={{ marginTop: 8, fontSize: 14, color: "var(--text-primary)" }}>
+            {t("accountsPage.reconcile.liquidityNegative")}
+          </p>
+        ) : hasDiff ? (
+          // Texto neutro: fuera del home lo negativo nunca va en rojo (CLAUDE.md, polaridad).
+          <div style={{ marginTop: 8, fontSize: 14, color: "var(--text-primary)" }}>
+            {isLiability ? (
+              <>
+                {t(diff.amount < 0n ? "accountsPage.reconcile.debtUp" : "accountsPage.reconcile.debtDown")}{" "}
+                <Amount value={abs(diff)} size="label" showSign={false} polarity="neutral" tabular />
+              </>
+            ) : (
+              <>
+                {t("accountsPage.reconcile.difference")} <Amount value={diff} size="label" polarity="neutral" tabular />
+              </>
+            )}
           </div>
         ) : null}
       </div>
@@ -128,7 +149,7 @@ export default function ReconcileAccountPage({ params }: { params: Promise<{ id:
       <Keypad onKey={(k) => setExpr((s) => (k === "backspace" ? s.slice(0, -1) : s + (k === "," ? "," : k)))} onClear={() => setExpr("")} />
 
       <div style={{ marginTop: "auto" }}>
-        <Button disabled={!hasDiff || saving} onClick={handleConfirm}>
+        <Button disabled={!canConfirm || saving} onClick={handleConfirm}>
           {hasDiff ? t("accountsPage.reconcile.createAdjustment") : t("accountsPage.reconcile.noDifference")}
         </Button>
       </div>

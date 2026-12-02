@@ -676,7 +676,12 @@
    "createAdjustment": "Criar ajuste",
    "noDifference": "Sem diferença",
    "reconciled": "Conta conciliada — um ajuste foi criado",
-   "adjustmentNote": "Ajuste por conciliação"
+   "adjustmentNote": "Ajuste por conciliação",
+   "promptLiability": "Quanto você deve segundo {account}?",
+   "yourRecordLiability": "Seu registro diz que você deve",
+   "debtUp": "A dívida sobe",
+   "debtDown": "A dívida baixa",
+   "liquidityNegative": "Esta conta não pode ficar negativa. Se você deve dinheiro, cadastre como empréstimo ou cartão."
   },
   "resolveFx": {
    "back": "Voltar",
