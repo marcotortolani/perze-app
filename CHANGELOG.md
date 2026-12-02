@@ -6,6 +6,37 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.1] — 2026-12-02
+
+### Botón de guardar trabado en la tilde tras cargas seguidas
+
+Con `cacheComponents: true` (`next.config.ts`), Next 16 no desmonta la ruta
+interceptada de la captura al cerrarla: la oculta con `<Activity>`, que corre
+los cleanups de efectos al ocultar y los setups al volver a mostrar, pero
+conserva el estado. `MorphButton` tenía un efecto solo-cleanup que ponía
+`mountedRef` en `false` y cancelaba los timeouts de la secuencia: si el modal
+se ocultaba entre el tilde (440 ms) y el reset a "idle" (700 ms) —el
+`router.back()` del modal corre a ~680 ms—, el botón quedaba con el tilde y
+deshabilitado hasta matar la app. Y después de cualquier ocultamiento,
+`mountedRef` quedaba en `false` para siempre (en dev, StrictMode lo hacía
+desde el primer render).
+
+#### Corregido
+
+- `MorphButton`: el setup del efecto vuelve a marcar el componente montado; el
+  cleanup cancela la secuencia y deja el botón en "idle".
+- `MorphButton`: guard síncrono (`busyRef`) contra dos toques en el mismo
+  frame, que disparaban `onConfirm` dos veces (movimiento duplicado).
+- `Modal`: cada reapertura monta los hijos de cero (`<Fragment key={openId}>`,
+  `openId` sube en el cleanup que corre al ocultar), así la captura no hereda
+  el borrador ni la fase del botón de la apertura anterior.
+
+#### Tests
+
+- `MorphButton.test.tsx`: StrictMode, ocultar entre tilde y reset, ocultar en
+  idle y guardar de nuevo, doble toque. Fallaban con el código anterior.
+- `modal.test.tsx` (nuevo): ocultar y mostrar con `<Activity>` remonta los hijos.
+
 ## [0.45.0] — 2026-08-23
 
 ### Panel de admin: eliminar usuarios no aprobados
