@@ -1,5 +1,23 @@
 import { getDb } from "../db/client";
 import type { OutboxEntryRow, OutboxOp } from "../db/schema";
+import { clearOverwrittenAccounts } from "./terminal-balance";
+
+/**
+ * TEC-05 — la marca de "saldo ya pisado por el pull" (`terminal-balance.ts`)
+ * solo vale mientras el movimiento tenga entradas en el outbox. Cuando la
+ * última sale (sincronizó o se descartó), una marca que sobreviviera haría
+ * que un descarte futuro de una edición nueva se saltee una cuenta que SÍ
+ * lleva el efecto optimista.
+ */
+async function clearOverwriteMarkIfIdle(row: OutboxEntryRow | undefined): Promise<void> {
+  if (!row || row.table !== "transactions") return;
+  const remaining = await getDb()
+    .outbox.where("entityId")
+    .equals(row.entityId)
+    .filter((e) => e.table === row.table)
+    .count();
+  if (remaining === 0) await clearOverwrittenAccounts(row.entityId);
+}
 
 /**
  * Cola de mutaciones — `docs/01-arquitectura-datos.md` § 4. Hoy (local-first,
@@ -146,7 +164,9 @@ export const outbox = {
 
   /** Se sincronizó: sale de la cola. */
   async markSynced(id: number): Promise<void> {
+    const row = await getDb().outbox.get(id);
     await getDb().outbox.delete(id);
+    await clearOverwriteMarkIfIdle(row);
   },
 
   /**
@@ -224,7 +244,9 @@ export const outbox = {
    * `outbox-actions.ts` para `transactions`).
    */
   async discard(id: number): Promise<void> {
+    const row = await getDb().outbox.get(id);
     await getDb().outbox.delete(id);
+    await clearOverwriteMarkIfIdle(row);
   },
 
   /**

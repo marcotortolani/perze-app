@@ -6,6 +6,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.47.4] — 2026-12-02
+
+### Descartar o resolver una entrada terminal no descuadra el saldo (TEC-05)
+
+- Con una entrada `dead` o `conflict`, el pull pisaba `currentBalance` con el
+  saldo del servidor (ya sin el efecto optimista); después descartar revertía
+  el efecto local otra vez y `keepServer` sumaba el del servidor otra vez.
+  `keepLocal` no re-aplicaba el delta local.
+- El pull anota en `meta` (`terminalOverwritten:<id>`) las cuentas que pisó
+  para movimientos con entradas solo terminales. Con esa marca, descartar y
+  `keepServer` no tocan esas cuentas, y `keepLocal` aplica
+  `efecto local − efecto del servidor` (`reapplyLocalEffect`).
+- La marca se borra al resolver, al descartar y cuando la última entrada del
+  movimiento sincroniza (`markSynced`); el deshacer del descarte la repone.
+- Descartar lee la marca, revierte y la borra en una sola transacción Dexie;
+  `keepLocal` tolera un `serverPayload` vacío.
+- Límite conocido: una edición que movió el movimiento de la cuenta A a la B
+  solo marca B (mismo límite que `blockingAccountIds`); se corrige en el
+  siguiente pull.
+
 ## [0.47.3] — 2026-12-02
 
 ### Dos pestañas drenaban el outbox a la vez (TEC-07)
