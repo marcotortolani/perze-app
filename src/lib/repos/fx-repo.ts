@@ -287,6 +287,17 @@ export const fxRepo = {
       ...overrides.filter((o) => !stillPending.has(`${o.baseCurrency}|${o.quoteCurrency}`)).map((o) => putManualOverrideLocal(householdId, o.baseCurrency, o.quoteCurrency, o.rate, "custom")),
       ...preferences.map((p) => getDb().householdFxPreferences.put({ householdId, currencyPair: p.currencyPair, preferredProvider: p.preferredProvider, preferredQuoteKind: p.preferredQuoteKind })),
     ]);
+
+    // TEC-03 — el `put` de arriba solo suma. Un override que otro
+    // dispositivo/miembro quitó o reemplazó seguiría vivo acá (paso 1 de la
+    // cadena FX) y su rate se congelaría en cada movimiento nuevo. Se borran
+    // las filas manuales del household cuyo par ya no está activo en el
+    // servidor, salvo las que siguen pendientes de subir (más nuevas que el
+    // servidor). Filtro estricto a `provider === "manual"`: no tocar otros
+    // proveedores ni futuros overrides de otro tipo (p. ej. "manual-day").
+    const keep = new Set([...stillPending, ...overrides.map((o) => `${o.baseCurrency}|${o.quoteCurrency}`)]);
+    const staleRows = (await getDb().fxRates.toArray()).filter((r) => r.provider === MANUAL_PROVIDER && r.householdId === householdId && !keep.has(`${r.base}|${r.quote}`));
+    await getDb().fxRates.bulkDelete(staleRows.map((r) => [r.base, r.quote, r.asOf, r.provider, r.quoteKind]));
   },
 
   /**

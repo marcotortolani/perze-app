@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.46.1 — 2 de diciembre de 2026
+
+- Si quitás una cotización manual en un dispositivo, los demás dejan de
+  usarla (antes la seguían aplicando a los gastos nuevos).
+
 ## 0.46.0 — 2 de diciembre de 2026
 
 - "Hacer recurrente" desde un movimiento ya precarga el monto correcto (antes
