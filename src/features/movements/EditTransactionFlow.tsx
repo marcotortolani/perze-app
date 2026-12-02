@@ -28,6 +28,7 @@ import type { AccountRow, CategoryRow, HouseholdRow, TransactionRow } from "@/li
 import { useFrequentTags } from "@/features/capture/use-frequent-tags";
 import { useFrequentPayees } from "@/features/capture/use-frequent-payees";
 import { updateTransactionFromDraft } from "./update-transaction";
+import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { hasNonZeroAmount } from "@/features/capture/save-transaction";
 
 export interface EditTransactionFlowProps {
@@ -36,6 +37,12 @@ export interface EditTransactionFlowProps {
   accounts: AccountRow[];
   categories: CategoryRow[];
   onClose: () => void;
+  /**
+   * "Era un pago (no un gasto)": abre en Transferencia y el destino solo
+   * ofrece cuentas pasivas (`LIABILITY_ACCOUNT_KINDS`). Mismo motor de
+   * edición, solo un atajo.
+   */
+  asPayment?: boolean | undefined;
 }
 
 const STALE_DAYS = 3;
@@ -59,7 +66,7 @@ export function EditTransactionFlow(props: EditTransactionFlowProps) {
   );
 }
 
-function EditTransactionFlowInner({ transaction, household, accounts, categories, onClose }: EditTransactionFlowProps) {
+function EditTransactionFlowInner({ transaction, household, accounts, categories, onClose, asPayment = false }: EditTransactionFlowProps) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const draft = useCaptureDraftStore((s) => s.draft);
@@ -119,7 +126,7 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
     // MONTO de una fila `investing` desde acá la desincroniza de su trade;
     // bloquear ese caso puntual queda pendiente (`TransactionDetailContent`
     // debería no ofrecer "editar" cuando `tradeId !== null`).
-    setField("kind", transaction.kind === "adjustment" || transaction.kind === "investing" ? "expense" : transaction.kind);
+    setField("kind", asPayment ? "transfer" : transaction.kind === "adjustment" || transaction.kind === "investing" ? "expense" : transaction.kind);
     // `amountToExpression`, no `formatAmount`: el buffer del teclado tiene
     // que ser la expresión CRUDA que se tipearía a mano (sin separador de
     // miles, sin ceros de relleno) — `formatAmount` es para MOSTRAR, no
@@ -321,7 +328,7 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
       <AccountPickerSheet
         open={sheet === "counterAccount"}
         title={t("capture.accountPicker.destinationTitle")}
-        accounts={accounts.filter((a) => a.id !== draft.accountId)}
+        accounts={accounts.filter((a) => a.id !== draft.accountId && (!asPayment || LIABILITY_ACCOUNT_KINDS.has(a.kind)))}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
         onSelect={(a) => {

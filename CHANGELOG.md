@@ -6,6 +6,30 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.45.7] — 2026-12-02
+
+### Corregir movimientos mal cargados: convertir en ajuste o en pago
+
+Conciliaciones y pagos de deuda que se cargaron como gasto (porque el camino
+correcto no funcionaba) contaban como consumo en presupuestos, categorías y
+"Egresos", y no había forma de corregirlos sin tocar la base.
+
+#### Agregado
+
+- Detalle de un gasto o ingreso → **Convertir en ajuste de saldo**
+  (`buildAdjustmentPatch`, `src/features/movements/convert-to-adjustment.ts`):
+  `kind = adjustment` con el signo del efecto que ya tenía, así el saldo de la
+  cuenta y el total del ciclo de la tarjeta no cambian; sale de presupuestos y
+  categorías (`classifyConsumption` → structural). `amountBase` solo invierte
+  el signo, sin recalcular (el `fx_rate` congelado queda igual; un `pending`
+  sigue `pending`). Toast con Deshacer (patch inverso), sin diálogo.
+- No se ofrece para transferencias, ajustes, inversión, movimientos con trade,
+  regla recurrente, cuotas, splits o shares de familia, ni el placeholder de
+  captura sin cotización.
+- Detalle de un gasto → **Era un pago (no un gasto)**: abre la edición como
+  transferencia (`/transactions/<id>/edit?as=payment`) con el destino filtrado
+  a tarjetas y préstamos. Solo si existe alguna cuenta pasiva activa.
+
 ## [0.45.6] — 2026-12-02
 
 ### Deudas: su propia moneda, pendiente correcto, editar capital y eliminar

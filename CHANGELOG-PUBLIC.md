@@ -40,6 +40,14 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.45.7 — 2 de diciembre de 2026
+
+- Si cargaste como gasto algo que en realidad era una conciliación, ahora lo
+  podés convertir en ajuste de saldo desde el detalle: deja de contar como
+  gasto y el saldo queda igual.
+- Si era el pago de una tarjeta o un préstamo, "Era un pago" lo pasa a
+  transferencia.
+
 ## 0.45.6 — 2 de diciembre de 2026
 
 - Las deudas guardan su moneda: una compra en dólares pasada a cuotas queda

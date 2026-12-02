@@ -30,6 +30,8 @@ import { money } from "@/lib/money/money";
 import { decimalSeparatorForLocale, formatNumericDate, formatTimeOfDay, type Locale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import { isEditableKind } from "@/features/movements/editable-kind";
+import { buildAdjustmentPatch, buildAdjustmentUndoPatch, canConvertToAdjustment, canMarkAsPayment } from "@/features/movements/convert-to-adjustment";
+import { useHasSplitChildren } from "@/features/movements/use-has-split-children";
 
 /**
  * "1 <moneda fuerte> = N <moneda débil>", que es como se lee un tipo de
@@ -91,6 +93,12 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
   const deleteTransaction = useDeleteTransactionWithUndo(household?.id);
   const decimalSeparator = decimalSeparatorForLocale(locale);
+  // Splits/shares: hasta saberlo no se ofrece "Convertir en ajuste".
+  const hasChildren = useHasSplitChildren(
+    id,
+    !!transaction && (transaction.kind === "expense" || transaction.kind === "income"),
+    household?.enabledModules.includes("family") ?? false
+  );
 
   // Resolver FX de ESTE movimiento puntual — mismo patrón que
   // `/accounts/resolve-fx` (E8, bulk), pero sin agrupar por moneda: acá
@@ -184,6 +192,25 @@ export function TransactionDetailContent({ id }: { id: string }) {
     next.set("tx", copy.id);
     router.push(`/transactions?${next.toString()}`, { scroll: false });
     toast(t("transactions.detail.duplicated"));
+  };
+
+  // Reversible, no confirmable: se aplica y se ofrece "Deshacer" con el
+  // patch inverso en memoria. Pasa por `transactionsRepo.update`, que
+  // revierte y reaplica los efectos de saldo (en este caso, neto cero).
+  const handleConvertToAdjustment = async () => {
+    const undoPatch = buildAdjustmentUndoPatch(transaction);
+    await transactionsRepo.update(transaction.id, buildAdjustmentPatch(transaction, t("accountsPage.reconcile.adjustmentNote")));
+    invalidateTransactions();
+    toast(t("transactions.detail.convertedToAdjustment"), {
+      duration: 5000,
+      action: {
+        label: t("transactions.list.undo"),
+        onClick: async () => {
+          await transactionsRepo.update(transaction.id, undoPatch);
+          invalidateTransactions();
+        },
+      },
+    });
   };
 
   const openResolveFx = async () => {
@@ -437,6 +464,14 @@ export function TransactionDetailContent({ id }: { id: string }) {
           <>
             {isEditableKind(transaction.kind) ? (
               <ListRow icon="edit" label={t("transactions.detail.edit")} onClick={() => router.push(`/transactions/${transaction.id}/edit`)} />
+            ) : null}
+            {/* "Era un pago": abre la edición ya en Transferencia, con el
+                destino limitado a tarjetas y préstamos (`?as=payment`). */}
+            {canMarkAsPayment(transaction, accounts) ? (
+              <ListRow icon="credit-card" label={t("transactions.detail.markAsPayment")} onClick={() => router.push(`/transactions/${transaction.id}/edit?as=payment`)} />
+            ) : null}
+            {hasChildren !== undefined && canConvertToAdjustment(transaction, hasChildren) ? (
+              <ListRow icon="circle-half-tilt" label={t("transactions.detail.convertToAdjustment")} onClick={() => void handleConvertToAdjustment()} />
             ) : null}
             <ListRow icon="refresh" label={t("transactions.detail.duplicate")} onClick={handleDuplicate} />
             {/* "Convertir en recurrente" no tiene sentido para un movimiento
