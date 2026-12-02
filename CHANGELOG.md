@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.49.0] — 2026-12-02
+
+### Sin fetch de inversiones con el módulo apagado y menos prefetch (PERF-06, PERF-08)
+
+- `use-background-price-sync` (montado en `(app)/layout.tsx`) pedía
+  `instruments` en cada arranque aunque `investments` estuviera apagado: ahora
+  `useInstruments(investmentsEnabled ? id : undefined)`, como
+  `balance-projection`.
+- Sidebar de desktop: `SidebarNavGroup` acepta `prefetch` (default `true`) y el
+  layout lo apaga en todo grupo que no sea `primary` (dinero, personas,
+  sistema). Siguen con prefetch los cuatro principales, el logo y la TabBar.
+  Antes, cargar `/transactions` disparaba ~16 prefetch RSC.
+- Tests: `use-background-price-sync.test.tsx` y `Sidebar.prefetch.test.tsx`.
+
 ## [0.48.3] — 2026-12-02
 
 ### "Otras" categorías: tocar una burbuja guarda (UX-12 / REC-09)

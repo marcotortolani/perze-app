@@ -24,10 +24,13 @@ import { BACKGROUND_REFRESH_MS } from "@/lib/prices/refresh-cadence";
  */
 export function useBackgroundPriceSync(): void {
   const { data: household } = useCurrentHousehold();
-  const { data: instruments } = useInstruments(household?.id);
+  const investmentsEnabled = household?.enabledModules.includes("investments") ?? false;
+  // PERF-06: con el módulo apagado no se piden instrumentos (la query queda
+  // deshabilitada con id `undefined`), y este hook está montado en todo el shell.
+  const { data: instruments } = useInstruments(investmentsEnabled ? household?.id : undefined);
 
   useEffect(() => {
-    if (!household?.enabledModules.includes("investments")) return;
+    if (!investmentsEnabled) return;
     const providerInstrumentIds = (instruments ?? []).filter((i) => i.priceProvider).map((i) => i.id);
     if (providerInstrumentIds.length === 0) return;
 
@@ -52,5 +55,5 @@ export function useBackgroundPriceSync(): void {
       });
     }, BACKGROUND_REFRESH_MS);
     return () => clearInterval(interval);
-  }, [household?.enabledModules, instruments]);
+  }, [investmentsEnabled, instruments]);
 }
