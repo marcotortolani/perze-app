@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.48.2 — 2 de diciembre de 2026
+
+- Si no instalaste la app, te la volvemos a ofrecer una sola vez, al décimo
+  gasto, y nunca en medio de una carga.
+
 ## 0.48.1 — 2 de diciembre de 2026
 
 - Podés cargar un movimiento en cualquier fecha: "Otra fecha" abre un

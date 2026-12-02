@@ -39,6 +39,7 @@ import { lastUsedAccount } from "@/lib/analytics/account-usage";
 import { currencyAfterAccountChange, currencyForAccount } from "./account-currency";
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
+import { usePwaStore } from "@/stores/pwa-store";
 import { useSaveGuard } from "./use-save-guard";
 import { buildSavedToast } from "./saved-toast";
 import { money } from "@/lib/money";
@@ -312,6 +313,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     // B14 — habilita los 60s de edición sin PIN sobre este movimiento puntual.
     recordSave(tx.id);
     lastSavedKind.current = latestDraft.kind;
+    // Alimenta la segunda oferta de instalar la PWA (`PwaInstallOffer`): solo cuentan los gastos.
+    if (latestDraft.kind === "expense") usePwaStore.getState().recordExpenseSaved();
 
     // El toast vive en el `<Toaster>` global (providers.tsx), no en este
     // componente: tiene que sobrevivir a que `CaptureFlow` se desmonte al

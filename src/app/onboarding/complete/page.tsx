@@ -24,6 +24,8 @@ export default function OnboardingCompletePage() {
   const reset = useOnboardingStore((s) => s.reset);
   const installPrompt = usePwaStore((s) => s.deferredPrompt);
   const setDeferredPrompt = usePwaStore((s) => s.setDeferredPrompt);
+  const declineOffer = usePwaStore((s) => s.declineOffer);
+  const closeOffer = usePwaStore((s) => s.closeOffer);
   const [installState, setInstallState] = useState<{ platform: InstallPlatform; standalone: boolean } | null>(null);
   const [installSheetOpen, setInstallSheetOpen] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -68,8 +70,11 @@ export default function OnboardingCompletePage() {
       setInstalling(true);
       try {
         await installPrompt.prompt();
-        await installPrompt.userChoice;
+        const choice = await installPrompt.userChoice;
         setDeferredPrompt(null);
+        // Rechazar acá habilita la segunda oferta (décimo gasto).
+        if (choice.outcome === "accepted") closeOffer();
+        else declineOffer();
         finish();
       } finally {
         setInstalling(false);
@@ -88,7 +93,7 @@ export default function OnboardingCompletePage() {
       </p>
       <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
         <Button disabled={installing} onClick={handleInstall}>{t("onboarding.complete.install")}</Button>
-        <Button variant="secondary" disabled={installing} onClick={() => { toast(t("onboarding.complete.laterToast")); finish(); }}>
+        <Button variant="secondary" disabled={installing} onClick={() => { declineOffer(); toast(t("onboarding.complete.laterToast")); finish(); }}>
           {t("onboarding.complete.later")}
         </Button>
       </div>
@@ -99,6 +104,8 @@ export default function OnboardingCompletePage() {
           </p>
           <Button
             onClick={() => {
+              // Guía manual (iOS): se da por ofrecida, no hay rechazo que medir.
+              closeOffer();
               setInstallSheetOpen(false);
               finish();
             }}

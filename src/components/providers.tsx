@@ -10,6 +10,7 @@ import { PagesCacheWarmup } from "@/components/pages-cache-warmup";
 import { DbOwnerSync } from "@/components/db-owner-sync";
 import { PinGate } from "@/components/pin-gate";
 import { PwaInstallListener } from "@/components/pwa-install-listener";
+import { PwaInstallOffer } from "@/components/pwa-install-offer";
 import { useSyncLoop } from "@/lib/offline/use-sync-loop";
 import { useRealtimeSync } from "@/lib/offline/use-realtime-sync";
 import { RecurringMaterializerGate } from "@/lib/recurring/RecurringMaterializerGate";
@@ -71,6 +72,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <ServiceWorkerRegister />
       <PagesCacheWarmup />
       <PwaInstallListener />
+      <PwaInstallOffer />
       <DbOwnerSync />
       <SyncLoop />
       <RecurringMaterializerGate />
