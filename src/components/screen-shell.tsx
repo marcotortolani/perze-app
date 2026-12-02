@@ -10,7 +10,7 @@ export interface ScreenShellProps {
 
 /**
  * Envoltorio para las pantallas de página completa que no viven bajo
- * `(app)/layout.tsx` (captura, onboarding, formularios de cuenta/edición):
+ * `(app)/app-shell.tsx` (captura, onboarding, formularios de cuenta/edición):
  * mismo patrón de columna centrada de `--content-max-width` que el shell
  * de la app, para que se vean bien en tablet/desktop sin estirarse
  * edge-to-edge. En mobile es indistinguible del comportamiento anterior.

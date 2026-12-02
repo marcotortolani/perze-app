@@ -234,7 +234,7 @@ export default function NewRecurringRulePage() {
 
   return (
     /* El despeje del FAB vive ACÁ y no en el `padding-bottom` de `<main>`
-       (`(app)/layout.tsx`): el hijo directo de `<main>` mide `height: 100%`
+       (`(app)/app-shell.tsx`): el hijo directo de `<main>` mide `height: 100%`
        (lo necesita el virtualizador de Movimientos), así que en cualquier
        página más alta que el viewport el contenido DESBORDA ese wrapper y
        el padding de `<main>` queda enterrado en el medio del desborde —

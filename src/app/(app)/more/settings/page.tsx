@@ -213,7 +213,7 @@ export default function SettingsPage() {
     // `scroll-fade-bottom`: esta pantalla ahora maneja su propio scroll
     // (antes dependía del `<main>` compartido del shell) para poder tener
     // el mismo fade de `/accounts` — hay que sumarla a `OWN_SCROLLER_ROUTES`
-    // en `(app)/layout.tsx`.
+    // en `(app)/app-shell.tsx`.
     <div
       className="scroll-fade-bottom flex flex-col h-full"
       data-scroll-overflow={overflowing}

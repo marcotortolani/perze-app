@@ -9,7 +9,7 @@ export const currentHouseholdKey = ["household", "current"] as const;
 /**
  * Household activo, o `null` si todavía no existe ninguno — a partir de la
  * Fase 9 (Bloque A) ya no se siembra un household demo automáticamente acá:
- * sin household, `(app)/layout.tsx` redirige a `/onboarding`. Para seguir
+ * sin household, `(app)/app-shell.tsx` redirige a `/onboarding`. Para seguir
  * probando con datos de ejemplo, `/onboarding` ofrece un atajo que llama a
  * `seedDemoHousehold()` explícitamente.
  */
