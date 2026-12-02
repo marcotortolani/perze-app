@@ -33,6 +33,7 @@ import { formatMonthName, numberLocaleForUiLocale, type Locale } from '@/i18n/fo
 import type { RecurringFrequency } from '@/lib/db/schema'
 import { todayIso } from '@/lib/repos/ids'
 import { amountToExpression } from '@/features/capture/AmountStep'
+import { recurringExpressionFromOrigin } from '@/features/recurring/origin-prefill'
 import { CurrencyPickerSheet } from '@/features/capture/CurrencyPickerSheet'
 
 const FREQUENCIES: RecurringFrequency[] = [
@@ -146,7 +147,7 @@ export default function NewRecurringRulePage() {
     setKind(origin.kind === 'income' ? 'income' : 'expense')
     setAccountId(origin.accountId)
     setCategoryId(origin.categoryId)
-    setExpr(String(Math.abs(Number(origin.amount))))
+    setExpr(recurringExpressionFromOrigin(origin.amount, origin.currencyCode, locale))
   }
 
   // Todos los hooks van antes de cualquier `return` condicional — `account`

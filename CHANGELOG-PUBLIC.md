@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.46.0 — 2 de diciembre de 2026
+
+- "Hacer recurrente" desde un movimiento ya precarga el monto correcto (antes
+  aparecía multiplicado por 100).
+
 ## 0.45.7 — 2 de diciembre de 2026
 
 - Si cargaste como gasto algo que en realidad era una conciliación, ahora lo
