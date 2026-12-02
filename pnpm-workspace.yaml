@@ -1,0 +1,11 @@
+# Single-package repo: pnpm 9 requires a packages field when this file exists.
+packages:
+  - .
+
+# Dependencies allowed to run install/build scripts (pnpm 10+ blocks them by default).
+onlyBuiltDependencies:
+  - '@parcel/watcher' # native file watcher (via next-intl)
+  - '@swc/core'       # native SWC compiler binary
+  - esbuild           # downloads its platform binary
+  - msw               # copies the service worker script
+  - unrs-resolver     # native resolver binary (eslint-config-next > eslint-import-resolver-typescript)

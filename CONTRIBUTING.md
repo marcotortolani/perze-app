@@ -16,7 +16,8 @@ cualquiera puede tomarlo, modificarlo y correrlo donde quiera.
 
 ## Setup de desarrollo
 
-Ver `docs/self-hosting.md` para el detalle completo. En resumen:
+Ver `docs/self-hosting.md` para el detalle completo. Usá pnpm 9.12.3 (fijado en
+`packageManager` de `package.json`; con `corepack enable` se usa esa versión sola). En resumen:
 
 ```bash
 pnpm install
