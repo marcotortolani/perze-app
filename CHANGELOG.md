@@ -6,6 +6,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.48.2] — 2026-12-02
+
+### Segunda oferta de instalar la PWA al décimo gasto (UX-07)
+
+- `CLAUDE.md` pide ofrecer instalar después del primer gasto y, si se
+  rechaza, una sola vez más al décimo. No existía contador ni segunda oferta,
+  y fuera del onboarding no había ninguna.
+- `pwa-store` ahora persiste (`perze-pwa`, `version: 1`, `sanitizedPersist`;
+  `deferredPrompt` queda fuera): `expensesSaved`, `offerPhase`
+  (pending/declined/done) y `declinedAtCount`.
+- `decidePwaInstallOffer` (pura, con tests): nunca en standalone ni sin forma
+  de instalar; solo cuentan los gastos; la segunda sale al décimo y una vez.
+- `PwaInstallOffer` (en `Providers`) reusa los textos del onboarding y de
+  Ajustes; reacciona solo a incrementos, no sale con el onboarding en curso
+  ni con la captura abierta (`/add`, incluida la ráfaga): espera a que se
+  cierre.
+- `CaptureFlow` llama a `recordExpenseSaved()` al guardar un gasto.
+- Quien ya había rechazado antes de este cambio no tiene la marca guardada:
+  recibe la primera oferta en su próximo gasto.
+
 ## [0.48.1] — 2026-12-02
 
 ### Otra fecha: calendario en la captura (UX-03)
