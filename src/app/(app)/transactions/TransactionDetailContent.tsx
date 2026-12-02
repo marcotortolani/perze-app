@@ -29,6 +29,7 @@ import { appendKeypadRateDigit, parseKeypadRate } from "@/lib/fx/rate-keypad";
 import { money } from "@/lib/money/money";
 import { decimalSeparatorForLocale, formatNumericDate, formatTimeOfDay, type Locale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
+import { isEditableKind } from "@/features/movements/editable-kind";
 
 /**
  * "1 <moneda fuerte> = N <moneda débil>", que es como se lee un tipo de
@@ -434,7 +435,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
           </>
         ) : (
           <>
-            {transaction.kind !== "adjustment" ? (
+            {isEditableKind(transaction.kind) ? (
               <ListRow icon="edit" label={t("transactions.detail.edit")} onClick={() => router.push(`/transactions/${transaction.id}/edit`)} />
             ) : null}
             <ListRow icon="refresh" label={t("transactions.detail.duplicate")} onClick={handleDuplicate} />

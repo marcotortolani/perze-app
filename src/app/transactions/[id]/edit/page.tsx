@@ -31,6 +31,11 @@ export default function EditTransactionPage({ params }: { params: Promise<{ id: 
 
   if (isLoading || !household) return null;
   if (!transaction) return <EmptyState message={t("transactions.edit.notFound")} actionLabel={t("transactions.edit.back")} onAction={() => router.push("/transactions")} />;
+  // Mismo criterio que el detalle y el swipe (`isEditableKind`): un link
+  // viejo a un ajuste no puede abrir el flujo de gasto.
+  if (transaction.kind === "adjustment") {
+    return <EmptyState message={t("transactions.edit.adjustmentNotEditable")} actionLabel={t("transactions.edit.back")} onAction={() => router.push("/transactions")} />;
+  }
   if (transaction.kind === "investing") {
     return (
       <EmptyState

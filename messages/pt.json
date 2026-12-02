@@ -613,7 +613,8 @@
   },
   "edit": {
    "notFound": "Não encontramos essa movimentação.",
-   "back": "Voltar"
+   "back": "Voltar",
+   "adjustmentNotEditable": "Um ajuste de conciliação não pode ser editado: apague e concilie a conta de novo."
   }
  },
  "accountsPage": {
