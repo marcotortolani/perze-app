@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.46.0] — 2026-12-02
+
+### "Hacer recurrente" precargaba el monto ×100
+
+- `recurring/new` precargaba el keypad con `String(Number(origin.amount))`
+  sobre unidades mínimas: un gasto de $ 1.500,00 (`150000n`) aparecía como
+  150000 y la regla generaba movimientos por ese monto (×10^8 en BTC).
+  Además era `Number()` sobre un monto.
+- Nuevo `recurringExpressionFromOrigin` (`src/features/recurring/origin-prefill.ts`)
+  sobre `amountToExpression`, igual que la edición de la regla. Tests de
+  UYU, separador por locale, signo, BTC e ida y vuelta por el keypad.
+
 ## [0.45.7] — 2026-12-02
 
 ### Corregir movimientos mal cargados: convertir en ajuste o en pago
