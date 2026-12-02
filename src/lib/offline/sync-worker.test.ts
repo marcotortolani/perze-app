@@ -402,4 +402,66 @@ describe("drainOutbox — BASE-05", () => {
     expect(result).toEqual({ synced: 1, failed: 0, conflicts: 0 });
     expect(calls.some((c) => c.method === "update" && c.table === "transactions")).toBe(true);
   });
+
+  // TEC-02 — el drain toma una foto con `listPending()`; si el usuario
+  // descarta la entrada entre la foto y el push, no se debe empujar.
+  it("TEC-02 — una entrada descartada entre la foto y el push no se empuja", async () => {
+    const id = await outbox.enqueue({
+      table: "accounts",
+      op: "update",
+      entityId: "acc-9",
+      payload: { id: "acc-9", name: "Descartada" },
+      clientRev: 1,
+    });
+    const realListPending = outbox.listPending.bind(outbox);
+    const spy = vi.spyOn(outbox, "listPending").mockImplementation(async () => {
+      const snapshot = await realListPending();
+      await outbox.discard(id); // el usuario descarta justo después de la foto
+      return snapshot;
+    });
+
+    const { client, calls } = fakeSupabase();
+    const result = await drainOutbox(client);
+    spy.mockRestore();
+
+    expect(calls).toHaveLength(0);
+    expect(result).toEqual({ synced: 0, failed: 0, conflicts: 0 });
+    expect(await outbox.listAll()).toHaveLength(0);
+  });
+
+  it("TEC-02 — una entrada que pasó a 'conflict' después de la foto tampoco se empuja", async () => {
+    const id = await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-8", payload: { id: "acc-8" }, clientRev: 1 });
+    const realListPending = outbox.listPending.bind(outbox);
+    const spy = vi.spyOn(outbox, "listPending").mockImplementation(async () => {
+      const snapshot = await realListPending();
+      await outbox.markConflict(id);
+      return snapshot;
+    });
+
+    const { client, calls } = fakeSupabase();
+    await drainOutbox(client);
+    spy.mockRestore();
+
+    expect(calls).toHaveLength(0);
+    expect((await outbox.listAll())[0]?.status).toBe("conflict");
+  });
+
+  it("TEC-02 — las demás entradas de la foto siguen sincronizando si una fue descartada", async () => {
+    const dropped = await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-a", payload: { id: "acc-a" }, clientRev: 1 });
+    await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-b", payload: { id: "acc-b" }, clientRev: 1 });
+    const realListPending = outbox.listPending.bind(outbox);
+    const spy = vi.spyOn(outbox, "listPending").mockImplementation(async () => {
+      const snapshot = await realListPending();
+      await outbox.discard(dropped);
+      return snapshot;
+    });
+
+    const { client, calls } = fakeSupabase();
+    const result = await drainOutbox(client);
+    spy.mockRestore();
+
+    expect(result).toEqual({ synced: 1, failed: 0, conflicts: 0 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.args[2]).toBe("acc-b");
+  });
 });

@@ -57,6 +57,28 @@ describe("outbox", () => {
     expect(await outbox.count()).toBe(1);
   });
 
+  it("TEC-02 — markSyncing es compare-and-set: devuelve la entrada vigente solo si está pending/failed", async () => {
+    const id = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-cas", payload: { a: 1 }, clientRev: 1 });
+
+    const taken = await outbox.markSyncing(id);
+    expect(taken?.status).toBe("syncing");
+    expect(taken?.payload).toEqual({ a: 1 });
+    // ya tomada: un segundo intento no la vuelve a tomar
+    expect(await outbox.markSyncing(id)).toBeNull();
+
+    await outbox.discard(id);
+    expect(await outbox.markSyncing(id)).toBeNull();
+    // y no resucita la fila borrada
+    expect(await outbox.listAll()).toHaveLength(0);
+  });
+
+  it("TEC-02 — markSyncing rechaza estados terminales (conflict/dead)", async () => {
+    const id = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-term", payload: {}, clientRev: 1 });
+    await outbox.markConflict(id);
+    expect(await outbox.markSyncing(id)).toBeNull();
+    expect((await outbox.listAll())[0]?.status).toBe("conflict");
+  });
+
   // C8 — el orden de llegada (PK autoincremental) se respeta aunque el
   // índice de `status` intercale distinto: una entrada vieja "failed" no
   // queda detrás de una nueva "pending".

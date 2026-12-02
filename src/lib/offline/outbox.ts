@@ -80,8 +80,23 @@ export const outbox = {
     return getDb().outbox.where("status").anyOf("pending", "failed").count();
   },
 
-  async markSyncing(id: number): Promise<void> {
-    await getDb().outbox.update(id, { status: "syncing" });
+  /**
+   * Compare-and-set: toma la entrada para sincronizar solo si sigue existiendo
+   * y está en `pending`/`failed`. El drain trabaja sobre una foto de
+   * `listPending()`; entre la foto y este punto el usuario pudo descartar la
+   * entrada (o cambiarla de estado) y empujar igual el payload de la foto
+   * resucitaría una mutación ya descartada. Devuelve la entrada re-leída
+   * (con el estado ya en `syncing`) para que el push use el dato vigente, o
+   * `null` si hay que saltearla.
+   */
+  async markSyncing(id: number): Promise<OutboxEntryRow | null> {
+    const db = getDb();
+    return db.transaction("rw", db.outbox, async () => {
+      const current = await db.outbox.get(id);
+      if (!current || (current.status !== "pending" && current.status !== "failed")) return null;
+      await db.outbox.update(id, { status: "syncing" });
+      return { ...current, status: "syncing" };
+    });
   },
 
   /** Se sincronizó: sale de la cola. */

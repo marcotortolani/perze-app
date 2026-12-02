@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.46.2] — 2026-12-02
+
+### El drain del outbox empujaba entradas ya descartadas (TEC-02)
+
+- `doDrainOutbox` trabajaba sobre una foto de `listPending()` y `markSyncing`
+  era un update sin condición: descartar entre la foto y el push subía igual
+  la mutación descartada, que volvía en el pull.
+- `outbox.markSyncing` es compare-and-set en `db.transaction` y devuelve la
+  entrada re-leída (o `null` → el drain la saltea); el push usa esa versión.
+- `discardOutboxEntry` y `undoDiscardOutboxEntry` corren bajo `withSyncLock`.
+- Tests de la carrera en `sync-worker.test.ts` y del CAS en `outbox.test.ts`.
+
 ## [0.46.1] — 2026-12-02
 
 ### Override de FX quitado en otro dispositivo seguía vivo localmente (TEC-03)

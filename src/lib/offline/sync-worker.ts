@@ -63,8 +63,8 @@ async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
   let failedCount = 0;
   let conflictCount = 0;
 
-  for (const entry of pending) {
-    const config = SYNC_TABLES[entry.table];
+  for (const snapshotEntry of pending) {
+    const config = SYNC_TABLES[snapshotEntry.table];
     if (!config) {
       // Tabla sin mapeo todavía (ej. household_members) — no es un error
       // de esta entrada puntual, es que BASE-05 no la cubre aún. Se deja
@@ -73,8 +73,13 @@ async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
       continue;
     }
 
+    // `pending` es una foto: el usuario pudo descartar la entrada después de
+    // `listPending()`. El compare-and-set la saltea si ya no está disponible
+    // y devuelve la versión vigente, que es la que se empuja (no la foto).
+    const entry = await outbox.markSyncing(snapshotEntry.id!);
+    if (!entry) continue;
+
     try {
-      await outbox.markSyncing(entry.id!);
       await syncOne(supabase, entry, config);
       await outbox.markSynced(entry.id!);
       synced++;
