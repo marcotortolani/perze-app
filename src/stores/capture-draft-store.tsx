@@ -102,7 +102,16 @@ function createCaptureDraftStateStore(initial?: Partial<CaptureDraft>): StoreApi
   return createStore<CaptureDraftState>()((set, get) => ({
     draft: { ...emptyDraft(), ...initial },
 
-    setKind: (kind) => set((s) => ({ draft: { ...s.draft, kind } })),
+    // Salir de transfer limpia el destino y lo que depende de él: un
+    // `counterAccountId` colgado (hoy se sugiere solo) no debe sobrevivir a
+    // un gasto ni reaparecer como "destino elegido" al volver a transfer.
+    setKind: (kind) =>
+      set((s) => ({
+        draft:
+          kind === "transfer"
+            ? { ...s.draft, kind }
+            : { ...s.draft, kind, counterAccountId: null, counterFxRateOverride: null, amountPinnedTo: "account" },
+      })),
 
     appendToAmount: (token) =>
       set((s) => ({ draft: { ...s.draft, amountExpression: s.draft.amountExpression + token } })),

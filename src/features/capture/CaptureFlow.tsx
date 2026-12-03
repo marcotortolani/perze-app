@@ -22,7 +22,7 @@ import type { AccountRow, CategoryRow } from "@/lib/db/schema";
 import { CaptureDraftProvider, useCaptureDraftStore, useCaptureDraftStoreApi, type CaptureKind } from "@/stores/capture-draft-store";
 import { useCaptureRecencyStore } from "@/stores/capture-recency-store";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
-import { draftFromSearchParams } from "./draft-from-search-params";
+import { draftFromSearchParams, isPreloadedDraft } from "./draft-from-search-params";
 import { AccountPickerSheet } from "./AccountPickerSheet";
 import { CurrencyPickerSheet } from "./CurrencyPickerSheet";
 import { AmountStep } from "./AmountStep";
@@ -36,6 +36,7 @@ import { buildNewCategoryInput } from "./create-category";
 import { useFrequentCategories } from "./use-frequent-categories";
 import { dedupeCategoriesByIdentity } from "@/lib/analytics/category-usage";
 import { lastUsedAccount } from "@/lib/analytics/account-usage";
+import { resolveTransferDefaults, sourcePickerAccounts } from "@/lib/analytics/transfer-suggestion";
 import { currencyAfterAccountChange, currencyForAccount } from "./account-currency";
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
@@ -74,14 +75,15 @@ export interface CaptureFlowProps {
 export function CaptureFlow({ onClose }: CaptureFlowProps) {
   const searchParams = useSearchParams();
   const [initialDraft] = useState(() => draftFromSearchParams(searchParams));
+  const preloaded = isPreloadedDraft(initialDraft);
   return (
     <CaptureDraftProvider initial={initialDraft}>
-      <CaptureFlowInner onClose={onClose} />
+      <CaptureFlowInner onClose={onClose} preloaded={preloaded} />
     </CaptureDraftProvider>
   );
 }
 
-function CaptureFlowInner({ onClose }: CaptureFlowProps) {
+function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded: boolean }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const { data: household } = useCurrentHousehold();
@@ -158,12 +160,14 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   // pudiendo caer en una cuenta archivada. Se resuelve derivado, nunca
   // escribiendo al store durante el render: si el usuario no eligió
   // ninguna, `doSave` cae a esta misma cuenta por default sin necesidad de
-  // persistirla antes de guardar. En una transferencia NO se aplica este
-  // fallback: elegir el origen es una decisión real de plata (de qué
-  // cuenta sale), nunca un default silencioso — antes `accounts[0]` quedaba
-  // de "origen" sin que el usuario lo hubiera tocado, incluso en flujos
-  // precargados como "pagar tarjeta" donde el pedido es justamente dejarlo
-  // sin elegir.
+  // persistirla antes de guardar. En una transferencia este fallback
+  // derivado tampoco se aplica (antes `accounts[0]` quedaba de "origen"
+  // sin que el usuario lo tocara); el origen se prellena aparte, más
+  // abajo, escribiéndolo al borrador para que se vea y se pueda editar.
+  // Regla de #035: el origen se prellena con la última cuenta usada y el
+  // destino con la sugerida, EXCEPTO en los flujos precargados ("pagar
+  // tarjeta" y otros que ya traen destino o monto), donde el origen queda
+  // vacío: de qué cuenta sale la plata sigue siendo decisión del usuario.
   const defaultAccount = lastUsedAccount(accounts, transactions ?? []);
   const account = accounts.find((a) => a.id === draft.accountId) ?? (draft.kind === "transfer" ? undefined : defaultAccount);
   const counterAccount = accounts.find((a) => a.id === draft.counterAccountId);
@@ -200,6 +204,39 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     const remembered = currencyForAccount(account, transactions);
     if (remembered) setField("currency", remembered);
   }, [transactions, accounts.length, account, draft.currency, draft.kind, setField]);
+
+  // Transferencia: origen y destino sugeridos. A diferencia del gasto, acá
+  // el default NO se deriva en el render sino que se escribe al borrador
+  // cuando llegan los movimientos: `doSave` y `AmountStep` leen
+  // `draft.accountId`/`counterAccountId`, y así el usuario los puede editar
+  // como cualquier otra elección. No bloquea el primer render (la captura
+  // abre igual, la sugerencia aparece al llegar el historial).
+  //  - Origen: la última cuenta usada, solo si todavía no hay ninguna y el
+  //    flujo no vino precargado (ver `resolveTransferOrigin`).
+  //  - Destino: `suggestTransferDestination` (par más frecuente desde el
+  //    origen → última transferencia → vacío). Se recalcula al cambiar el
+  //    origen únicamente mientras el destino sea el sugerido (o esté vacío):
+  //    uno elegido a mano, o precargado (p. ej. "pagar tarjeta"), no se pisa.
+  const counterSuggestedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (draft.kind !== "transfer" || transactions === undefined || accounts.length === 0) return;
+    const patch = resolveTransferDefaults({
+      accounts,
+      transactions,
+      accountId: draft.accountId,
+      counterAccountId: draft.counterAccountId,
+      suggestedCounterId: counterSuggestedRef.current,
+      preloaded,
+    });
+    if (!patch) return;
+    if ("accountId" in patch) {
+      setField("accountId", patch.accountId);
+      return;
+    }
+    counterSuggestedRef.current = patch.counterAccountId;
+    setField("counterAccountId", patch.counterAccountId);
+    setField("counterFxRateOverride", null);
+  }, [draft.kind, draft.accountId, draft.counterAccountId, accounts, transactions, preloaded, setField]);
 
   // Único camino para cambiar la cuenta de origen (selector principal y
   // `DetailsSheet`). Antes `DetailsSheet` hacía `setField("accountId")`
@@ -491,6 +528,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
             const from = draft.accountId;
             setField("accountId", draft.counterAccountId);
             setField("counterAccountId", from);
+            // El destino ahora es el origen anterior: no es "el sugerido".
+            counterSuggestedRef.current = null;
             // Invertir el par también invierte a qué lado corresponde el
             // rate — más simple y seguro pedirlo de nuevo que arrastrar un
             // ajuste manual que ya no aplica al par nuevo.
@@ -548,7 +587,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
       <AccountPickerSheet
         open={sheet === "account"}
         title={t("capture.accountPicker.sourceTitle")}
-        accounts={accounts.filter((a: AccountRow) => a.id !== draft.counterAccountId)}
+        accounts={sourcePickerAccounts(accounts, draft.kind, draft.counterAccountId)}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
         onSelect={handleSelectAccount}
@@ -563,6 +602,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         onSelect={(a) => {
           setField("counterAccountId", a.id);
           setField("counterFxRateOverride", null);
+          // Elegido a mano: deja de ser recalculable al cambiar el origen.
+          counterSuggestedRef.current = null;
         }}
         onClose={() => setSheet("none")}
       />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftFromSearchParams } from "./draft-from-search-params";
+import { draftFromSearchParams, isPreloadedDraft } from "./draft-from-search-params";
 
 describe("draftFromSearchParams", () => {
   it("sin params no genera ningún prefill", () => {
@@ -49,5 +49,22 @@ describe("draftFromSearchParams", () => {
   it("combina prefill de cuenta y share target a la vez", () => {
     const params = new URLSearchParams({ prefillKind: "income", title: "Sueldo" });
     expect(draftFromSearchParams(params)).toEqual({ kind: "income", note: "Sueldo" });
+  });
+});
+
+describe("isPreloadedDraft", () => {
+  it("sin prefill o solo kind/nota no es precargado", () => {
+    expect(isPreloadedDraft({})).toBe(false);
+    expect(isPreloadedDraft({ kind: "transfer" })).toBe(false);
+    expect(isPreloadedDraft({ note: "compartido" })).toBe(false);
+  });
+
+  it("'pagar tarjeta' (destino fijo + monto) es precargado", () => {
+    expect(isPreloadedDraft({ kind: "transfer", counterAccountId: "card-1", amountExpression: "100", amountPinnedTo: "counterAccount" })).toBe(true);
+  });
+
+  it("destino o monto solos también cuentan", () => {
+    expect(isPreloadedDraft({ counterAccountId: "x" })).toBe(true);
+    expect(isPreloadedDraft({ amountExpression: "50" })).toBe(true);
   });
 });
