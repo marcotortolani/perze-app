@@ -7,6 +7,7 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { profilesRepo } from "@/lib/repos/profiles-repo";
 import { ageFromBirthDate, isBirthdayToday } from "@/lib/analytics/age";
+import { countMissingRate } from "@/lib/fx/missing-rate";
 import { cashFlowNetBase, classifyCashFlow } from "@/lib/analytics/cash-flow";
 import { detectAnomalies, type AnomalyResult } from "@/lib/analytics/anomaly-detection";
 import { useAnomalyDismissalsStore } from "@/stores/anomaly-dismissals-store";
@@ -311,7 +312,8 @@ export function useHomeDataState(): HomeDataState {
   // independiente de esto — ver `useNetWorth`; los totales de período lo
   // excluyen igual que a las transferencias). Resolverlo no cambia ningún
   // número que el usuario vea, así que pedírselo acá es ruido sin motivo.
-  const needsFxCount = allTransactions.filter((tx) => tx.fxRate === null && tx.kind !== "adjustment").length;
+  // Mismo predicado que la lista de movimientos (#053): cuenta también capturas sin tasa y no cuenta transferencias.
+  const needsFxCount = countMissingRate(allTransactions);
   const topCategoryEntry = [...spendByCategory.entries()].sort((a, b) => (b[1] > a[1] ? 1 : -1))[0];
   const topCategory = topCategoryEntry ? categoryById.get(topCategoryEntry[0]) : undefined;
 

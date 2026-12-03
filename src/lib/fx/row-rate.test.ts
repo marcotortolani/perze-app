@@ -67,3 +67,19 @@ describe("dayNetSummary", () => {
     expect(dayNetSummary([tx({ kind: "income", amountBase: 1_000n })])).toEqual({ total: 1_000n, onlyExcluded: false });
   });
 });
+
+describe("dayNetSummary con captura sin tasa (#053)", () => {
+  it("gasto ARS capturado en cuenta UYU (amount 0): queda excluido, no suma +0", () => {
+    const captured: RowRateInput = { ...base, originalAmount: 18_000n, originalCurrency: "ARS", originalRate: null, amountBase: 0n };
+    expect(dayNetSummary([captured])).toEqual({ total: 0n, onlyExcluded: true });
+  });
+});
+
+describe("rowRateDisplay usa el predicado compartido (#053)", () => {
+  it("captura sin tasa con amountBase 0n: marca y muestra el original", () => {
+    const tx = { ...base, originalAmount: 18_000n, originalCurrency: "ARS", originalRate: null, amountBase: 0n };
+    const out = rowRateDisplay(tx, money(0n, "UYU"));
+    expect(out.noRate).toBe(true);
+    expect(out.value).toEqual(money(-18_000n, "ARS"));
+  });
+});

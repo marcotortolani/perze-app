@@ -59,3 +59,15 @@ describe("computeThreeMonthCushion", () => {
     expect(computeThreeMonthCushion(txs, now)).toBe(0n);
   });
 });
+
+describe("computeThreeMonthCushion con captura sin tasa (#053)", () => {
+  it("no suma el placeholder de la captura", () => {
+    const now = new Date(2026, 6, 1);
+    const at = new Date(2026, 5, 15).toISOString();
+    const txs = [
+      { kind: "expense" as const, amountBase: 9000n, occurredAt: at },
+      { kind: "expense" as const, amountBase: 0n, originalAmount: 18_000n, originalCurrency: "ARS", originalRate: null, occurredAt: at },
+    ];
+    expect(computeThreeMonthCushion(txs, now)).toBe(computeThreeMonthCushion([txs[0]!], now));
+  });
+});

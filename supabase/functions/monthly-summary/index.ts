@@ -26,6 +26,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@4";
 
+// TODO(#053-mail): enviar fxRate/original_* en lo que arma el resumen para excluir capturas sin tasa (la despliega Marco, tarjeta aparte).
 const requestSchema = z.object({
   householdId: z.uuid(),
   /**

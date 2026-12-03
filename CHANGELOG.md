@@ -6,6 +6,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.9] — 2026-12-02
+
+### Gasto sin cotización: un solo criterio en filas, totales y resúmenes
+
+- `isMissingRate` / `countMissingRate` (`src/lib/fx/missing-rate.ts`): un
+  movimiento no tiene cotización si falta `originalRate` (con original
+  presente), `fxRate` o `amountBase`. Transferencias y ajustes nunca.
+- Lo comparten `classifyCashFlow`, `rowRateDisplay`, `dayNetSummary`,
+  money-flow, detección de anomalías, colchón de metas y los conteos de Home,
+  Análisis y Deudas. Antes, un gasto recién capturado sin tasa (`amount` 0)
+  entraba como incluido: el día y el resumen mostraban `+$U 0,00` y el Home
+  contaba 1 de 2.
+- Resumen del período: `NeedsFxBanner variant="excluded"` ("N sin
+  cotización, fuera del total") con acceso a resolver.
+- Pendiente: el mail del resumen mensual (`TODO(#053-mail)`, Edge Function) y
+  resolver el par original → cuenta desde el detalle.
+
 ## [0.50.8] — 2026-12-02
 
 ### Cuotas de tarjeta en otra moneda: totales en la moneda de la tarjeta

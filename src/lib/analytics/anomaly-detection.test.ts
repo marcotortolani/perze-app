@@ -87,3 +87,10 @@ describe("detectAnomalies", () => {
     expect(withVoid).toHaveLength(0);
   });
 });
+
+describe("detectAnomalies con captura sin tasa (#053)", () => {
+  it("la excluye y la cuenta aunque amountBase sea 0n", () => {
+    const r = detectAnomalies([tx({ amountBase: 0n, originalAmount: 18_000n, originalCurrency: "ARS", originalRate: null })]);
+    expect(r.excludedCount).toBe(1);
+  });
+});

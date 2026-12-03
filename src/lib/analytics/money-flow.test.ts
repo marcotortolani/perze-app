@@ -98,3 +98,19 @@ describe("computeMoneyFlow", () => {
     expect(result.nodes).toEqual([]);
   });
 });
+
+describe("computeMoneyFlow con captura sin tasa (#053)", () => {
+  it("income/expense con amountBase 0n y original_* sin tasa: excluidos y contados, sin links de cero", () => {
+    const captured = { accountId: "a1", categoryId: "food", amountBase: 0n, originalAmount: 18_000n, originalCurrency: "ARS", originalRate: null };
+    const result = computeMoneyFlow(
+      [
+        { ...captured, kind: "expense" },
+        { ...captured, kind: "income", categoryId: "salary" },
+        { kind: "expense", accountId: "a1", categoryId: "food", amountBase: 400n },
+      ],
+      labels
+    );
+    expect(result.excludedCount).toBe(2);
+    expect(result.links).toEqual([{ source: "account:a1", target: "expense:food", value: 400 }]);
+  });
+});

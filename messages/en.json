@@ -110,6 +110,7 @@
   },
   "needsFxBanner": {
    "message": "{count, plural, one {# item without a rate} other {# items without a rate}}",
+   "messageExcluded": "{count, plural, one {# without a rate, left out of the total} other {# without a rate, left out of the total}}",
    "resolve": "Resolve"
   },
   "transactionRow": {
