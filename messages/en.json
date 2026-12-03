@@ -2139,6 +2139,7 @@
   "partnerLiabilityName": "{name}'s share",
   "legNote": "Invoice {number}",
   "pay": {
+   "noValue": "—",
    "title": "Pay {name}",
    "amount": "Amount",
    "editAmount": "Change the amount",
@@ -2171,6 +2172,8 @@
    "note": "Payment of {name}"
   },
   "history": {
+   "signAdd": "+",
+   "signSubtract": "−",
    "invoice": "Invoice {number}",
    "invoiceClient": "Invoice {number} · {client}",
    "invoiceBare": "Invoice",
@@ -2245,7 +2248,6 @@
    "draftNet": "Net {amount}",
    "draftMissing": "missing {fields}",
    "pendingMeta": "{client} · {date}",
-   "pendingAge": "{client} · {date} · {days} days ago",
    "collectedMeta": "{client} · collected {date}",
    "voidedMeta": "{client} · {date}",
    "liabilityTax": "Tax to pay",
@@ -2338,6 +2340,7 @@
    }
   },
   "form": {
+   "percent": "{value}%",
    "titleNew": "New invoice",
    "titleEdit": "Invoice {number}",
    "titleDraft": "Draft",

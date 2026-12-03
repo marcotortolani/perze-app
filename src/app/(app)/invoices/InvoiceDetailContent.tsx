@@ -80,7 +80,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
   const dayLabel = (iso: string) => formatNumericDate(locale, new Date(`${iso}T12:00:00`), dateFormat);
   const instantLabel = (iso: string) => formatNumericDate(locale, new Date(iso), dateFormat);
   const number = invoice.number?.trim() ?? "";
-  const rate = invoice.taxRateBps === null ? null : `${bpsToPercentText(invoice.taxRateBps, separator)} %`;
+  const rate = invoice.taxRateBps === null ? null : t("invoicing.form.percent", { value: bpsToPercentText(invoice.taxRateBps, separator) });
 
   const missing = missingForIssue({ number: invoice.number, clientTagId: invoice.clientTagId, issuedOn: invoice.issuedOn, accountId: invoice.accountId, netAmount: invoice.netAmount, taxRateBps: invoice.taxRateBps, partnerId: invoice.partnerId, partnerShareBps: invoice.partnerShareBps });
   const fields = new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(missing.map((m) => t(`invoicing.form.missing.${m}`)));
@@ -273,7 +273,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
         <section className="flex flex-col gap-1" aria-label={t("invoicing.detail.splitCaption")}>
           <span className="t-caption text-text-muted">{t("invoicing.detail.splitCaption")}</span>
           <div className="flex min-h-9 items-center justify-between gap-2">
-            <span className="t-body text-text-secondary">{t("invoicing.detail.partnerLine", { name: partner?.name ?? "", percent: `${bpsToPercentText(invoice.partnerShareBps, separator)} %` })}</span>
+            <span className="t-body text-text-secondary">{t("invoicing.detail.partnerLine", { name: partner?.name ?? "", percent: t("invoicing.form.percent", { value: bpsToPercentText(invoice.partnerShareBps, separator) }) })}</span>
             {amount(invoice.partnerAmount)}
           </div>
           <div className="flex min-h-9 items-center justify-between">

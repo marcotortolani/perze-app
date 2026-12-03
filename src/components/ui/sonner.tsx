@@ -9,6 +9,12 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CheckCircleIcon, InfoIcon, WarningCircleIcon, XCircleIcon, CircleNotchIcon } from "@phosphor-icons/react/dist/ssr"
 import { useResolvedTheme } from "@/lib/theme/use-resolved-theme"
 
+// #076: sonner draws its buttons 24 px tall (71×24 measured at 375 px). A
+// transparent pseudo-element grows the hit area to ≥44×44 without changing
+// how the button looks; it fits inside the toast's 16 px padding.
+export const TOAST_BUTTON_HIT_AREA =
+  "relative before:absolute before:-inset-y-2.5 before:-inset-x-2 before:content-['']"
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useResolvedTheme()
 
@@ -44,6 +50,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          actionButton: TOAST_BUTTON_HIT_AREA,
+          cancelButton: TOAST_BUTTON_HIT_AREA,
         },
       }}
       {...props}

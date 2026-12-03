@@ -43,10 +43,11 @@ export const SEGMENT_MESSAGES = {
     "splitPage",
     "aboutPage.versionLine",
     "accountsPage.reconcile",
-    // Facturación: el formulario de alta/edición es una ruta de pantalla completa fuera de `(app)`.
-    "invoicing.errors",
-    "invoicing.form",
-    "invoicing.legNote",
+    // Aviso de movimiento generado por una factura: lo usa la edición de movimientos, fuera de `(app)`.
+    "invoicing.errors.generatedLockedEdit",
+    "invoicing.errors.generatedLockedOff",
+    "invoicing.errors.generatedTransactionLocked",
+    "invoicing.errors.openInvoice",
     "currenciesPage.keypadCancel",
     "currenciesPage.keypadDone",
     "dataPage.purge.steps",
@@ -76,6 +77,9 @@ export const SEGMENT_MESSAGES = {
     "settingsPage.decimalSeparatorHint",
     "settingsPage.decimalSeparatorOptions",
   ],
+  // #075: Facturación de pantalla completa (`/invoices/new`, `/invoices/[id]/edit`) vive fuera de
+  // `(app)`. Con su propio segmento, estos textos ya no viajan en el HTML de cada página.
+  invoices: ["invoicing.errors", "invoicing.form", "invoicing.legNote"],
   // Todo `(app)` comparte un solo mapa (namespaces enteros): bajar `/` exige un
   // provider por carpeta (fase 2 de #040, pendiente de decisión).
   app: [
@@ -89,6 +93,10 @@ export const SEGMENT_MESSAGES = {
     "exportReportsPage", "faqPage", "futureIncomePage", "goalsPage", "home",
     "householdSwitcher", "importCsvPage", "inflationPage", "insightsPage",
     "instrumentDetailPage", "instrumentsListPage", "investmentsPage",
+    "invoicing.errors", "invoicing.legNote", "invoicing.form.missing", "invoicing.form.percent",
+    "invoicing.form.rows.today", "invoicing.form.rows.yesterday", "invoicing.form.rows.todayDate", "invoicing.form.rows.yesterdayDate",
+    "invoicing.form.rows.otherDate", "invoicing.form.rows.otherDateTitle", "invoicing.form.rows.dateSheetTitle",
+    "invoicing.form.rows.prevMonth", "invoicing.form.rows.nextMonth",
     "invoicing.list", "invoicing.detail", "invoicing.collectSheet", "invoicing.conflict", "invoicing.pay", "invoicing.history",
     "invoicing.incomeCategoryName", "invoicing.taxLiabilityName", "invoicing.partnerLiabilityName",
     "merchantsAnalyticsPage", "modulesPage", "moneyFlowPage", "morePage",
@@ -108,6 +116,7 @@ export const SEGMENT_PARENT: Record<MessageSegment, MessageSegment | null> = {
   root: null,
   onboarding: "root",
   app: "root",
+  invoices: "root",
 };
 
 type MessageTree = AbstractIntlMessages;

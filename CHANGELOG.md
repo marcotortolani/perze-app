@@ -6,6 +6,45 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.5] — 2026-12-03
+
+### Facturación: ajustes menores de design-qa de E7 (#077, E9)
+
+Sin cambios de esquema, de dependencias ni de auth.
+
+- **M4 — `style={{}}` a Tailwind**: el layout master-detail de `InvoicesPageContent` (grilla, columna de detalle con `border-l border-border`, `pl-8 pr-3 pb-8`, `max-w-126`) y el `Skeleton` de `InvoicesListContent` pasan a clases. El título de `modal.tsx` usa `ml-1 min-w-0 truncate`, equivalente exacto al `style` anterior. Quedan los `style` permitidos: custom property `--scroll-fade-inset-right`, y la prop `style` de `Banner` y `ScreenShell` (componentes del DS). No se extrae un layout compartido (fuera de alcance).
+- **B1**: el porcentaje héroe de `PartnerShareControl` y `TaxRatePicker` ya no usa `font-mono` (las cifras héroe son proporcionales).
+- **B3**: el sufijo `" %"` sale de la clave `invoicing.form.percent` (`25 %` en es/pt, `25%` en en); `"—"` de `invoicing.pay.noValue` y `"+"`/`"−"` de `invoicing.history.signAdd`/`signSubtract`. `segment-messages.ts` suma `invoicing.form.percent` al segmento `(app)`; el segmento `invoices` ya cubre `invoicing.form`.
+- **B5**: `PayLiabilitySheet` no muestra "falta cotización" mientras carga la tasa sugerida (`shouldShowNoRateNotice` en `pay-liability.ts`, con test). El pago sigue bloqueado hasta tener tasa.
+- **B6**: la fila de socio de `PartnerPicker` suma `chevron`, como el resto de las filas que abren una hoja.
+- **`InvoiceDateSheet`**: tope de `--content-max-width` por defecto (antes ocupaba el 90% del ancho en desktop), igual que `CollectSheet`.
+- Se elimina la clave sin uso `invoicing.list.pendingAge` de es/en/pt.
+
+---
+
+## [0.58.4] — 2026-12-03
+
+### i18n: textos de Facturación fuera de la raíz y Deudas sin los tres catálogos (#075, E9)
+
+Sin cambios de esquema, de dependencias ni de auth. Sale de la auditoría de performance del cierre de E7.
+
+- **Segmento `invoices`** (`segment-messages.ts`): las rutas de pantalla completa `/invoices/new` y `/invoices/[id]/edit` montan su propio `SegmentIntlProvider` en `src/app/invoices/layout.tsx`, con `invoicing.errors`, `invoicing.form` e `invoicing.legNote`. La raíz conserva solo las 4 claves del aviso de movimiento generado (las usa la edición de movimientos); `(app)` suma las sub-rutas que usan el detalle, la hoja de cobro, Módulos y Sincronización. El escáner de `segment-messages.test.ts` reconoce el segmento nuevo.
+- **Medido** (`next start`, HTML en español): `/about` 91.183 → 84.069 B crudos, 21.247 → 18.815 B gz; `/offline` queda en 73.166 B (17.161 gz). Sin textos del formulario de Facturación.
+- **Deudas**: `interest-category.ts` usa la constante `INTEREST_CATEGORY_LABELS` en vez de importar `messages/{es,en,pt}.json`. Desaparece del build el chunk de 329 KB (104 KB gz) que los cargaba. `interest-category.test.ts` verifica que la constante coincide con los tres JSON.
+
+---
+
+## [0.58.3] — 2026-12-03
+
+### Toasts: botón de acción con área táctil de 44×44 (#076, E9)
+
+Sin cambios de esquema, de dependencias ni de auth.
+
+- **`Toaster`** (`components/ui/sonner.tsx`): sonner dibuja sus botones de 24 px de alto (71×24 a 375 px). `actionButton` y `cancelButton` llevan `TOAST_BUTTON_HIT_AREA`, un `::before` transparente que extiende el área táctil 10 px arriba y abajo y 8 px a los lados (44×87 medido). Se ve igual; cabe dentro del padding de 16 px del toast. Aplica a todos los toasts de la app ("Deshacer", "Ver factura"…).
+- **e2e**: `invoicing.spec.ts` mide con `elementFromPoint` que el botón "Deshacer" se ve de menos de 44 px pero responde en ≥44×44. Corrido a 375 (iPhone 13) y a 1440×900.
+
+---
+
 ## [0.58.2] — 2026-12-03
 
 ### Facturación: hoja "Se cobró" con vista previa y montos en "Rehacer cobro" (#074, E8)

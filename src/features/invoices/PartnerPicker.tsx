@@ -75,7 +75,7 @@ export function PartnerPicker({ householdId, userId, partners, selected, onSelec
 
   return (
     <>
-      <ListRow label={t("invoicing.form.partner.row")} value={selected ? selected.name : t("invoicing.form.partner.choose")} variant="value" onClick={() => setOpen(true)} />
+      <ListRow label={t("invoicing.form.partner.row")} value={selected ? selected.name : t("invoicing.form.partner.choose")} variant="value" chevron onClick={() => setOpen(true)} />
       <Sheet open={open} title={t("invoicing.form.partner.sheetTitle")} onClose={() => setOpen(false)} height={520}>
         <div className="flex flex-col gap-3">
           {partners.length === 0 ? <p className="t-body text-text-secondary">{t("invoicing.form.partner.empty")}</p> : null}

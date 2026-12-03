@@ -2139,6 +2139,7 @@
   "partnerLiabilityName": "Parte de {name}",
   "legNote": "Factura {number}",
   "pay": {
+   "noValue": "—",
    "title": "Pagar {name}",
    "amount": "Monto",
    "editAmount": "Cambiar el monto",
@@ -2171,6 +2172,8 @@
    "note": "Pago de {name}"
   },
   "history": {
+   "signAdd": "+",
+   "signSubtract": "−",
    "invoice": "Factura {number}",
    "invoiceClient": "Factura {number} · {client}",
    "invoiceBare": "Factura",
@@ -2245,7 +2248,6 @@
    "draftNet": "Neto {amount}",
    "draftMissing": "falta {fields}",
    "pendingMeta": "{client} · {date}",
-   "pendingAge": "{client} · {date} · hace {days} días",
    "collectedMeta": "{client} · cobrada {date}",
    "voidedMeta": "{client} · {date}",
    "liabilityTax": "IVA a pagar",
@@ -2338,6 +2340,7 @@
    }
   },
   "form": {
+   "percent": "{value} %",
    "titleNew": "Nueva factura",
    "titleEdit": "Factura {number}",
    "titleDraft": "Borrador",

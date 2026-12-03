@@ -31,7 +31,7 @@ export function TaxRatePicker({ value, onChange, customRates }: TaxRatePickerPro
   const [text, setText] = useState("");
 
   const isPreset = value !== null && TAX_RATE_PRESETS_BPS.includes(value);
-  const percent = (bps: number) => `${bpsToPercentText(bps, separator)} %`;
+  const percent = (bps: number) => t("invoicing.form.percent", { value: bpsToPercentText(bps, separator) });
   const options = [
     ...TAX_RATE_PRESETS_BPS.map((bps) => ({ id: String(bps), label: bps === 0 ? t("invoicing.form.taxRate.exempt") : percent(bps) })),
     { id: CUSTOM_ID, label: value !== null && !isPreset ? percent(value) : t("invoicing.form.taxRate.custom") },
@@ -72,9 +72,9 @@ export function TaxRatePicker({ value, onChange, customRates }: TaxRatePickerPro
             </div>
           ) : undefined
         }
-        hero={<span className="t-hero-xl font-mono text-text-primary">{`${text === "" ? "0" : text} %`}</span>}
+        hero={<span className="t-hero-xl text-text-primary">{t("invoicing.form.percent", { value: text === "" ? "0" : text })}</span>}
         error={tooHigh ? t("invoicing.form.taxRate.tooHigh") : null}
-        announceValue={`${text === "" ? "0" : text} %`}
+        announceValue={t("invoicing.form.percent", { value: text === "" ? "0" : text })}
         onKey={(key) => setText((s) => appendPercentKey(s, key, separator))}
         onClear={() => setText("")}
         confirmLabel={parsed !== null ? t("invoicing.form.taxRate.use", { rate: percent(parsed) }) : t("invoicing.form.done")}

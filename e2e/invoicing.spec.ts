@@ -118,7 +118,27 @@ test("facturación en demo: datos de ejemplo, cobro, pago parcial del IVA, desha
   const paidToast = page.locator("[data-sonner-toast]", { hasText: "Pagaste" });
   await expect(paidToast).toBeVisible();
   await expect(taxRow).toContainText("4.520,00");
-  await paidToast.getByRole("button", { name: "Deshacer" }).click();
+  // #076: the toast action is drawn 24 px tall but its hit area reaches 44×44.
+  const undoButton = paidToast.getByRole("button", { name: "Deshacer" });
+  const measureHitArea = () => undoButton.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const hits = (x: number, y: number) => el.contains(document.elementFromPoint(x, y));
+    let top = cy, bottom = cy;
+    while (hits(cx, top - 1)) top -= 1;
+    while (hits(cx, bottom + 1)) bottom += 1;
+    let left = r.left, right = r.right;
+    while (hits(left - 1, cy)) left -= 1;
+    while (hits(right + 1, cy)) right += 1;
+    return { visualHeight: r.height, height: bottom - top + 1, width: right - left + 1 };
+  });
+  // Polls because hit-testing is unreliable while the toast's entry animation runs.
+  await expect.poll(async () => (await measureHitArea()).height).toBeGreaterThanOrEqual(44);
+  const hitArea = await measureHitArea();
+  expect(hitArea.visualHeight).toBeLessThan(44);
+  expect(hitArea.width).toBeGreaterThanOrEqual(44);
+  await undoButton.click();
   await expect(taxRow).toContainText("4.620,00");
 
   // 6. Un movimiento generado por la factura no se borra desde Movimientos: el aviso lleva a "Ver factura".
