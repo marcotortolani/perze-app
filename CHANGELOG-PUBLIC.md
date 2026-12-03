@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.9 — 3 de diciembre de 2026
+
+### Arreglado
+
+- Al editar una factura ya cobrada ahora ves su cliente, fecha y cuenta, el resumen dice "Cobrada" en vez de "borrador", y tenés a mano "Deshacer cobro" para cambiar el resto.
+
 ## 0.58.5 — 3 de diciembre de 2026
 
 ### Mejorado

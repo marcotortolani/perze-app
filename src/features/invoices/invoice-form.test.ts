@@ -8,6 +8,7 @@ import {
   formAmounts,
   formStateFromInvoice,
   submitPlan,
+  summaryStatus,
   toInvoiceInput,
   withAccount,
   withCalculatedTax,
@@ -227,5 +228,19 @@ describe("cuenta de cobro", () => {
     // ...y al cargar, el mismo render ya trae la sugerida.
     expect(resolveAccountId(null, [acc("a")], "UYU")).toBe("a");
     expect(resolveAccountId("b", [acc("a")], "UYU")).toBe("b");
+  });
+});
+
+describe("summaryStatus", () => {
+  it("una factura cobrada nunca se muestra como borrador, aunque el plan diga draft", () => {
+    expect(summaryStatus("collected", { kind: "draft", missing: ["client"] })).toBe("collected");
+    expect(summaryStatus("collected", { kind: "blocked" })).toBe("collected");
+  });
+
+  it("el resto sigue el plan de guardado", () => {
+    expect(summaryStatus(undefined, { kind: "issued" })).toBe("issued");
+    expect(summaryStatus("issued", { kind: "issued" })).toBe("issued");
+    expect(summaryStatus("draft", { kind: "draft", missing: [] })).toBe("draft");
+    expect(summaryStatus(undefined, { kind: "blocked" })).toBe("draft");
   });
 });

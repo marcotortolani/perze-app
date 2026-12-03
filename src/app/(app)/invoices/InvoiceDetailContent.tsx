@@ -243,7 +243,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-5 pb-10 pt-4">
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="t-caption text-text-muted">{heroLabel}</span>
+        <span className="t-label text-text-muted">{heroLabel}</span>
         <Amount value={money(heroValue ?? 0n, currency)} size="hero" fit showSign={false} polarity="neutral" />
         {badge}
         {subtitle ? <span className="t-label text-text-secondary">{subtitle}</span> : null}
@@ -251,7 +251,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
       </div>
 
       <section className="flex flex-col gap-1" aria-label={t("invoicing.detail.invoiceCaption")}>
-        <span className="t-caption text-text-muted">{number === "" ? t("invoicing.detail.invoiceCaption") : t("invoicing.list.invoiceTitle", { number })}</span>
+        <span className="t-label text-text-muted">{number === "" ? t("invoicing.detail.invoiceCaption") : t("invoicing.list.invoiceTitle", { number })}</span>
         <div className="flex min-h-9 items-center justify-between">
           <span className="t-body text-text-secondary">{t("invoicing.detail.net")}</span>
           {amount(invoice.netAmount)}
@@ -271,7 +271,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
 
       {invoice.partnerId !== null && invoice.partnerShareBps !== null ? (
         <section className="flex flex-col gap-1" aria-label={t("invoicing.detail.splitCaption")}>
-          <span className="t-caption text-text-muted">{t("invoicing.detail.splitCaption")}</span>
+          <span className="t-label text-text-muted">{t("invoicing.detail.splitCaption")}</span>
           <div className="flex min-h-9 items-center justify-between gap-2">
             <span className="t-body text-text-secondary">{t("invoicing.detail.partnerLine", { name: partner?.name ?? "", percent: t("invoicing.form.percent", { value: bpsToPercentText(invoice.partnerShareBps, separator) }) })}</span>
             {amount(invoice.partnerAmount)}

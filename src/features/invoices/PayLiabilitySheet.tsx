@@ -215,7 +215,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
     return (
       <Sheet open title={t("invoicing.pay.rateTitle")} onClose={leaveRate} style={SHEET_STYLE}>
         <div className="flex flex-col gap-4">
-          <div className="t-body text-center font-mono text-text-primary">{rateDigits || "0"}</div>
+          <div className="t-hero-xl text-center break-all text-text-primary">{rateDigits || "0"}</div>
           <Keypad operators={false} announceValue={rateDigits || "0"} onKey={(key) => setRateDigits((s) => appendKeypadRateDigit(s, key, decimalSeparator))} onClear={() => setRateDigits("")} />
           <Button size="lg" disabled={typedRate === null} onClick={leaveRate}>{t("invoicing.pay.done")}</Button>
         </div>
@@ -227,7 +227,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
     <Sheet open title={t("invoicing.pay.title", { name: label })} onClose={onClose} style={SHEET_STYLE}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-start gap-1">
-          <span className="t-caption text-text-muted">{t("invoicing.pay.amount")}</span>
+          <span className="t-label text-text-muted">{t("invoicing.pay.amount")}</span>
           <button type="button" onClick={() => { setPristine(true); setStep("amount"); }} aria-label={`${t("invoicing.pay.editAmount")}: ${fmt(amount)}`} className="min-h-11 max-w-full border-0 bg-transparent p-0 text-text-primary">
             <Amount value={money(amount, currency)} size="hero" showSign={false} polarity="neutral" fit />
           </button>

@@ -6,6 +6,58 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.9] — 2026-12-03
+
+### Facturación: editar una factura cobrada muestra sus datos y el estado real (#081, E10)
+
+Sin cambios de esquema, de dependencias ni de auth. La regla no cambia: una cobrada solo edita número y nota.
+
+- Origen: Marco no encontraba cliente, fecha ni nota al editar una factura cobrada (solo quedaban Número y Nota, con el botón sticky tapando la nota a 375×667).
+- **Filas de solo lectura**: en modo cobrada, Cliente, Fecha y Cuenta se muestran como `ListRow` sin `onClick` ni chevron ("—" si falta el dato).
+- **Estado del resumen**: `summaryStatus(invoiceStatus, plan)` en `invoice-form.ts` (con tests). Una cobrada nunca da `draft`. `InvoiceSummary` recibe `status` y `collectedDate` y muestra "Cobrada el {fecha}" en mobile y en la columna de 1440. Antes decía "Se guarda como borrador".
+- **Salida propuesta**: botón ghost "Deshacer cobro" bajo el aviso, que lleva al detalle (`/invoices?invoice=<id>`), donde vive la acción.
+- Claves nuevas `invoicing.form.collectedBadge` e `invoicing.form.undoCollect` (es/en/pt), duplicadas a propósito de `invoicing.detail.*` para no sumar ese namespace al segmento.
+
+---
+
+## [0.58.8] — 2026-12-03
+
+### Facturación: 3 niveles tipográficos por pantalla y cifras héroe proporcionales (#079, E10)
+
+Sin cambios de esquema, de dependencias ni de auth. Aplica la decisión de Marco del 2026-12-03: el `caption` cuenta como nivel.
+
+- Lista, detalle, formulario, resumen de 1440, "Tasas usadas", paso principal de Pagar y ficha del pasivo: los `t-caption` pasan a `t-label`. Cada pantalla queda en hero, label y body.
+- **`SectionGroup`**: prop aditiva `headerLevel?: "caption" | "label"` (default `caption`, el resto de la app no cambia). La lista de Facturación usa `label` con `--text-secondary`. Test nuevo y ficha del contrato actualizada.
+- **Pagar, paso de tasa**: la cifra pasa de `t-body font-mono` a `t-hero-xl`, centrada, sin monoespaciada.
+- **Saldo a pagar del pasivo**: sin `tabular` (las cifras héroe usan figuras proporcionales).
+
+---
+
+## [0.58.7] — 2026-12-03
+
+### Refactor: layout master-detail compartido (#080, E10)
+
+Sin cambio visual. Sin cambios de esquema, de dependencias ni de auth.
+
+- **`src/components/master-detail-split.tsx` (nuevo) — `MasterDetailSplit`**: la receta del split de desktop (grilla, columna de detalle con scroller, `scroll-fade-bottom`, `useScrollOverflow` y `DetailPanelTransition` opcional) vive en un solo lugar. `size="default"` (340–504 px, Cuentas, Facturación y Usuarios de admin) y `size="wide"` (360–560 px, Movimientos).
+- Cuentas, Movimientos, Facturación y Usuarios de admin lo usan; los `style={{}}` de tres de esas copias pasan a clases.
+- **Header del detalle**: la lista ya no registra el header mientras el detalle está abierto en el split (`headerEnabled`). Antes ganaba el último en re-renderizar, y al entrar por URL a `/accounts?account=<id>` el título volvía a "Cuentas".
+- Verificado contra la base con capturas en demo: 0 % de píxeles distintos a 1440 y a 375 en todas las pantallas, salvo el header corregido.
+
+---
+
+## [0.58.6] — 2026-12-03
+
+### Docs: contrato de los componentes de Facturación y el caption como nivel tipográfico (#078, E10)
+
+Solo documentación. Sin cambios de código, de esquema, de dependencias ni de auth.
+
+- **`docs/contrato-componentes.md` § 4.2 (nueva) — composiciones de feature de Facturación**: fichas de `KeypadSheet`, `PartnerShareControl`, `InvoiceDateSheet`, `PayLiabilitySheet` y `PayableHistory`, sacadas del código. No son primitivos ni habilitan nuevos. `Keypad` no tiene modo porcentaje: el porcentaje se dibuja con `t-hero-xl` y sin `font-mono`.
+- **§ 0, regla 6**: la dirección de una deuda (sube o baja lo que se debe, en `PayableHistory`) no es polaridad de dinero. Alcanza con signo y palabra.
+- **§ 7.3 y `docs/02-design-system.md`**: el `caption` cuenta como uno de los 3 niveles tipográficos visibles (decisión de Marco del 2026-12-03).
+
+---
+
 ## [0.58.5] — 2026-12-03
 
 ### Facturación: ajustes menores de design-qa de E7 (#077, E9)

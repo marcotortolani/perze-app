@@ -2440,6 +2440,8 @@
    "saveDraft": "Salvar rascunho",
    "saveInvoice": "Salvar fatura",
    "saveChanges": "Salvar alterações",
+   "collectedBadge": "Recebida em {date}",
+   "undoCollect": "Desfazer recebimento",
    "willBeDraft": "Será salva como rascunho",
    "willBeIssued": "Será salva como pendente",
    "missingFor": "Para emiti-la falta: {fields}.",

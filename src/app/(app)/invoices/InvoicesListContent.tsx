@@ -28,6 +28,9 @@ const COLLECTED_PREVIEW = 5;
 export interface InvoicesListContentProps {
   /** Factura cuyo detalle se está viendo (`?invoice=` en la URL) — la resalta. La pasa siempre `page.tsx`. */
   activeId?: string | undefined;
+  /** `false` cuando el detalle está abierto en el split de desktop: el header lo registra el contenedor
+   *  (`DetailHeaderBridge`) y la lista no lo pisa. Sin esto gana el último que re-renderiza (#080). */
+  headerEnabled?: boolean;
 }
 
 /**
@@ -35,12 +38,12 @@ export interface InvoicesListContentProps {
  * todavía sin cobrar, y las secciones Borradores · Pendientes · A pagar (solo con saldo) · Cobradas · Anuladas.
  * Abrir una factura es `push` de `?invoice=<id>` conservando los demás params; la lista no se desmonta.
  */
-export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
+export function InvoicesListContent({ activeId, headerEnabled = true }: InvoicesListContentProps) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const router = useRouter();
   // Pantalla de módulo que se entra desde Más: con flecha atrás y sin tab bar, igual que metas y deudas.
-  usePageHeader({ title: t("invoicing.list.title"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
+  usePageHeader({ title: t("invoicing.list.title"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") }, { enabled: headerEnabled });
   const searchParams = useSearchParams();
   const dateFormat = useDateFormatPreference();
   const { ref: scrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
@@ -135,7 +138,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
       <div ref={scrollerRef} className="scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
         {summary ? (
           <div className="flex shrink-0 flex-col items-center gap-1 text-center">
-            <span className="t-caption text-text-muted">{t("invoicing.list.pendingHero")}</span>
+            <span className="t-label text-text-muted">{t("invoicing.list.pendingHero")}</span>
             <Amount value={summary.hero} size="hero" fit showSign={false} polarity="neutral" />
             <span className="t-label text-text-secondary">{t("invoicing.list.pendingCount", { count: summary.count })}</span>
             {summary.others.length > 0 ? <span className="t-label text-text-secondary">{t("invoicing.list.pendingOthers", { amounts: list.format(summary.others.map(fmt)), count: summary.others.length })}</span> : null}
@@ -143,11 +146,11 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
           </div>
         ) : null}
 
-        {groups.drafts.length > 0 ? <SectionGroup label={t("invoicing.list.sections.drafts")} count={groups.drafts.length}>{groups.drafts.map((i) => row(i, draftMeta(i), i.netAmount))}</SectionGroup> : null}
-        {groups.pending.length > 0 ? <SectionGroup label={t("invoicing.list.sections.pending")} count={groups.pending.length}>{groups.pending.map((i) => row(i, pendingMeta(i), i.totalAmount))}</SectionGroup> : null}
+        {groups.drafts.length > 0 ? <SectionGroup headerLevel="label" label={t("invoicing.list.sections.drafts")} count={groups.drafts.length}>{groups.drafts.map((i) => row(i, draftMeta(i), i.netAmount))}</SectionGroup> : null}
+        {groups.pending.length > 0 ? <SectionGroup headerLevel="label" label={t("invoicing.list.sections.pending")} count={groups.pending.length}>{groups.pending.map((i) => row(i, pendingMeta(i), i.totalAmount))}</SectionGroup> : null}
 
         {liabilities.length > 0 ? (
-          <SectionGroup label={t("invoicing.list.sections.payable")} count={liabilities.length}>
+          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
             {liabilities.map((r) => (
               // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
               <div key={r.account.id} className="flex items-center gap-2">
@@ -163,7 +166,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
         ) : null}
 
         {groups.collected.length > 0 ? (
-          <SectionGroup
+          <SectionGroup headerLevel="label"
             label={t("invoicing.list.sections.collected")}
             count={groups.collected.length}
             {...(groups.collected.length > COLLECTED_PREVIEW && !showAllCollected ? { onSeeAll: () => setShowAllCollected(true), seeAllLabel: t("invoicing.list.seeAll") } : {})}
@@ -173,7 +176,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
         ) : null}
 
         {groups.voided.length > 0 ? (
-          <SectionGroup label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
+          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
             {showVoided ? groups.voided.map((i) => row(i, t("invoicing.list.voidedMeta", { client: clientName(i), date: i.issuedOn ? dayLabel(i.issuedOn) : "" }), i.totalAmount)) : null}
           </SectionGroup>
         ) : null}

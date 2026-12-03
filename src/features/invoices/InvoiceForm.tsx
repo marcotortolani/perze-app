@@ -10,7 +10,7 @@ import { ScreenShell } from "@/components/screen-shell";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useInvalidateInvoices, useInvoicePartners, useInvoices } from "@/hooks/use-invoices";
 import { useInvalidateTags, useTags } from "@/hooks/use-tags";
-import { decimalSeparatorForLocale, formatDateShort, type Locale } from "@/i18n/formatting";
+import { decimalSeparatorForLocale, formatDateShort, formatNumericDate, type Locale } from "@/i18n/formatting";
 import type { HouseholdRow, InvoiceRow } from "@/lib/db/schema";
 import { formatAmount } from "@/lib/money/format";
 import { money } from "@/lib/money/money";
@@ -34,6 +34,7 @@ import {
   formStateFromInvoice,
   resolveAccountId,
   submitPlan,
+  summaryStatus,
   toInvoiceInput,
   withAccount,
   withCalculatedTax,
@@ -43,6 +44,7 @@ import {
   withTaxOverride,
   type InvoiceFormState,
 } from "./invoice-form";
+import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import { amountToMoneyText, appendMoneyKey, bpsToPercentText, moneyTextToAmount } from "./invoice-format";
 import { computeInvoiceAmounts, customTaxRates } from "./invoice-math";
 
@@ -66,6 +68,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
   const locale = useLocale() as Locale;
   const router = useRouter();
   const isDesktop = useIsDesktop();
+  const dateFormat = useDateFormatPreference();
   const separator = decimalSeparatorForLocale(locale);
   const { data: accounts = [] } = useAccounts(household.id);
   const { data: tags = [] } = useTags(household.id);
@@ -91,6 +94,8 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
   const currency = account?.currencyCode ?? existing?.currencyCode ?? household.baseCurrency;
   const amounts = formAmounts(state);
   const plan = submitPlan(state, existing?.status === "issued");
+  const status = summaryStatus(existing?.status, plan);
+  const collectedDate = existing?.collectedAt ? formatNumericDate(locale, new Date(existing.collectedAt), dateFormat) : undefined;
   const partner = partners.find((p) => p.id === state.partnerId);
   const client = tags.find((tag) => tag.id === state.clientTagId);
   const duplicate = findDuplicateInvoice(invoices, { number: state.number, clientTagId: state.clientTagId, excludeId: existing?.id });
@@ -158,7 +163,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
     return t("invoicing.form.collectHintPlain", { total });
   })();
 
-  const label = (key: string) => <span className="t-caption text-text-muted">{key}</span>;
+  const label = (key: string) => <span className="t-label text-text-muted">{key}</span>;
 
   return (
     <ScreenShell style={{ paddingBottom: "env(safe-area-inset-bottom)", ...(isDesktop ? { maxWidth: 988 } : {}) }}>
@@ -168,9 +173,16 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
           <div className="flex flex-1 flex-col gap-5 pb-6 pt-2">
           {locked ? (
             <>
-              <p className="t-label text-text-secondary">{t("invoicing.errors.collectedLocked")}</p>
+              <div className="flex flex-col items-start gap-2">
+                <p className="t-label text-text-secondary">{t("invoicing.errors.collectedLocked")}</p>
+                {existing ? (
+                  <Button variant="ghost" size="sm" fullWidth={false} onClick={() => router.push(`/invoices?invoice=${existing.id}`)}>
+                    {t("invoicing.form.undoCollect")}
+                  </Button>
+                ) : null}
+              </div>
               <div className="lg:hidden">
-                <InvoiceSummary currency={currency} netAmount={state.netAmount} amounts={amounts} partnerName={partner?.name ?? null} plan={plan} />
+                <InvoiceSummary currency={currency} netAmount={state.netAmount} amounts={amounts} partnerName={partner?.name ?? null} status={status} collectedDate={collectedDate} />
               </div>
             </>
           ) : (
@@ -237,7 +249,14 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
 
           <div className="flex flex-col gap-1">
             <ListRow label={t("invoicing.form.rows.number")} value={state.number.trim() === "" ? t("invoicing.form.rows.numberNone") : state.number.trim()} variant="value" chevron onClick={() => { setNumberText(state.number); setSheet("number"); }} />
-            {!locked ? (
+            {locked ? (
+              // Solo lectura: sin chevron ni onClick (ListRow queda estática). Antes se ocultaban y parecía que faltaban campos.
+              <>
+                <ListRow label={t("invoicing.form.rows.client")} value={client ? client.name : "—"} variant="value" />
+                <ListRow label={t("invoicing.form.rows.date")} value={dateLabel} variant="value" />
+                <ListRow label={t("invoicing.form.rows.account")} value={account ? account.name : "—"} variant="value" />
+              </>
+            ) : (
               <>
                 <ListRow label={t("invoicing.form.rows.client")} value={client ? client.name : t("invoicing.form.rows.clientChoose")} variant="value" chevron onClick={() => setSheet("client")} />
                 <ListRow label={t("invoicing.form.rows.date")} value={dateLabel} variant="value" chevron onClick={() => setSheet("date")} />
@@ -252,7 +271,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
                   />
                 ) : null}
               </>
-            ) : null}
+            )}
             <ListRow
               label={t("invoicing.form.rows.note")}
               value={state.note.trim() === "" ? t("invoicing.form.rows.noteAdd") : state.note.trim()}
@@ -306,7 +325,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
         </div>
 
         <div className="hidden w-85 shrink-0 pt-4 lg:block">
-          <InvoiceSummary currency={currency} netAmount={state.netAmount} amounts={amounts} partnerName={partner?.name ?? null} plan={plan} />
+          <InvoiceSummary currency={currency} netAmount={state.netAmount} amounts={amounts} partnerName={partner?.name ?? null} status={status} collectedDate={collectedDate} />
         </div>
       </div>
 

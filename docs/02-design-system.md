@@ -236,6 +236,12 @@ caption   11 / 16   +2%    uppercase, headers de sección
 
 Las cifras héroe usan figuras proporcionales; `tabular-nums` se reserva para columnas.
 
+**El `caption` cuenta como nivel.** El texto chico (`caption`, 11 px, el de los headers de
+sección) es un nivel tipográfico más a efectos del máximo de 3 por pantalla, igual que
+cualquiera de los de arriba (decisión de Marco, 2026-12-03). Una pantalla con hero, caption,
+label y body ya tiene cuatro y se pasa: algo de eso se mueve a otra pantalla, no se
+comprime. El número 3 no cambia.
+
 **`hero-xl`/`hero` son `clamp()`, no un tamaño fijo.** 64px y 40px son el TECHO (pantallas
 anchas); en un teléfono angosto nacen más chicos (`clamp(40px, 11vw, 64px)` y
 `clamp(28px, 7vw, 40px)`) para que un monto largo no dependa solo del auto-fit por JS de

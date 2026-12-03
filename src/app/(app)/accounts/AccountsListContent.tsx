@@ -36,12 +36,15 @@ export interface AccountsListContentProps {
   /** Cuenta cuyo detalle se está viendo (`?account=` en la URL) — la resalta
    *  en la lista. Lo pasa siempre `page.tsx`, que es el que lee el param. */
   activeId?: string | undefined;
+  /** `false` cuando el detalle está abierto en el split de desktop: el header lo registra el contenedor
+   *  (`DetailHeaderBridge`) y la lista no lo pisa. Sin esto gana el último que re-renderiza (#080). */
+  headerEnabled?: boolean;
 }
 
 /** E1 — lista de cuentas agrupada por moneda con subtotales. Bloque E, Fase 8. */
-export function AccountsListContent({ activeId }: AccountsListContentProps) {
+export function AccountsListContent({ activeId, headerEnabled = true }: AccountsListContentProps) {
   const t = useTranslations();
-  usePageHeader({ title: t("nav.accounts") });
+  usePageHeader({ title: t("nav.accounts") }, { enabled: headerEnabled });
   const router = useRouter();
   const { ref: scrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
   const isDesktop = useIsDesktop();
