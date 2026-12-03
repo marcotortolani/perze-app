@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import * as m from "motion/react-m";
 import { useLocale, useTranslations } from "next-intl";
-import { AmountScrubber, Button, Chip, FxEditor, Icon, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
+import { AmountScrubber, Button, Chip, FxEditor, Icon, IconButton, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression, firstOperand, formatKeypadExpressionPreview, hasKeypadOperator } from "@/lib/money/keypad";
 import { convert, formatRateTrimmed, invertRate, rateFromAmounts, rateFromInteger, roundRateForDisplay, shouldInvertRateForDisplay, type ScaledRate } from "@/lib/fx/rate";
@@ -341,9 +341,7 @@ export function AmountStep({
             </div>
             <div style={{ marginTop: 2, color: "var(--text-primary)", fontSize: 15 }}>{account ? account.name : t("capture.chooseAccount")}</div>
           </button>
-          <button type="button" onClick={onInvertTransfer} aria-label={t("capture.invert")} style={{ background: "none", border: 0, cursor: "pointer", padding: 8 }}>
-            <Icon name="refresh" size={20} color="var(--text-secondary)" />
-          </button>
+          <IconButton icon="refresh" iconSize={20} ariaLabel={t("capture.invert")} onClick={onInvertTransfer} />
           <button
             type="button"
             onClick={onOpenCounterAccountPicker}
@@ -420,7 +418,8 @@ export function AmountStep({
             // ubicar este botón sin depender de cuál sea la cuenta por
             // defecto.
             aria-label={account ? `${account.name} · ${account.currencyCode}` : t("capture.chooseAccount")}
-            style={{ background: "none", border: 0, cursor: hasAccounts ? "pointer" : "default", padding: 0, textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}
+            // UX-06: antes `padding: 0` (~16 px de alto) en la acción de "otra cuenta".
+            style={{ background: "none", border: 0, cursor: hasAccounts ? "pointer" : "default", display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 12px", textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}
           >
             {account ? `${account.name} · ${account.currencyCode}` : t("capture.chooseAccount")}
           </button>
@@ -433,11 +432,11 @@ export function AmountStep({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
           {capturedDebit ? (
             <>
-              <button type="button" onClick={openDebitKeypad} className="t-caption" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-secondary)" }}>
+              <button type="button" onClick={openDebitKeypad} className="t-caption tap-44" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-secondary)" }}>
                 {formatAmountCompact(capturedDebit, { showSign: false })}
               </button>
               <span className="t-caption" style={{ color: "var(--text-muted)" }}>·</span>
-              <button type="button" onClick={openCaptureRateKeypad} className="t-caption" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-muted)" }}>
+              <button type="button" onClick={openCaptureRateKeypad} className="t-caption tap-44" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-muted)" }}>
                 {captureNumeratorIsCaptured
                   ? `1 ${currency} = ${formatRateTrimmed(toCaptureDisplay(effectiveCaptureRate!))} ${account!.currencyCode}`
                   : `1 ${account!.currencyCode} = ${formatRateTrimmed(toCaptureDisplay(effectiveCaptureRate!))} ${currency}`}
@@ -454,7 +453,7 @@ export function AmountStep({
             // en 1 — la persona que ya sabe el tipo de cambio del día
             // (viaje, ticket con la conversión impresa) puede cargarlo sin
             // salir de la captura.
-            <button type="button" onClick={openCaptureRateKeypad} className="t-caption" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-muted)" }}>
+            <button type="button" onClick={openCaptureRateKeypad} className="t-caption tap-44" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-muted)" }}>
               {t("capture.captureRateSetManually")}
             </button>
           )}
@@ -479,7 +478,7 @@ export function AmountStep({
       ) : null}
 
       <div style={{ display: "flex", justifyContent: "center", gap: 24 }}>
-        <button type="button" onClick={onVoice} aria-label={t("capture.voiceLabel")} style={{ background: "none", border: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+        <button type="button" onClick={onVoice} aria-label={t("capture.voiceLabel")} style={{ background: "none", border: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 44, minHeight: 44 }}>
           <Icon name="mic" size={20} color="var(--text-secondary)" />
           <span className="t-caption" style={{ color: "var(--text-muted)" }}>
             {t("capture.voice")}
@@ -489,7 +488,7 @@ export function AmountStep({
           type="button"
           onClick={onOpenDetails}
           aria-label={t("capture.details")}
-          style={{ background: "none", border: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+          style={{ background: "none", border: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 44, minHeight: 44 }}
         >
           <Icon name="filter" size={20} color="var(--text-secondary)" />
           <span className="t-caption" style={{ color: "var(--text-muted)" }}>

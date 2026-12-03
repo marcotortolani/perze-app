@@ -1076,3 +1076,21 @@ input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
   min-width: 0;
 }
+
+/* UX-06 — amplía el área táctil a 44×44 sin agrandar lo visible: un
+   pseudo-elemento centrado cubre el hueco entre el control y el mínimo.
+   Para controles que no pueden crecer en layout (chips de 36 px, enlaces
+   de texto en línea, íconos chicos). `getBoundingClientRect` del botón
+   sigue midiendo lo visible; el target real lo da el `::after`. */
+.tap-44 {
+  position: relative;
+}
+.tap-44::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--touch-min));
+  height: max(100%, var(--touch-min));
+  transform: translate(-50%, -50%);
+}

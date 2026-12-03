@@ -270,7 +270,7 @@ export default function OnboardingAuthPage() {
         <button
           type="button"
           onClick={() => router.push("/join")}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: 0, cursor: "pointer", color: "var(--text-secondary)", fontSize: 13, alignSelf: "center" }}
+          style={{ display: "flex", alignItems: "center", minHeight: 44, padding: "0 12px", gap: 6, background: "none", border: 0, cursor: "pointer", color: "var(--text-secondary)", fontSize: 13, alignSelf: "center" }}
         >
           <Icon name="barcode" size={16} color="var(--text-secondary)" />
           {t("onboarding.auth.haveInviteCode")}
@@ -281,7 +281,7 @@ export default function OnboardingAuthPage() {
         type="button"
         onClick={handleDemo}
         disabled={seeding}
-        style={{ background: "none", border: 0, cursor: "pointer", color: "var(--text-muted)", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+        style={{ background: "none", border: 0, cursor: "pointer", color: "var(--text-muted)", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, padding: "0 12px" }}
       >
         <Icon name="eye" size={14} color="var(--text-muted)" />
         {seeding ? t("onboarding.auth.loadingDemo") : t("onboarding.auth.tryDemo")}

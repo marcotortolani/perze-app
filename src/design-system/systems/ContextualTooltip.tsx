@@ -50,6 +50,7 @@ export function ContextualTooltip({ message, onDismiss, children, side = "bottom
         <span style={{ flex: 1 }}>{message}</span>
         <button
           type="button"
+          className="tap-44"
           onClick={onDismiss}
           aria-label={t("ds.contextualTooltip.gotIt")}
           style={{ background: "none", border: 0, padding: 2, margin: -2, cursor: "pointer", flexShrink: 0 }}

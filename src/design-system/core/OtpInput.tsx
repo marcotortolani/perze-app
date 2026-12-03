@@ -112,8 +112,12 @@ export function OtpInput({ length = 6, value, onChange, invalid = false, disable
           style={{
             background: "none",
             border: 0,
-            padding: "4px 8px",
-            margin: "-4px -8px",
+            // UX-06: 44 px de alto; el margen negativo conserva el layout de antes.
+            display: "inline-flex",
+            alignItems: "center",
+            minHeight: 44,
+            padding: "0 8px",
+            margin: "-10px -8px",
             cursor: disabled ? "default" : "pointer",
             color: "var(--primary-ink)",
             fontFamily: "var(--font-sans)",

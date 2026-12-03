@@ -16,12 +16,14 @@ export interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>,
 }
 
 /** Píldora de 36px para filtros, atajos de gasto frecuente y opciones de scope. */
-export function Chip({ children, selected = false, icon, onClick, maxWidth, style, ...rest }: ChipProps) {
+export function Chip({ children, selected = false, icon, onClick, maxWidth, style, className, ...rest }: ChipProps) {
   const [pressed, setPressed] = useState(false);
   const interactive = typeof onClick === "function";
   return (
     <button
       type="button"
+      // UX-06: la píldora visible es de 36 px; el área táctil llega a 44.
+      className={className ? `tap-44 ${className}` : "tap-44"}
       onClick={onClick}
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}

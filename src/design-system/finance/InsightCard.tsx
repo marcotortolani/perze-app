@@ -41,6 +41,7 @@ export function InsightCard({ status = "neutral", icon, text, actionLabel, onAct
         {actionLabel ? (
           <button
             type="button"
+            className="tap-44"
             onClick={onAction}
             style={{ marginTop: 10, background: "none", border: 0, padding: 0, cursor: "pointer", color: "var(--primary-ink)", fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 500 }}
           >
@@ -49,7 +50,7 @@ export function InsightCard({ status = "neutral", icon, text, actionLabel, onAct
         ) : null}
       </div>
       {onDismiss ? (
-        <button type="button" onClick={onDismiss} aria-label={dismissLabel} style={{ background: "none", border: 0, padding: 4, margin: -4, cursor: "pointer" }}>
+        <button type="button" className="tap-44" onClick={onDismiss} aria-label={dismissLabel} style={{ background: "none", border: 0, padding: 4, margin: -4, cursor: "pointer" }}>
           <Icon name="close" size={16} color="var(--text-muted)" />
         </button>
       ) : null}

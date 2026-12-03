@@ -82,6 +82,7 @@ export function ReminderBanner({ reminder }: ReminderBannerProps) {
       <div style={{ display: "flex", alignItems: "center", gap: 16, paddingLeft: 32 }}>
         <button
           type="button"
+          className="tap-44"
           onClick={() => router.push(REMINDER_ROUTE[reminder])}
           style={{ background: "none", border: 0, cursor: "pointer", padding: 0, color: "var(--text-primary)", fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 700 }}
         >
@@ -89,6 +90,7 @@ export function ReminderBanner({ reminder }: ReminderBannerProps) {
         </button>
         <button
           type="button"
+          className="tap-44"
           onClick={dismissForever}
           style={{ background: "none", border: 0, cursor: "pointer", padding: 0, color: "var(--text-muted)", fontFamily: "var(--font-sans)", fontSize: 13 }}
         >
