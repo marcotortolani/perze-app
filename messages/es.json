@@ -761,12 +761,19 @@
    "checkError": "No pudimos verificar tu cuenta — revisá la conexión y probá de nuevo.",
    "haveInviteCode": "Tengo un código de invitación"
   },
+  "authError": {
+   "rateLimit": "Mandamos demasiados códigos. Esperá un rato y probá de nuevo.",
+   "network": "Sin conexión: tu código sigue siendo válido, reintentá cuando vuelva la señal.",
+   "otpExpired": "Ese código venció. Reenviá uno nuevo.",
+   "invalidCode": "Ese código no es válido. Revisalo y probá de nuevo.",
+   "generic": "Algo salió mal. Probá de nuevo en un momento.",
+   "retry": "Reintentar"
+  },
   "verify": {
    "back": "Volver",
    "title": "Revisá tu email",
    "sentTo": "Te mandamos un código a <b>{email}</b>.",
    "yourEmail": "tu email",
-   "invalidCode": "Ese código venció o no es válido. Pedí uno nuevo.",
    "resend": "Reenviar código",
    "resendCooldown": "Reenviar en {seconds}s",
    "resent": "Te reenviamos el código",

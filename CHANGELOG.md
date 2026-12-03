@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.6] — 2026-12-02
+
+### Login y OTP: errores traducidos y autofill del código (UX-08, UX-16)
+
+- `mapAuthError` (`src/lib/auth/auth-error.ts`) traduce el error de auth a
+  `onboarding.authError.*`: red, rate limit, `otp_expired`, código inválido y
+  genérico. Ya no se muestra `error.message` crudo de Supabase.
+- Verify: un error de red conserva el código, no lo marca inválido y ofrece
+  "Reintentar" (no gasta otro mail). Guard contra doble tap (`inFlight`).
+- `OtpInput`: un valor de varios dígitos (autofill de iOS/Android o pegado) se
+  distribuye en las casillas; sin `maxLength=1`; props `autoFocus` y
+  `focusKey` (refoco tras error).
+- Sin cambios en las llamadas de auth. Revisión de seguridad: sin
+  enumeración de cuentas ni fugas en los mensajes.
+
 ## [0.50.5] — 2026-12-02
 
 ### Targets táctiles de 44 px en captura, home y onboarding (UX-06)

@@ -761,12 +761,19 @@
    "checkError": "We couldn't verify your account — check your connection and try again.",
    "haveInviteCode": "I have an invite code"
   },
+  "authError": {
+   "rateLimit": "We sent too many codes. Wait a while and try again.",
+   "network": "No connection: your code is still valid, retry when your signal is back.",
+   "otpExpired": "That code expired. Request a new one.",
+   "invalidCode": "That code isn't valid. Check it and try again.",
+   "generic": "Something went wrong. Try again in a moment.",
+   "retry": "Retry"
+  },
   "verify": {
    "back": "Back",
    "title": "Check your email",
    "sentTo": "We sent a code to <b>{email}</b>.",
    "yourEmail": "your email",
-   "invalidCode": "That code expired or isn't valid. Request a new one.",
    "resend": "Resend code",
    "resendCooldown": "Resend in {seconds}s",
    "resent": "We resent the code",

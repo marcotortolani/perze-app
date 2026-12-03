@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ClipboardEvent, CSSProperties, KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 
@@ -11,6 +11,10 @@ export interface OtpInputProps {
   invalid?: boolean | undefined;
   /** Mientras se verifica el código contra el servidor — no bloquea visualmente, solo evita doble submit. */
   disabled?: boolean | undefined;
+  /** Enfoca la primera casilla al montar (pantalla dedicada al código, como A3). */
+  autoFocus?: boolean | undefined;
+  /** Cada cambio de valor refoca la primera casilla y selecciona su contenido (p. ej. tras un error). */
+  focusKey?: number | undefined;
   style?: CSSProperties | undefined;
 }
 
@@ -29,11 +33,23 @@ export interface OtpInputProps {
  * lo mismo con un solo tap, vía `navigator.clipboard.readText()` — no
  * reemplaza el paste nativo (que sigue andando), lo hace visible.
  */
-export function OtpInput({ length = 6, value, onChange, invalid = false, disabled = false, style }: OtpInputProps) {
+export function OtpInput({ length = 6, value, onChange, invalid = false, disabled = false, autoFocus = false, focusKey = 0, style }: OtpInputProps) {
   const t = useTranslations();
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length }, (_, i) => value[i] ?? "");
   const canPasteFromClipboard = typeof navigator !== "undefined" && !!navigator.clipboard?.readText;
+
+  // UX-16: tras un error el input estuvo `disabled` (verificando) y perdió el
+  // foco; sin esto cada reintento pedía un tap extra. Si sigue deshabilitado
+  // se espera al próximo render (la dependencia `disabled` lo reintenta).
+  const handledFocusKey = useRef(focusKey);
+  useEffect(() => {
+    if (disabled || handledFocusKey.current === focusKey) return;
+    handledFocusKey.current = focusKey;
+    const first = refs.current[0];
+    first?.focus();
+    first?.select();
+  }, [focusKey, disabled]);
 
   const applyPasted = (raw: string) => {
     const pasted = raw.replace(/\D/g, "").slice(0, length);
@@ -47,6 +63,18 @@ export function OtpInput({ length = 6, value, onChange, invalid = false, disable
     next[i] = d;
     onChange(next.join(""));
     if (d && i < length - 1) refs.current[i + 1]?.focus();
+  };
+
+  // UX-16: el autofill de iOS/Android entrega el código completo a una sola
+  // casilla. Con varios dígitos se distribuye; el caso de 2 dígitos sobre una
+  // casilla ya llena es el usuario tipeando encima, y gana el último.
+  const onInputChange = (i: number, raw: string) => {
+    const onlyDigits = raw.replace(/\D/g, "");
+    if (onlyDigits.length > 1 && !(onlyDigits.length === 2 && digits[i])) {
+      applyPasted(onlyDigits);
+      return;
+    }
+    setDigit(i, onlyDigits.slice(-1));
   };
 
   const onKeyDown = (i: number, e: KeyboardEvent<HTMLInputElement>) => {
@@ -82,9 +110,10 @@ export function OtpInput({ length = 6, value, onChange, invalid = false, disable
             aria-invalid={invalid || undefined}
             inputMode="numeric"
             autoComplete={i === 0 ? "one-time-code" : "off"}
-            maxLength={1}
+            // Sin `maxLength`: con 1 el navegador descarta el autofill de 6 dígitos.
+            autoFocus={i === 0 && autoFocus}
             disabled={disabled}
-            onChange={(e) => setDigit(i, e.target.value.replace(/\D/g, "").slice(-1))}
+            onChange={(e) => onInputChange(i, e.target.value)}
             onKeyDown={(e) => onKeyDown(i, e)}
             onPaste={onPaste}
             style={{

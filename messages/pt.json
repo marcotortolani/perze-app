@@ -761,12 +761,19 @@
    "checkError": "Não conseguimos verificar sua conta — verifique a conexão e tente de novo.",
    "haveInviteCode": "Tenho um código de convite"
   },
+  "authError": {
+   "rateLimit": "Enviamos códigos demais. Espere um pouco e tente de novo.",
+   "network": "Sem conexão: seu código continua válido, tente de novo quando o sinal voltar.",
+   "otpExpired": "Esse código expirou. Peça um novo.",
+   "invalidCode": "Esse código não é válido. Confira e tente de novo.",
+   "generic": "Algo deu errado. Tente de novo em instantes.",
+   "retry": "Tentar de novo"
+  },
   "verify": {
    "back": "Voltar",
    "title": "Confira seu email",
    "sentTo": "Enviamos um código para <b>{email}</b>.",
    "yourEmail": "seu email",
-   "invalidCode": "Esse código expirou ou não é válido. Peça um novo.",
    "resend": "Reenviar código",
    "resendCooldown": "Reenviar em {seconds}s",
    "resent": "Reenviamos o código",
