@@ -1,50 +1,16 @@
 "use client";
 
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { usePageHeader } from "@/design-system";
 import { Modal } from "@/components/modal";
+import { MasterDetailSplit } from "@/components/master-detail-split";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
-import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useOwnAccess } from "@/hooks/use-own-access";
 import { useAccessRequest } from "@/hooks/use-admin-users";
 import { AdminUsersListContent } from "./AdminUsersListContent";
 import { AdminUserDetailContent } from "./AdminUserDetailContent";
-
-// TODO(admin-users): `SplitGrid`/`DetailHeaderBridge` se duplican por
-// TERCERA vez (ya están en `accounts/page.tsx` y `transactions/page.tsx`,
-// y no son idénticas entre sí). No se extraen en este PR — "un bloque, una
-// rama, un PR" (CLAUDE.md) y extraer ahora sería un cambio de comportamiento
-// en dos pantallas ya estables sin un cuarto consumidor contra el que
-// validar la API resultante. Extraer a `src/components/split/SplitGrid.tsx`
-// + `DetailHeaderBridge.tsx` cuando exista un consumidor #4.
-function SplitGrid({ left, right, overflowing, detailScrollerRef }: { left: ReactNode; right: ReactNode; overflowing: boolean; detailScrollerRef: (node: HTMLDivElement | null) => void }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(340px,504px)", gap: 32, height: "100%", minHeight: 0 }}>
-      <div style={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>{left}</div>
-      <div className="scroll-fade-bottom" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "12px", minWidth: 0, maxWidth: 504, minHeight: 0 } as CSSProperties}>
-        <div
-          ref={detailScrollerRef}
-          style={{
-            minWidth: 0,
-            height: "100%",
-            minHeight: 0,
-            overflowY: "auto",
-            overflowX: "hidden",
-            overscrollBehavior: "contain",
-            borderLeft: "1px solid var(--border)",
-            paddingLeft: 32,
-            paddingRight: 12,
-            paddingBottom: 32,
-          }}
-        >
-          {right}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Registra el header del shell para el detalle abierto en desktop. Montado
@@ -70,7 +36,6 @@ export default function AdminUsersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
-  const { ref: detailScrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
   const ownAccess = useOwnAccess();
 
   useEffect(() => {
@@ -101,8 +66,8 @@ export default function AdminUsersPage() {
   // Desktop sin selección: la tabla ocupa el ancho completo — una columna
   // de detalle vacía (solo con el prompt "elegí un usuario") le resta
   // espacio a la tabla sin aportar nada mientras no hay nadie elegido. El
-  // split recién aparece cuando `userId` existe, y por eso `DetailPanelTransition`
-  // no hace falta acá: no hay nada que animar entre "sin selección" y "sin
+  // split recién aparece cuando `userId` existe, y por eso `MasterDetailSplit`
+  // va sin `transitionKey` (sin `DetailPanelTransition`): no hay nada que animar entre "sin selección" y "sin
   // selección", el cambio real es entrar/salir de este layout entero.
   if (!userId) return list;
 
@@ -114,7 +79,7 @@ export default function AdminUsersPage() {
 
   return (
     <>
-      <SplitGrid left={list} right={detail} overflowing={overflowing} detailScrollerRef={detailScrollerRef} />
+      <MasterDetailSplit left={list} right={detail} />
       <DetailHeaderBridge title={selectedUser ? (selectedUser.email ?? selectedUser.displayName ?? undefined) : undefined} backLabel={t("adminPage.users.detail.back")} onClose={closeDetail} />
     </>
   );

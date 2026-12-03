@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { usePageHeader } from "@/design-system";
 import { Modal } from "@/components/modal";
-import { DetailPanelTransition, PageEnter } from "@/components/motion";
+import { MasterDetailSplit } from "@/components/master-detail-split";
+import { PageEnter } from "@/components/motion";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
-import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useScopedTransactions } from "@/hooks/use-scoped-transactions";
 import { useTransactionTagsFor } from "@/hooks/use-transaction-tags";
@@ -20,62 +20,6 @@ import { TransactionsDetailEmpty } from "./TransactionsDetailEmpty";
 import { TransactionsMonthCalendar } from "./TransactionsMonthCalendar";
 import { TransactionsHistoryPanel } from "./TransactionsHistoryPanel";
 import { useCalendarView, useHistoryView } from "./use-calendar-view";
-
-/**
- * Las dos columnas del split, en una constante nombrada porque el ancho es
- * cosa de mirar y ajustar, no de deducir.
- *
- * Da ~54/46 a 1280 y ~60/40 a 1440, y la derecha deja de crecer a partir de
- * ahí. Antes era `minmax(340px,420px)`, un ancho pensado solo para el detalle;
- * ahora esa columna también aloja el calendario, que necesita más aire.
- *
- * **La geometría NO depende de quién ocupa la columna.** Hacer que el grid
- * cambie según haya calendario o detalle produce un salto de ancho justo al
- * abrir un movimiento desde el calendario — el jank que `DetailPanelTransition`
- * existe para evitar. Por eso el techo de lectura del detalle se declara
- * adentro del detalle, no acá.
- */
-const SPLIT_COLUMNS = "minmax(0,1fr) minmax(360px,560px)";
-
-function SplitGrid({ left, right, overflowing, detailScrollerRef }: { left: ReactNode; right: ReactNode; overflowing: boolean; detailScrollerRef: (node: HTMLDivElement | null) => void }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: SPLIT_COLUMNS, gap: 32, height: "100%", minHeight: 0 }}>
-      <div style={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>{left}</div>
-      {/* `paddingRight`: sin esto la barra de scroll de esta columna queda
-          pegada contra el borde del contenido (a diferencia de la lista de
-          la izquierda, que hereda el `padding-inline` de `<main>` — esta
-          columna no tiene ningún padding propio del lado derecho).
-          `minWidth: 0` + `overflowX: hidden`: mismo fix que
-          `accounts/page.tsx` — sin `minWidth: 0` el ítem de grid vale
-          `min-width: auto` y el contenido (una cifra larga, un chart)
-          podía forzarlo más ancho que `minmax(340px,420px)`, y
-          `overflow-y: auto` sin `overflow-x` explícito activa
-          `overflow-x: auto` implícito por la propia regla de `overflow`. */}
-      {/* `scroll-fade-bottom` en un wrapper propio — mismo patrón que
-          `accounts/page.tsx`. `paddingBottom: 32` adentro del scroller:
-          aire real al final para el fade. */}
-      <div className="scroll-fade-bottom" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "12px", minWidth: 0, minHeight: 0 } as CSSProperties}>
-        <div
-          ref={detailScrollerRef}
-          style={{
-            minWidth: 0,
-            height: "100%",
-            minHeight: 0,
-            overflowY: "auto",
-            overflowX: "hidden",
-            overscrollBehavior: "contain",
-            borderLeft: "1px solid var(--border)",
-            paddingLeft: 32,
-            paddingRight: 12,
-            paddingBottom: 32,
-          }}
-        >
-          {right}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Registra el header del shell para el detalle abierto en desktop (el botón
@@ -127,7 +71,6 @@ export default function MovementsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
-  const { ref: detailScrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
   const calendarView = useCalendarView();
   const historyView = useHistoryView();
   const { data: household } = useCurrentHousehold();
@@ -264,8 +207,10 @@ export default function MovementsPage() {
    */
   return (
     <>
-      <SplitGrid
+      <MasterDetailSplit
         left={list}
+        size="wide"
+        transitionKey={txId ?? "__placeholder"}
         right={
           /**
            * `transitionKey` cambia solo cuando cambia el DETALLE, no cuando se
@@ -278,12 +223,8 @@ export default function MovementsPage() {
            * calendario e historial, que ocupan el mismo lugar que el estado
            * vacío, entran con su propia animación de montaje (`PageEnter`).
            */
-          <DetailPanelTransition transitionKey={txId ?? "__placeholder"}>
-            {detail ?? (rightPanel ? <PageEnter style={{}}>{rightPanel}</PageEnter> : <TransactionsDetailEmpty />)}
-          </DetailPanelTransition>
+          detail ?? (rightPanel ? <PageEnter style={{}}>{rightPanel}</PageEnter> : <TransactionsDetailEmpty />)
         }
-        overflowing={overflowing}
-        detailScrollerRef={detailScrollerRef}
       />
       {txId ? <DetailHeaderBridge backLabel={t("transactions.detail.back")} onClose={() => router.back()} /> : null}
     </>
