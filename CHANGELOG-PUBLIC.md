@@ -40,6 +40,16 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.5 — 3 de diciembre de 2026
+
+### Mejorado
+
+- En computadora, el selector de fecha de Facturación ya no se estira por toda la pantalla, y el porcentaje que tipeás se lee más claro.
+
+### Arreglado
+
+- Al pagar el IVA o a tu socio desde otra moneda, ya no aparece por un instante el aviso de que falta la cotización mientras todavía se está buscando.
+
 ## 0.58.3 — 3 de diciembre de 2026
 
 - El botón "Deshacer" de los avisos es más fácil de tocar: responde aunque el dedo caiga un poco afuera.

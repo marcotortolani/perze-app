@@ -17,38 +17,24 @@ const InvoiceDetailContent = dynamic(() => import("./InvoiceDetailContent").then
 
 function SplitGrid({ left, right, overflowing, detailScrollerRef }: { left: ReactNode; right: ReactNode; overflowing: boolean; detailScrollerRef: (node: HTMLDivElement | null) => void }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(340px,504px)", gap: 32, height: "100%", minHeight: 0 }}>
-      <div style={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>{left}</div>
-      {/* `paddingRight`: sin esto la barra de scroll de esta columna queda pegada contra el borde del contenido — ver la misma nota en `transactions/layout.tsx`.
-          `minWidth: 0`: sin esto el ítem de grid vale `min-width: auto` y su
+    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(340px,504px)] gap-8">
+      <div className="flex min-h-0 min-w-0 flex-col">{left}</div>
+      {/* `pr-3`: sin esto la barra de scroll de esta columna queda pegada contra el borde del contenido — ver la misma nota en `transactions/layout.tsx`.
+          `min-w-0`: sin esto el ítem de grid vale `min-width: auto` y su
           ancho intrínseco (una cifra héroe larga, el chart) podía forzarlo
           más ancho que el track — y `overflow-y: auto` sin un `overflow-x`
           explícito activa `overflow-x: auto` implícito por regla de CSSOM
-          (spec de `overflow`), de ahí el scroll horizontal. `overflowX:
-          hidden` lo cierra del todo: el contenido de esta columna siempre
+          (spec de `overflow`), de ahí el scroll horizontal. `overflow-x-hidden`
+          lo cierra del todo: el contenido de esta columna siempre
           tiene que entrar en su ancho. Tope subido un 20% (420 → 504). */}
       {/* `scroll-fade-bottom` en un wrapper propio (no en el scroller): el
-          scroller de abajo ya tiene `overflowY:auto` sin `position:relative`
+          scroller de abajo ya tiene `overflow-y-auto` sin `position:relative`
           propio, pero el patrón se mantiene igual que en la lista — el fade
           necesita un contenedor no-scrolleable como containing block.
-          `paddingBottom: 32` adentro del scroller: aire real al final para
+          `pb-8` adentro del scroller: aire real al final para
           el fade, mismo criterio que el resto. */}
-      <div className="scroll-fade-bottom" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "12px", minWidth: 0, maxWidth: 504, minHeight: 0 } as CSSProperties}>
-        <div
-          ref={detailScrollerRef}
-          style={{
-            minWidth: 0,
-            height: "100%",
-            minHeight: 0,
-            overflowY: "auto",
-            overflowX: "hidden",
-            overscrollBehavior: "contain",
-            borderLeft: "1px solid var(--border)",
-            paddingLeft: 32,
-            paddingRight: 12,
-            paddingBottom: 32,
-          }}
-        >
+      <div className="scroll-fade-bottom min-h-0 min-w-0 max-w-126" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "12px" } as CSSProperties}>
+        <div ref={detailScrollerRef} className="h-full min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain border-l border-border pb-8 pl-8 pr-3">
           {right}
         </div>
       </div>

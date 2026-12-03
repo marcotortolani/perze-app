@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.5] — 2026-12-03
+
+### Facturación: ajustes menores de design-qa de E7 (#077, E9)
+
+Sin cambios de esquema, de dependencias ni de auth.
+
+- **M4 — `style={{}}` a Tailwind**: el layout master-detail de `InvoicesPageContent` (grilla, columna de detalle con `border-l border-border`, `pl-8 pr-3 pb-8`, `max-w-126`) y el `Skeleton` de `InvoicesListContent` pasan a clases. El título de `modal.tsx` usa `ml-1 min-w-0 truncate`, equivalente exacto al `style` anterior. Quedan los `style` permitidos: custom property `--scroll-fade-inset-right`, y la prop `style` de `Banner` y `ScreenShell` (componentes del DS). No se extrae un layout compartido (fuera de alcance).
+- **B1**: el porcentaje héroe de `PartnerShareControl` y `TaxRatePicker` ya no usa `font-mono` (las cifras héroe son proporcionales).
+- **B3**: el sufijo `" %"` sale de la clave `invoicing.form.percent` (`25 %` en es/pt, `25%` en en); `"—"` de `invoicing.pay.noValue` y `"+"`/`"−"` de `invoicing.history.signAdd`/`signSubtract`. `segment-messages.ts` suma `invoicing.form.percent` al segmento `(app)`; el segmento `invoices` ya cubre `invoicing.form`.
+- **B5**: `PayLiabilitySheet` no muestra "falta cotización" mientras carga la tasa sugerida (`shouldShowNoRateNotice` en `pay-liability.ts`, con test). El pago sigue bloqueado hasta tener tasa.
+- **B6**: la fila de socio de `PartnerPicker` suma `chevron`, como el resto de las filas que abren una hoja.
+- **`InvoiceDateSheet`**: tope de `--content-max-width` por defecto (antes ocupaba el 90% del ancho en desktop), igual que `CollectSheet`.
+- Se elimina la clave sin uso `invoicing.list.pendingAge` de es/en/pt.
+
+---
+
 ## [0.58.4] — 2026-12-03
 
 ### i18n: textos de Facturación fuera de la raíz y Deudas sin los tres catálogos (#075, E9)

@@ -93,7 +93,7 @@ export const SEGMENT_MESSAGES = {
     "exportReportsPage", "faqPage", "futureIncomePage", "goalsPage", "home",
     "householdSwitcher", "importCsvPage", "inflationPage", "insightsPage",
     "instrumentDetailPage", "instrumentsListPage", "investmentsPage",
-    "invoicing.errors", "invoicing.legNote", "invoicing.form.missing",
+    "invoicing.errors", "invoicing.legNote", "invoicing.form.missing", "invoicing.form.percent",
     "invoicing.form.rows.today", "invoicing.form.rows.yesterday", "invoicing.form.rows.todayDate", "invoicing.form.rows.yesterdayDate",
     "invoicing.form.rows.otherDate", "invoicing.form.rows.otherDateTitle", "invoicing.form.rows.dateSheetTitle",
     "invoicing.form.rows.prevMonth", "invoicing.form.rows.nextMonth",

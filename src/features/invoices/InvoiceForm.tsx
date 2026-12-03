@@ -315,7 +315,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
         title={t("invoicing.form.netSheetTitle")}
         onClose={() => setSheet(null)}
         hero={<Amount value={money(netParsed?.amount ?? 0n, currency)} size="hero-xl" showSign={false} polarity="neutral" />}
-        caption={netPreview && netPreview.taxAmount !== null && netPreview.totalAmount !== null && state.taxRateBps !== null ? t("invoicing.form.netSheetSummary", { rate: `${bpsToPercentText(state.taxRateBps, separator)} %`, tax: fmt(netPreview.taxAmount), total: fmt(netPreview.totalAmount) }) : undefined}
+        caption={netPreview && netPreview.taxAmount !== null && netPreview.totalAmount !== null && state.taxRateBps !== null ? t("invoicing.form.netSheetSummary", { rate: t("invoicing.form.percent", { value: bpsToPercentText(state.taxRateBps, separator) }), tax: fmt(netPreview.taxAmount), total: fmt(netPreview.totalAmount) }) : undefined}
         announceValue={fmt(netParsed?.amount ?? 0n)}
         onKey={(key) => setNetText((s) => appendMoneyKey(s, key, separator, currency))}
         onClear={() => setNetText("")}

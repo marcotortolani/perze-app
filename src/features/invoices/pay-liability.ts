@@ -60,6 +60,15 @@ export function checkLiabilityPayment(input: CheckLiabilityPaymentInput): Liabil
   return null;
 }
 
+/**
+ * El aviso "falta cotización" solo tiene sentido cuando la query de la tasa sugerida terminó: mientras carga, la tasa es
+ * `null` y `checkLiabilityPayment` devuelve `noRate` un instante, lo que mostraría un aviso falso (B5). El pago sigue
+ * bloqueado mientras tanto; solo el aviso espera.
+ */
+export function shouldShowNoRateNotice(issue: LiabilityPaymentIssue | null, rateLoading: boolean): boolean {
+  return issue?.kind === "noRate" && !rateLoading;
+}
+
 /** Saldo a favor de un pasivo (saldo positivo), nunca negativo. 0 si no hay o si se debe algo. */
 export function liabilityCredit(liabilityAccount: Pick<AccountRow, "currentBalance">): bigint {
   return liabilityAccount.currentBalance > 0n ? liabilityAccount.currentBalance : 0n;

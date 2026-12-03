@@ -26,7 +26,7 @@ export function PartnerShareControl({ value, onChange }: PartnerShareControlProp
   const [text, setText] = useState("");
 
   const isPreset = value !== null && (SHARE_PRESETS_BPS as readonly number[]).includes(value);
-  const percent = (bps: number) => `${bpsToPercentText(bps, separator)} %`;
+  const percent = (bps: number) => t("invoicing.form.percent", { value: bpsToPercentText(bps, separator) });
   const options = [
     ...SHARE_PRESETS_BPS.map((bps) => ({ id: String(bps), label: percent(bps) })),
     { id: CUSTOM_ID, label: value !== null && !isPreset ? percent(value) : t("invoicing.form.partner.shareCustom") },
@@ -57,9 +57,9 @@ export function PartnerShareControl({ value, onChange }: PartnerShareControlProp
         open={open}
         title={t("invoicing.form.partner.shareSheetTitle")}
         onClose={() => setOpen(false)}
-        hero={<span className="t-hero-xl font-mono text-text-primary">{`${text === "" ? "0" : text} %`}</span>}
+        hero={<span className="t-hero-xl text-text-primary">{t("invoicing.form.percent", { value: text === "" ? "0" : text })}</span>}
         error={tooHigh ? t("invoicing.form.partner.shareTooHigh") : tooLow ? t("invoicing.form.partner.shareTooLow") : null}
-        announceValue={`${text === "" ? "0" : text} %`}
+        announceValue={t("invoicing.form.percent", { value: text === "" ? "0" : text })}
         onKey={(key) => setText((s) => appendPercentKey(s, key, separator))}
         onClear={() => setText("")}
         confirmLabel={canUse && parsed !== null ? t("invoicing.form.partner.shareUse", { percent: percent(parsed) }) : t("invoicing.form.done")}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLiabilityPayment, creditAfterPayment, liabilityCredit, liabilityOwed } from "./pay-liability";
+import { checkLiabilityPayment, creditAfterPayment, liabilityCredit, liabilityOwed, shouldShowNoRateNotice } from "./pay-liability";
 
 const tax = { currencyCode: "UYU", currentBalance: -1_540_000n };
 const savings = { kind: "savings" as const, currencyCode: "UYU", currentBalance: 14_000_000n };
@@ -60,5 +60,20 @@ describe("liability credit helpers", () => {
     expect([liabilityOwed(tax), liabilityCredit(tax)]).toEqual([1_540_000n, 0n]);
     expect([liabilityOwed({ currentBalance: 300n }), liabilityCredit({ currentBalance: 300n })]).toEqual([0n, 300n]);
     expect([liabilityOwed({ currentBalance: 0n }), liabilityCredit({ currentBalance: 0n })]).toEqual([0n, 0n]);
+  });
+});
+
+describe("shouldShowNoRateNotice", () => {
+  it("hides the notice while the suggested rate is still loading", () => {
+    expect(shouldShowNoRateNotice({ kind: "noRate" }, true)).toBe(false);
+  });
+
+  it("shows it once loading settled and the rate is still missing", () => {
+    expect(shouldShowNoRateNotice({ kind: "noRate" }, false)).toBe(true);
+  });
+
+  it("never shows it for other issues or none", () => {
+    expect(shouldShowNoRateNotice({ kind: "zero" }, false)).toBe(false);
+    expect(shouldShowNoRateNotice(null, false)).toBe(false);
   });
 });
