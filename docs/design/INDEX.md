@@ -19,6 +19,7 @@ armó el censo, y § _Cómo se verifica_ al final para los comandos que lo repro
 | Archivo                                               | Qué es                                                                                                                                                                                                  |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bloque-a-onboarding.html` … `bloque-l-sistemas.html` | Los once bloques originales                                                                                                                                                                             |
+| `bloque-facturacion.html`                             | **Bloque M**, módulo Facturación (E7-0, tarjeta #064). Posterior al censo original: no figura en `Mapa-del-sistema.dc.html`, `03` ni `04`. Su única fuente es `docs/_local/proyectos/2026-12-03-facturacion/plan-v2.md` |
 | `adenda-01-huecos-navegacion.html`                    | Primer prompt de cierre: G6a, I7b y las cinco entradas huérfanas. **Antes se llamaba `bloque-g-Huecos.html`** — el nombre viejo mentía, porque ese archivo no es del bloque G y es dueño de H1, I2 y J2 |
 | `adenda-02-modo-espejo.html`                          | Segundo prompt de cierre: el modo espejo de J4                                                                                                                                                          |
 | `Mapa-del-sistema.dc.html`                            | El mapa maestro. No es dueño de ninguna vista: es el censo de IDs                                                                                                                                       |
@@ -237,6 +238,20 @@ significa nada fuera de su propio archivo.
 
 > **L6** — no vive acá. Ver la fila de L6 en el bloque A, arriba.
 
+## Bloque M · Facturación (módulo opcional `invoicing`)
+
+Bloque posterior al censo original (E7-0, tarjeta #064). Los IDs `M1` a `M5` los asigna este
+índice; adentro del archivo cada frame lleva el ID en su título. Frames en 375×812 y 1440×900.
+La fuente de comportamiento es `docs/_local/proyectos/2026-12-03-facturacion/plan-v2.md`.
+
+| ID     | Nombre                       | Archivo que manda         | Nota                                                                                                                                                                                                                  |
+| ------ | ---------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **M1** | **Lista de facturas**        | `bloque-facturacion.html` | Secciones Borradores, Pendientes, A pagar, Cobradas y Anuladas. Héroe "pendiente de cobro" sin conversión entre monedas (C18). En desktop es master-detail con `?invoice=<id>`; ahí "Nueva factura" pasa a secundario.  |
+| **M2** | **Alta y edición**           | `bloque-facturacion.html` | Una sola pantalla (`/invoices/new`, `/invoices/[id]/edit`). Impuesto calculado y corregible a mano, tasa 22 / 10 / exento / a medida, parte propia y del socio en vivo, guarda como Borrador si falta algo.            |
+| **M3** | **Detalle de la factura**    | `bloque-facturacion.html` | Desglose y acciones por estado: Se cobró (con fecha), Deshacer cobro (solo quien cobró o un admin; para los demás, un texto con el motivo), Anular, Rehacer cobro y estado de sync. Panel derecho del master-detail de M1. |
+| **M4** | **Pagar un pasivo**          | `bloque-facturacion.html` | Sheet sobre M5: "IVA a pagar" o "A pagar a {socio}". Monto suelto, origen por defecto donde se acumuló. Incluye el error de saldo mínimo con salidas.                                                                 |
+| **M5** | **Historial del pasivo**     | `bloque-facturacion.html` | Detalle de una cuenta `payable` (variante de E2): saldo, cobros y pagos con "Factura N" en cada fila. Es el único lugar con el botón Pagar.                                                                          |
+
 ---
 
 ## Vistas con dos versiones — por qué existen
@@ -263,7 +278,7 @@ usan numeración local. Así que hacen falta dos censos distintos.
 
 ```bash
 cd docs/design && for f in bloque-*.html; do
-  grep -oE '>[A-L][0-9]{1,2}[a-z]?(\.[0-9])? ·' "$f" | tr -d '>· ' | sort -u | sed "s|$| $f|"
+  grep -oE '>[A-M][0-9]{1,2}[a-z]?(\.[0-9])? ·' "$f" | tr -d '>· ' | sort -u | sed "s|$| $f|"
 done | sort
 ```
 
