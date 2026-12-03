@@ -160,6 +160,54 @@ export function principalExceedsOutstanding(principal: bigint, debtAccount: Pick
   return principal > debtAccountOutstanding(debtAccount);
 }
 
+/** Error de un pago a un pasivo (deuda o pasivo de Facturación). Es un `PayDebtError`: los llamadores de deudas siguen atrapando uno solo. */
+export class PayLiabilityError extends PayDebtError {}
+
+export interface PayLiabilityAccountParams {
+  household: HouseholdRow;
+  userId: string;
+  /** Cuenta pasivo que baja: la de un préstamo o un pasivo `payable` de Facturación. */
+  liabilityAccount: AccountRow;
+  /** Cuenta gastable de la que sale la plata. */
+  source: AccountRow;
+  /** Cuánto baja el pasivo, en la moneda del pasivo. Mayor a cero y sin pasar de lo que se debe. */
+  amount: bigint;
+  /**
+   * Origen y pasivo en monedas distintas: unidades de la moneda del pasivo por 1 del origen.
+   * `null` = sin cotización: el pago se rechaza, nunca se asume rate 1.
+   */
+  rate: bigint | null;
+  note: string;
+  locale: Locale;
+  /** Para que el pago y el gasto de interés de una deuda compartan instante. Por defecto, ahora. */
+  occurredAt?: string | undefined;
+}
+
+/**
+ * Transferencia de una cuenta gastable hacia una cuenta pasivo, con su FX si las monedas difieren. Es lo
+ * que comparten pagar una deuda (`payDebt`, que además suma interés y cuotas) y pagar el impuesto o al
+ * socio de Facturación (#071). No es un gasto: el patrimonio no cambia, solo se mueve plata entre cuentas.
+ * Valida antes de escribir; si algo falla no queda nada guardado.
+ */
+export async function payLiabilityAccount(params: PayLiabilityAccountParams): Promise<TransactionRow> {
+  const { household, userId, liabilityAccount, source, amount, rate, note, locale } = params;
+
+  if (!LIABILITY_ACCOUNT_KINDS.has(liabilityAccount.kind)) throw new PayLiabilityError("debt account must be a liability account");
+  if (LIABILITY_ACCOUNT_KINDS.has(source.kind)) throw new PayLiabilityError("source must be a liquidity account");
+  if (source.id === liabilityAccount.id) throw new PayLiabilityError("source and debt account must differ");
+  if (amount <= 0n) throw new PayLiabilityError("principal must be positive");
+  if (principalExceedsOutstanding(amount, liabilityAccount)) throw new PayLiabilityError("principal exceeds outstanding");
+
+  const occurredAt = params.occurredAt ?? new Date().toISOString();
+  const plan = planDebtPayment({ debtCurrency: liabilityAccount.currencyCode, source, debtAccount: liabilityAccount, principal: amount, interest: 0n, rate, interestCategoryId: null, occurredAt, note, locale });
+  if (plan.insufficientFunds) throw new PayLiabilityError("insufficient funds");
+  // Sin cotización entre monedas no se paga: con el monto anclado al destino quedaría el origen en 0 y el
+  // pasivo bajaría entero. Nunca rate 1 (needs_fx): la UI pide la tasa antes de habilitar el pago.
+  if (plan.fxPending) throw new PayLiabilityError("rate required across currencies");
+
+  return saveDraftAsTransaction({ draft: plan.transfer, household, userId, account: source, counterAccount: liabilityAccount, numberLocale: numberLocaleForUiLocale(locale) });
+}
+
 /**
  * Único lugar que registra un pago de deuda (cuota, pago libre o saldar).
  * Orden: validar → categoría de intereses → transferencia → gasto de
@@ -177,6 +225,9 @@ export async function payDebt(params: PayDebtParams): Promise<PayDebtResult> {
   if (!isSpendableAccount(debtAccount)) throw new PayDebtError("debt account must not be a payable account");
   if (LIABILITY_ACCOUNT_KINDS.has(source.kind)) throw new PayDebtError("source must be a liquidity account");
   if (source.id === debtAccount.id) throw new PayDebtError("source and debt account must differ");
+  // `payLiabilityAccount` baja el pasivo en la moneda de SU cuenta: la moneda de la deuda (en la que se tipean
+  // capital e interés) tiene que ser la misma, o el monto se leería en otra moneda.
+  if (debt.currencyCode !== debtAccount.currencyCode) throw new PayDebtError("debt currency must match the debt account");
   if (principal <= 0n) throw new PayDebtError("principal must be positive");
   if (interest < 0n) throw new PayDebtError("interest cannot be negative");
 
@@ -199,7 +250,8 @@ export async function payDebt(params: PayDebtParams): Promise<PayDebtResult> {
   if (interest > 0n) category = await ensureInterestCategory({ household, userId, label: interestCategoryLabel });
 
   const numberLocale = numberLocaleForUiLocale(locale);
-  const transfer = await saveDraftAsTransaction({ draft: plan.transfer, household, userId, account: source, counterAccount: debtAccount, numberLocale });
+  // El capital es una transferencia a un pasivo: lo registra `payLiabilityAccount` (mismo instante que el interés).
+  const transfer = await payLiabilityAccount({ household, userId, liabilityAccount: debtAccount, source, amount: principal, rate, note, locale, occurredAt });
   // Desde acá el capital YA está registrado: nada de lo que siga puede tirar,
   // o la UI diría "no se guardó" y un reintento duplicaría la transferencia.
   let interestTransaction: TransactionRow | null = null;

@@ -6,6 +6,38 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.57.0] — 2026-12-03
+
+### Facturación: pagar el IVA o al socio, con historial (#071, E7-5)
+
+Cierra el ciclo del pasivo: lo que se acumuló con los cobros ahora se paga. Sin cambios de esquema, de
+dependencias ni de auth. Sin `CHANGELOG-PUBLIC`, seed demo, e2e ni docs: son de #072.
+
+- **`payLiabilityAccount`** (`features/debts/pay-debt.ts`, módulo neutral): la transferencia de una cuenta
+  gastable hacia un pasivo, con su FX si las monedas difieren. Valida pasivo, origen de liquidez, monto, tope del
+  saldo, saldo mínimo y cotización antes de escribir. Sin cotización entre monedas **no se paga**: nunca rate 1
+  (`needs_fx`). `payDebt` pasa a usarla para el capital (mismo instante que el interés); su comportamiento y sus
+  tests de #019 no cambian. Lanza `PayLiabilityError`, que extiende `PayDebtError`.
+- **Pagar (M4)** `PayLiabilitySheet`: el monto llega con el saldo pendiente y se baja con el keypad (pago
+  parcial: baja el acumulado). Si supera el saldo, el error propone la corrección ("Pagá hasta X"). Origen por
+  defecto: la cuenta del último cobro (`defaultPaymentSourceId`); se cambia, solo entre gastables (`debtPaymentSources`,
+  nunca un `payable`). Fecha: hoy, editable (`InvoiceDateSheet`). Otra moneda: fila de cotización con la sugerida y
+  keypad para editarla. Liquidez: si el pago deja la cuenta bajo 0 se bloquea y ofrece pagar lo que alcanza, elegir
+  otra cuenta o cargar un ingreso (`checkLiabilityPayment`, puro). Optimista por el outbox, con toast y Deshacer
+  (`transactionsRepo.softDelete` del pago). Sin diálogos de confirmación.
+- **Dónde está el botón**: en cada fila de "A pagar" de la lista de facturas (la fila ahora lleva al historial) y en
+  el detalle de la cuenta `payable`. `PayLiabilityButton` no se dibuja sin saldo ni para un viewer.
+- **Historial (M5)** `PayableHistory`: en el detalle de un pasivo, cada cobro sale como "Factura N · cliente" con
+  link a `/invoices?invoice=<id>` y cada pago como "Pago desde {cuenta}". Signo y palabra ("+ suma" / "− resta"),
+  nunca color; el sentido sale de `computeTransactionEffects`. Con el módulo apagado la fila usa la nota "Factura N"
+  del cobro.
+- **Gate (C16)**: el detalle de cuenta carga `PayableHistory` y `PayLiabilityButton` con `next/dynamic`, solo si la
+  cuenta es `payable` y el módulo `invoicing` está prendido. Test que verifica que `pay-debt.ts` y
+  `AccountDetailContent` no importan estáticamente de `features/invoices`.
+- **Invalidaciones**: pagar y deshacer reusan `invoiceInvalidationKeys` (facturas, cuentas y movimientos).
+- **i18n** ES/EN/PT (`invoicing.pay`, `invoicing.history`), con los namespaces nuevos en `segment-messages`.
+- `liabilityKindFor` se extrae de `liabilityRows` para nombrar el pasivo (IVA o socio) desde el botón.
+
 ## [0.56.0] — 2026-12-03
 
 ### Facturación: "Se cobró", deshacer, anular y rehacer (#070, E7-4)

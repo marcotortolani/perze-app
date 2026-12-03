@@ -11,6 +11,10 @@ import { Amount, Button, DataList, EmptyState, ListRow, ProgressBar, Sheet, Skel
 // C15/auditoría — ver el mismo comentario en `analytics/trends/page.tsx`.
 const LineChart = dynamic(() => import("@/design-system/charts/LineChart").then((m) => m.LineChart), { ssr: false });
 const ChartCard = dynamic(() => import("@/design-system/charts/ChartCard").then((m) => m.ChartCard), { ssr: false });
+// C16 (#071) — el historial y el "Pagar" de un pasivo de Facturación solo se descargan si la cuenta es
+// `payable` y el módulo está prendido; con el módulo apagado no llega código de facturación a Cuentas.
+const PayableHistory = dynamic(() => import("@/features/invoices/PayableHistory").then((m) => m.PayableHistory), { ssr: false });
+const PayLiabilityButton = dynamic(() => import("@/features/invoices/PayLiabilityButton").then((m) => m.PayLiabilityButton), { ssr: false });
 import type { IconName } from "@/design-system/core/Icon";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
@@ -208,6 +212,28 @@ export function AccountDetailContent({ id }: { id: string }) {
   // (históricamente el más usado, porque no dependía de que existiera un
   // resumen) genere transferencias sin ningún vínculo.
   const dueAmount = expectedDueAmount(account, latestStatement ?? null);
+  const isPayable = account.kind === "payable";
+  const showInvoicing = isPayable && household.enabledModules.includes("invoicing");
+
+  // M5 — un pasivo de Facturación lo maneja el sistema: la ficha es saldo a pagar, historial y "Pagar" (único
+  // primario), sin editar, conciliar, transferir ni archivar. Con el módulo apagado queda la ficha genérica.
+  if (showInvoicing) {
+    const owed = account.currentBalance < 0n ? -account.currentBalance : 0n;
+    return (
+      <div className="flex flex-col gap-6 pb-6 pt-4">
+        <div className="flex flex-col items-start gap-1">
+          <span className="t-caption uppercase tracking-[0.08em] text-text-muted">{t("invoicing.history.balanceLabel")}</span>
+          <Amount value={money(owed, account.currencyCode)} size="hero" fit showSign={false} polarity="neutral" tabular />
+          <span className="t-label text-text-muted">{t("invoicing.history.balanceHint")}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="t-caption uppercase tracking-[0.08em] text-text-muted">{t("accountsPage.detail.transactionsTitle")}</span>
+          <PayableHistory liabilityId={account.id} currency={account.currencyCode} householdId={household.id} transactions={transactions} />
+        </div>
+        <PayLiabilityButton account={account} variant="primary" />
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingTop: 16, paddingBottom: 24 }}>
@@ -354,7 +380,10 @@ export function AccountDetailContent({ id }: { id: string }) {
                 key={tx.id}
                 icon={(category?.icon as IconName) ?? (tx.kind === "investing" ? "trend" : reconciliation ? "circle-half-tilt" : cardPayment ? "credit-card" : tx.kind === "transfer" ? "refresh" : "cart")}
                 merchant={
-                  category
+                  // Pasivo con el módulo apagado: la nota "Factura N" que escribió el cobro (sin código de facturación).
+                  isPayable && tx.invoiceId !== null && tx.note
+                    ? tx.note
+                    : category
                     ? categoryLabel(category)
                     : tx.kind === "investing"
                       ? (tx.note ?? t("transactions.list.investing"))
