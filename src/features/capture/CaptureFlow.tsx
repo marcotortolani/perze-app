@@ -41,7 +41,8 @@ import { recordCardOverrideAfterSave, undoCardOverrideAfterSave } from "./card-o
 import { useFrequentCategories } from "./use-frequent-categories";
 import { dedupeCategoriesByIdentity } from "@/lib/analytics/category-usage";
 import { lastUsedAccount } from "@/lib/analytics/account-usage";
-import { resolveTransferDefaults, sourcePickerAccounts } from "@/lib/analytics/transfer-suggestion";
+import { voiceCurrencyMatches } from "@/lib/reference/account-pickers";
+import { destinationPickerAccounts, resolveTransferDefaults, sourcePickerAccounts } from "@/lib/analytics/transfer-suggestion";
 import { currencyAfterAccountChange, currencyForAccount } from "./account-currency";
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
@@ -661,7 +662,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
       <AccountPickerSheet
         open={sheet === "counterAccount"}
         title={t("capture.accountPicker.destinationTitle")}
-        accounts={accounts.filter((a: AccountRow) => a.id !== draft.accountId)}
+        accounts={destinationPickerAccounts(accounts, draft.accountId)}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
         onSelect={(a) => {
@@ -709,7 +710,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
             // La moneda dicha por voz es una elección explícita: cambiar de
             // cuenta después no la pisa.
             currencyTouchedRef.current = true;
-            const matches = accounts.filter((a: AccountRow) => a.currencyCode === currencyCode);
+            const matches = voiceCurrencyMatches(accounts, currencyCode);
             if (matches.length === 1) {
               setField("accountId", matches[0]!.id);
               setField("currency", "");

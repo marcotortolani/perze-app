@@ -1,8 +1,21 @@
 import { add, money, type Money, zero } from "../money/money";
 import type { AccountKind } from "../db/schema";
 
-/** Único lugar que decide qué tipos de cuenta son pasivo — antes vivía duplicado, a mano, en `AccountsListContent.tsx`. */
-export const LIABILITY_ACCOUNT_KINDS: ReadonlySet<AccountKind> = new Set(["credit_card", "loan"]);
+/**
+ * Único lugar que decide qué tipos de cuenta son pasivo — antes vivía duplicado, a mano, en `AccountsListContent.tsx`.
+ * `payable` (pasivos de Facturación) es pasivo: sin saldo mínimo y suma a los pasivos del patrimonio.
+ */
+export const LIABILITY_ACCOUNT_KINDS: ReadonlySet<AccountKind> = new Set(["credit_card", "loan", "payable"]);
+
+/**
+ * ¿Se puede cargar un gasto, ingreso o transferencia a mano contra esta cuenta?
+ * Una `payable` la mueve solo Facturación (cobro y pago): no se ofrece en la
+ * captura, el carrusel del home ni las sugerencias. Las pantallas de Cuentas
+ * sí la siguen mostrando.
+ */
+export function isSpendableAccount(account: { kind: AccountKind }): boolean {
+  return account.kind !== "payable";
+}
 
 export interface NetWorthAccountInput {
   id: string;

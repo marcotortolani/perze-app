@@ -6,6 +6,28 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.54.1] — 2026-12-03
+
+### Cuentas a pagar fuera de la captura, el home y las sugerencias (#068, E7-2c)
+
+Las cuentas `payable` (pasivos de Facturación) solo las mueve Facturación: no se ofrecen para cargar a mano.
+Sin pantallas nuevas: sin `CHANGELOG-PUBLIC`.
+
+- **`isSpendableAccount`** (`balances.ts`): `kind !== 'payable'`. `LIABILITY_ACCOUNT_KINDS` suma `payable`
+  (sin saldo mínimo, cuenta como pasivo en el patrimonio); tarjeta y préstamo no cambian.
+- **Fuera de**: `rankAccountsByUsage` / `rankRecentAccountsByUsage`, `lastUsedAccount` (que además ignora los
+  movimientos con `invoiceId`), `AccountPickerSheet`, `DetailsSheet`, el destino de transferencia,
+  `transfer-suggestion` y el carrusel del home (`splitHomeAccounts`).
+- **Otros selectores** que ofrecerían una `payable`: cuenta del recurrente (y la de reserva), de la meta, del
+  import CSV, de liquidación de un trade, la cuenta vinculada de una deuda nueva, el pago "era un pago" de un
+  gasto y la elección de cuenta por voz.
+- Ronda 2: `cardPaymentSources` (pago de tarjeta), la cuenta vinculada de una deuda (alta y edición) y
+  `EditTransactionFlow` también la excluyen; `payDebt` y `addToDebt` la rechazan como cuenta de deuda (la paga
+  `payLiabilityAccount`, #071). Las listas de los selectores viven en `lib/reference/account-pickers.ts`, con tests.
+- Cuentas sigue mostrando la `payable`: ahí se ve el historial y se paga (#071).
+
+---
+
 ## [0.54.0] — 2026-12-03
 
 ### Facturación: cálculos, cobro, pasivos y guarda de movimientos generados (#067, E7-2b)

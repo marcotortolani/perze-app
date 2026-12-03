@@ -10,6 +10,7 @@ import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useInvalidateGoals } from "@/hooks/use-goals";
 import { useTransactions } from "@/hooks/use-transactions";
+import { goalAccountOptions } from "@/lib/reference/account-pickers";
 import { goalsRepo } from "@/lib/repos/goals-repo";
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
 import { computeThreeMonthCushion } from "@/lib/analytics/goal-projection";
@@ -147,7 +148,7 @@ export default function NewGoalPage() {
 
       <Sheet open={accountSheetOpen} title={t("goalsPage.chooseAccount")} onClose={() => setAccountSheetOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {accounts.filter((a) => a.archivedAt === null).map((a) => (
+          {goalAccountOptions(accounts).map((a) => (
             <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setAccountId(a.id); setAccountSheetOpen(false); }} />
           ))}
         </div>

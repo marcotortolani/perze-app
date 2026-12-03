@@ -157,6 +157,10 @@ describe("canMarkAsPayment", () => {
     expect(canMarkAsPayment(makeTx(), [cash, { ...card, archivedAt: "2026-01-01T00:00:00.000Z" }])).toBe(false);
   });
 
+  it("una payable no cuenta como destino de un pago", () => {
+    expect(canMarkAsPayment(makeTx(), [cash, { id: "pay", kind: "payable", archivedAt: null }])).toBe(false);
+  });
+
   it("la única pasiva no puede ser la cuenta de origen", () => {
     expect(canMarkAsPayment(makeTx({ accountId: "card" }), [card])).toBe(false);
   });

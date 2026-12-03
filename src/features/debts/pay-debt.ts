@@ -1,5 +1,5 @@
 import type { AccountRow, CategoryRow, HouseholdRow, TransactionRow } from "@/lib/db/schema";
-import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { isSpendableAccount, LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { convert, invertRate } from "@/lib/fx/rate";
 import { money } from "@/lib/money/money";
@@ -173,6 +173,8 @@ export async function payDebt(params: PayDebtParams): Promise<PayDebtResult> {
 
   // Invariantes de programación: la UI ya filtra esto.
   if (!LIABILITY_ACCOUNT_KINDS.has(debtAccount.kind)) throw new PayDebtError("debt account must be a liability account");
+  // Los pasivos de Facturación se pagan por `payLiabilityAccount` (#071), no por una deuda.
+  if (!isSpendableAccount(debtAccount)) throw new PayDebtError("debt account must not be a payable account");
   if (LIABILITY_ACCOUNT_KINDS.has(source.kind)) throw new PayDebtError("source must be a liquidity account");
   if (source.id === debtAccount.id) throw new PayDebtError("source and debt account must differ");
   if (principal <= 0n) throw new PayDebtError("principal must be positive");
@@ -278,6 +280,7 @@ export function planAddToDebt(input: AddToDebtInput): CaptureDraft {
 export async function addToDebt(params: AddToDebtInput & { household: HouseholdRow; userId: string }): Promise<TransactionRow> {
   const { household, userId, debtAccount, target, amount } = params;
   if (!LIABILITY_ACCOUNT_KINDS.has(debtAccount.kind)) throw new PayDebtError("debt account must be a liability account");
+  if (!isSpendableAccount(debtAccount)) throw new PayDebtError("debt account must not be a payable account");
   if (LIABILITY_ACCOUNT_KINDS.has(target.kind)) throw new PayDebtError("target must be a liquidity account");
   if (amount <= 0n) throw new PayDebtError("amount must be positive");
   return saveDraftAsTransaction({ draft: planAddToDebt(params), household, userId, account: debtAccount, counterAccount: target, numberLocale: numberLocaleForUiLocale(params.locale) });

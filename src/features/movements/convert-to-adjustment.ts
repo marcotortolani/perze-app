@@ -1,5 +1,5 @@
 import type { AccountRow, TransactionRow } from "@/lib/db/schema";
-import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { isSpendableAccount, LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 
 type ConvertibleFields = Pick<
   TransactionRow,
@@ -36,7 +36,7 @@ export function canConvertToAdjustment(tx: ConvertibleFields, hasChildren: boole
  */
 export function canMarkAsPayment(tx: Pick<TransactionRow, "kind" | "tradeId" | "accountId" | "deletedAt">, accounts: readonly Pick<AccountRow, "id" | "kind" | "archivedAt">[]): boolean {
   if (tx.deletedAt !== null || tx.kind !== "expense" || tx.tradeId !== null) return false;
-  return accounts.some((a) => a.archivedAt === null && a.id !== tx.accountId && LIABILITY_ACCOUNT_KINDS.has(a.kind));
+  return accounts.some((a) => a.archivedAt === null && a.id !== tx.accountId && LIABILITY_ACCOUNT_KINDS.has(a.kind) && isSpendableAccount(a));
 }
 
 type AdjustmentPatchFields = "kind" | "amount" | "amountBase" | "categoryId" | "payeeId" | "originalAmount" | "originalCurrency" | "originalRate" | "note";

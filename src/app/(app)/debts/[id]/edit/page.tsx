@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button, EmptyState, Input, ListRow, SegmentedControl, Sheet, Skeleton, Switch, usePageHeader } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
+import { debtLinkAccountOptions } from "@/lib/reference/account-pickers";
 import { useDebt, useDebtSchedule, useInvalidateDebt, useInvalidateDebts } from "@/hooks/use-debts";
 import { debtsRepo, type AmortizationSystem } from "@/lib/repos/debts-repo";
 import { decimalSeparatorForLocale, numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
@@ -179,7 +180,7 @@ export default function EditDebtPage({ params }: { params: Promise<{ id: string 
       <Sheet open={accountSheetOpen} title={t("goalsPage.chooseAccount")} onClose={() => setAccountSheetOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <ListRow label={t("debtsPage.noLinkedAccount")} onClick={() => { setAccountIdOverride(null); setAccountSheetOpen(false); }} />
-          {accounts.map((a) => (
+          {debtLinkAccountOptions(accounts, debt.kind === "installment_plan").map((a) => (
             <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setAccountIdOverride(a.id); setAccountSheetOpen(false); }} />
           ))}
         </div>

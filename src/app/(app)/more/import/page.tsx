@@ -8,6 +8,7 @@ import { Button, ColumnMappingRow, CsvPreviewTable, EmptyState, ListRow, Sheet, 
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { useAccounts, useInvalidateAccounts } from "@/hooks/use-accounts";
+import { importAccountOptions } from "@/lib/reference/account-pickers";
 import { useTransactions, useInvalidateAfterTransactionWrite } from "@/hooks/use-transactions";
 import { parseCsv } from "@/lib/import/csv-parser";
 import { applyColumnMapping, guessColumnMapping, type ColumnMapping, type ImportField, type ImportedRow } from "@/lib/import/column-mapping";
@@ -204,7 +205,7 @@ export default function ImportCsvPage() {
 
       <Sheet open={accountSheetOpen} title={t("goalsPage.chooseAccount")} onClose={() => setAccountSheetOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {accounts.map((a) => (
+          {importAccountOptions(accounts).map((a) => (
             <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setAccountId(a.id); setAccountSheetOpen(false); }} />
           ))}
         </div>

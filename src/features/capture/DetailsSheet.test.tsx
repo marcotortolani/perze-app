@@ -151,3 +151,11 @@ describe("DetailsSheet — otra fecha", () => {
     expect(document.activeElement).toBe(trigger);
   });
 });
+
+describe("DetailsSheet — cuentas payable (C02)", () => {
+  it("no ofrece una cuenta payable en el selector de cuenta", () => {
+    renderSheet([account({}), account({ id: "acc-pay", name: "Impuestos a pagar", kind: "payable" })]);
+    expect(screen.queryByText("Impuestos a pagar")).toBeNull();
+    expect(screen.getByText("Caja de ahorro")).toBeTruthy();
+  });
+});
