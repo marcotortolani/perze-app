@@ -65,7 +65,7 @@ export function TaxRatePicker({ value, onChange, customRates }: TaxRatePickerPro
         above={
           saved.length > 0 ? (
             <div role="radiogroup" aria-label={t("invoicing.form.taxRate.saved")} className="flex flex-col gap-1">
-              <span className="t-caption text-text-muted">{t("invoicing.form.taxRate.saved")}</span>
+              <span className="t-label text-text-muted">{t("invoicing.form.taxRate.saved")}</span>
               {saved.map((bps) => (
                 <SelectableRow key={bps} label={percent(bps)} selected={bps === value} onChange={() => choose(bps)} />
               ))}

@@ -135,7 +135,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
       <div ref={scrollerRef} className="scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
         {summary ? (
           <div className="flex shrink-0 flex-col items-center gap-1 text-center">
-            <span className="t-caption text-text-muted">{t("invoicing.list.pendingHero")}</span>
+            <span className="t-label text-text-muted">{t("invoicing.list.pendingHero")}</span>
             <Amount value={summary.hero} size="hero" fit showSign={false} polarity="neutral" />
             <span className="t-label text-text-secondary">{t("invoicing.list.pendingCount", { count: summary.count })}</span>
             {summary.others.length > 0 ? <span className="t-label text-text-secondary">{t("invoicing.list.pendingOthers", { amounts: list.format(summary.others.map(fmt)), count: summary.others.length })}</span> : null}
@@ -143,11 +143,11 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
           </div>
         ) : null}
 
-        {groups.drafts.length > 0 ? <SectionGroup label={t("invoicing.list.sections.drafts")} count={groups.drafts.length}>{groups.drafts.map((i) => row(i, draftMeta(i), i.netAmount))}</SectionGroup> : null}
-        {groups.pending.length > 0 ? <SectionGroup label={t("invoicing.list.sections.pending")} count={groups.pending.length}>{groups.pending.map((i) => row(i, pendingMeta(i), i.totalAmount))}</SectionGroup> : null}
+        {groups.drafts.length > 0 ? <SectionGroup headerLevel="label" label={t("invoicing.list.sections.drafts")} count={groups.drafts.length}>{groups.drafts.map((i) => row(i, draftMeta(i), i.netAmount))}</SectionGroup> : null}
+        {groups.pending.length > 0 ? <SectionGroup headerLevel="label" label={t("invoicing.list.sections.pending")} count={groups.pending.length}>{groups.pending.map((i) => row(i, pendingMeta(i), i.totalAmount))}</SectionGroup> : null}
 
         {liabilities.length > 0 ? (
-          <SectionGroup label={t("invoicing.list.sections.payable")} count={liabilities.length}>
+          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
             {liabilities.map((r) => (
               // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
               <div key={r.account.id} className="flex items-center gap-2">
@@ -163,7 +163,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
         ) : null}
 
         {groups.collected.length > 0 ? (
-          <SectionGroup
+          <SectionGroup headerLevel="label"
             label={t("invoicing.list.sections.collected")}
             count={groups.collected.length}
             {...(groups.collected.length > COLLECTED_PREVIEW && !showAllCollected ? { onSeeAll: () => setShowAllCollected(true), seeAllLabel: t("invoicing.list.seeAll") } : {})}
@@ -173,7 +173,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
         ) : null}
 
         {groups.voided.length > 0 ? (
-          <SectionGroup label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
+          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
             {showVoided ? groups.voided.map((i) => row(i, t("invoicing.list.voidedMeta", { client: clientName(i), date: i.issuedOn ? dayLabel(i.issuedOn) : "" }), i.totalAmount)) : null}
           </SectionGroup>
         ) : null}

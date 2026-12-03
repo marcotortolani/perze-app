@@ -177,9 +177,9 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 
 ### SectionGroup
 - **Existe para:** el header de grupo — label, contador y "ver todos" — con los hijos debajo. Es el patrón genérico "caption + hijos", renombrado desde `ResultGroup` (LIB-16).
-- **Props:** `label: string` · `count?: number` · `onSeeAll?: () => void` · `seeAllLabel?: string` (requerido con `onSeeAll`) · `children: ReactNode`.
+- **Props:** `label: string` · `count?: number` · `onSeeAll?: () => void` · `seeAllLabel?: string` (requerido con `onSeeAll`) · `headerLevel?: 'caption' | 'label'` (default `'caption'`: 11px en mayúsculas, `--text-muted`; `'label'`: 13px sin mayúsculas, `--text-secondary`, para pantallas con cifra héroe que ya usan sus 3 niveles — hoy solo la lista de Facturación, #079) · `children: ReactNode`.
 - **Estados:** con contador · con "ver todos" · ambos · ninguno.
-- **Tokens:** `--text-muted --primary-ink --font-sans`.
+- **Tokens:** `--text-muted --text-secondary --primary-ink --font-sans`.
 - **A11y:** el botón "ver todos" es un `button` real de 44px de alto efectivo (padding del layout, no del componente).
 - **Bloques:** B8 (búsqueda), D1 (secciones de lista de movimientos).
 - **Nota LIB-16 — por qué no se unificó con los otros cuatro:** el ítem original de deuda (§ 4.22) asumía que `AccountRow`, `RateRow`, `GroupCard`, `ResultGroup` y `ResolutionChain` eran "el mismo patrón". Una vez escritos, no lo son: `AccountRow` es `ListRow` + `Amount` compuestos; `RateRow` es una fila de par+fuente+antigüedad+cifra; `ResolutionChain` es una lista de pasos con uno activo; `GroupCard` es caption+resumen+cifra editable+acción (la composición específica de E8, no un contenedor de hijos). Solo `ResultGroup` era genuinamente "header de caption + hijos" — es la única que se renombra a `SectionGroup`. Forzar los otros cuatro dentro del mismo componente habría sido la abstracción prematura que el proyecto pide evitar; quedan como están, cada uno documentado por separado.

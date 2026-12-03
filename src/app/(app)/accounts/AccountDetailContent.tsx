@@ -224,12 +224,12 @@ export function AccountDetailContent({ id }: { id: string }) {
     return (
       <div className="flex flex-col gap-6 pb-6 pt-4">
         <div className="flex flex-col items-start gap-1">
-          <span className="t-caption text-text-muted">{credit > 0n ? t("invoicing.history.balanceLabelCredit") : t("invoicing.history.balanceLabel")}</span>
-          <Amount value={money(credit > 0n ? credit : owed, account.currencyCode)} size="hero" fit showSign={false} polarity="neutral" tabular />
+          <span className="t-label text-text-muted">{credit > 0n ? t("invoicing.history.balanceLabelCredit") : t("invoicing.history.balanceLabel")}</span>
+          <Amount value={money(credit > 0n ? credit : owed, account.currencyCode)} size="hero" fit showSign={false} polarity="neutral" />
           <span className="t-label text-text-muted">{credit > 0n ? t("invoicing.history.balanceHintCredit") : t("invoicing.history.balanceHint")}</span>
         </div>
         <div className="flex flex-col gap-1">
-          <span className="t-caption text-text-muted">{t("accountsPage.detail.transactionsTitle")}</span>
+          <span className="t-label text-text-muted">{t("accountsPage.detail.transactionsTitle")}</span>
           <PayableHistory liabilityId={account.id} currency={account.currencyCode} householdId={household.id} transactions={transactions} />
         </div>
         <PayLiabilityButton account={account} variant="primary" />

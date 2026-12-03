@@ -32,7 +32,7 @@ export function InvoiceSummary({ currency, netAmount, amounts, partnerName, plan
   const shared = partnerName !== null;
   return (
     <aside className="flex flex-col gap-2 rounded-card bg-surface-1 p-5" aria-label={t("invoicing.form.summary.title")}>
-      <span className="t-caption text-text-muted">{t("invoicing.form.summary.title")}</span>
+      <span className="t-label text-text-muted">{t("invoicing.form.summary.title")}</span>
       <Line label={t("invoicing.form.summary.net")} amount={netAmount} currency={currency} />
       <Line label={amounts.taxOverridden ? t("invoicing.form.summary.taxCorrected") : t("invoicing.form.summary.tax")} amount={amounts.taxAmount} currency={currency} />
       <Line label={t("invoicing.form.summary.total")} amount={amounts.totalAmount} currency={currency} emphasis />
