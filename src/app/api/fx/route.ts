@@ -151,13 +151,13 @@ export async function GET(request: Request) {
   // (`fxRepo.resolve` solo usa la respuesta si trae `provider`).
   let manualOverride: FxManualOverride | null = null;
   if (householdId && base !== quote) {
-    const { data } = await supabase.rpc("fx_override_rate" as never, {
+    const { data } = await supabase.rpc("fx_override_rate", {
       p_household_id: householdId,
       p_from: base,
       p_to: quote,
       p_day: date,
       p_scope: "all",
-    } as never);
+    });
 
     if (typeof data === "string" && data !== "") {
       manualOverride = { rate: parseRate(data), quoteKind: "custom" };

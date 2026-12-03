@@ -6,6 +6,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.52.1] — 2026-12-03
+
+### Tipos de Supabase regenerados tras aplicar E6 y E7
+
+- `database.types.ts` regenerado con `pnpm db:types` después de aplicar `20261202090000` (#018) y `20261203090000` (#065): suma `fx_overrides.scope`/`reason`, `fx_override_rate`, `invoices`, `invoice_partners` y `transactions.invoice_id`/`invoice_leg`.
+- `fx-overrides-repo.ts` y `/api/fx`: fuera la constante `SCOPE_COLUMN` y los casts provisorios de #018; los filtros usan `.eq("scope", ...)` tipado. Queda un solo cast justificado: `rate` viaja como texto para no perder precisión y los tipos generados lo declaran `number`.
+
 ## [0.52.0] — 2026-12-03
 
 ### Facturación: esquema de datos (#065, E7-1)
