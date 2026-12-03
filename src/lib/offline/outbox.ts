@@ -60,6 +60,10 @@ export const outbox = {
     payload: unknown;
     clientRev: number;
   }): Promise<number> {
+    // #052 — a propósito NO se descarta en demo: la marca de "base de demo" es un
+    // caché que puede quedar viejo, y descartar acá sería una pérdida silenciosa.
+    // El tick del sync limpia el outbox del demo con `clearDemoOutboxLeftovers`,
+    // que revalida dentro de su transacción.
     if (suppressed) return -1;
     const row: OutboxEntryRow = {
       ...entry,

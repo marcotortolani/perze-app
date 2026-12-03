@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { createClient } from "@/lib/supabase/client";
-import { isDemoModeActive } from "@/lib/demo/demo-mode";
+import { isLocalDemoData } from "@/lib/demo/demo-session";
 import { drainOutbox } from "./sync-worker";
 
 /** Hay un INSERT de la transacción todavía en la cola (cualquier estado): la fila no está (o no se sabe si está) en Supabase. */
@@ -29,7 +29,7 @@ async function hasPendingInsert(transactionId: string): Promise<boolean> {
  */
 export async function ensureTransactionOnServer(transactionId: string): Promise<boolean> {
   // Demo: 100% local, jamás se habla con Supabase.
-  if (isDemoModeActive()) return false;
+  if (isLocalDemoData()) return false;
   try {
     if (!(await hasPendingInsert(transactionId))) return true;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return false;

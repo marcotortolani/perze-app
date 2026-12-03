@@ -1,3 +1,4 @@
+import { ensureDemoDbFlag, isLocalDemoData } from "../demo/demo-session";
 import { createClient } from "../supabase/client";
 import { getDb } from "../db/client";
 import { withoutOutbox } from "./outbox";
@@ -688,6 +689,9 @@ export interface HydrateResult {
 }
 
 export async function hydrateFromRemote(options: HydrateOptions = {}): Promise<HydrateResult> {
+  // #052 (C02) — con datos de demo locales no hay servidor al que hidratar.
+  await ensureDemoDbFlag();
+  if (isLocalDemoData()) return { households: 0, transactions: 0, activeHouseholdId: null };
   const scopedId = options.householdId ?? null;
   const db = getDb();
   const supabase = createClient();

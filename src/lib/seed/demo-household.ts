@@ -1,3 +1,5 @@
+import { DEMO_STORE_PREFIX } from "../demo/demo-store";
+import { invalidateDemoDbFlag, refreshDemoDbFlag } from "../demo/demo-session";
 import { rateFromInteger } from "../fx/rate";
 import { accountsRepo } from "../repos/accounts-repo";
 import { categoriesRepo } from "../repos/categories-repo";
@@ -45,7 +47,7 @@ export async function seedDemoHousehold(): Promise<{ householdId: string }> {
   // B15 — el demo no debe intentar sincronizar nunca: `USER_ID` es un uuid
   // fijo que ninguna policy de RLS reconoce, así que cualquier enqueue acá
   // se quedaría en el outbox para siempre.
-  return withoutOutbox(async () => {
+  const seeded = await withoutOutbox(async () => {
     const household = await householdsRepo.create({
       name: "Mi hogar",
       baseCurrency: "UYU",
@@ -427,16 +429,21 @@ export async function seedDemoHousehold(): Promise<{ householdId: string }> {
 
     return { householdId: household.id };
   });
+  // #052 — recién ahora la base es "de demo": se marca para cortar la red.
+  await refreshDemoDbFlag();
+  return seeded;
 }
 
 /** Borra todo lo del household de demo (dev only) — útil para resetear /dev. */
 export async function clearHousehold(householdId: string): Promise<void> {
   const { getDb } = await import("../db/client");
   const db = getDb();
+  invalidateDemoDbFlag();
   await db.transaction(
     "rw",
-    [db.households, db.householdMembers, db.accounts, db.categories, db.payees, db.transactions],
+    [db.households, db.householdMembers, db.accounts, db.categories, db.payees, db.transactions, db.meta],
     async () => {
+      await db.meta.filter((m) => m.key.startsWith(DEMO_STORE_PREFIX)).delete();
       await db.transactions.where("householdId").equals(householdId).delete();
       await db.accounts.where("householdId").equals(householdId).delete();
       await db.categories.where("householdId").equals(householdId).delete();

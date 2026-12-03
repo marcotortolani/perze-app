@@ -13,6 +13,7 @@ import { instrumentsRepo } from "@/lib/repos/instruments-repo";
 import { findExistingInstrument } from "@/lib/investments/find-existing-instrument";
 import { assetClassLabelKey } from "@/lib/investments/asset-class-labels";
 import { useCurrencies } from "@/hooks/use-currencies";
+import { isLocalDemoData } from "@/lib/demo/demo-session";
 import type { InstrumentSearchResult } from "@/app/api/instruments/search/route";
 
 const FIXED_INCOME_CLASS_NAMES = new Set(["Bonos soberanos", "ONs", "Letras", "Plazo fijo"]);
@@ -65,6 +66,7 @@ export default function NewInstrumentPage({ params }: { params: Promise<{ portfo
       return;
     }
     const timeout = setTimeout(async () => {
+      if (isLocalDemoData()) return; // #052 — demo local: sin pedidos a `/api`
       setSearching(true);
       try {
         const res = await fetch(`/api/instruments/search?q=${encodeURIComponent(query.trim())}`);

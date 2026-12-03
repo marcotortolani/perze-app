@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { hasDemoCookieWithoutSession, isLocalDemoData, refreshDemoDbFlag } from "@/lib/demo/demo-session";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { pullFromRemote } from "./pull";
 import { invalidateAfterPull } from "./invalidate-after-pull";
@@ -31,9 +32,9 @@ export function useRealtimeSync(): void {
   useEffect(() => {
     if (!householdId) return;
 
-    const supabase = createClient();
     let cancelled = false;
     let channel: RealtimeChannel | null = null;
+    let supabase: ReturnType<typeof createClient> | null = null;
 
     function scheduleSync() {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -51,15 +52,22 @@ export function useRealtimeSync(): void {
       }, DEBOUNCE_MS);
     }
 
-    channel = supabase
-      .channel(`transactions:${householdId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `household_id=eq.${householdId}` }, scheduleSync)
-      .subscribe();
+    void (async () => {
+      // #052 — en demo local no se abre el websocket. La marca puede no estar
+      // calculada todavía en el primer montaje: se calcula antes de decidir.
+      if (hasDemoCookieWithoutSession()) await refreshDemoDbFlag();
+      if (cancelled || isLocalDemoData()) return;
+      supabase = createClient();
+      channel = supabase
+        .channel(`transactions:${householdId}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `household_id=eq.${householdId}` }, scheduleSync)
+        .subscribe();
+    })();
 
     return () => {
       cancelled = true;
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      if (channel) void supabase.removeChannel(channel);
+      if (channel && supabase) void supabase.removeChannel(channel);
     };
   }, [householdId, queryClient]);
 }

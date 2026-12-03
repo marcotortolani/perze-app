@@ -1,5 +1,6 @@
 import type { EntityTable } from "dexie";
 import { createClient } from "../supabase/client";
+import { ensureDemoDbFlag, isLocalDemoData } from "../demo/demo-session";
 import { getDb } from "../db/client";
 import { withSyncLock } from "./sync-mutex";
 import { fetchKeyset, fetchPaged, type KeysetCursor } from "./paging";
@@ -519,6 +520,9 @@ const PURGE_RECONCILED_RESULT: PullResult = {
   changedTables: 0,
 };
 
+/** Resultado de "no hice nada" (demo local): sin cambios, sin podas, no invalida cache. */
+const EMPTY_PULL_RESULT: PullResult = { ...PURGE_RECONCILED_RESULT, prunedTotal: 0 };
+
 /**
  * Pull incremental de `transactions` + refresh completo del resto — F1/F2
  * de `docs/plan-sync-incremental.md`. Siempre corre DESPUÉS de
@@ -534,7 +538,13 @@ const PURGE_RECONCILED_RESULT: PullResult = {
  * ya quedó vacío para este household y el watermark en cero, así que el
  * tick siguiente vuelve a traer lo que haya sobrevivido desde el principio.
  */
-export function pullFromRemote(householdId: string): Promise<PullResult> {
+export async function pullFromRemote(householdId: string): Promise<PullResult> {
+  // #052 (C02) — segunda barrera: con datos de demo locales no hay servidor, y
+  // una foto vacía sintética podaría filas locales. Vuelve sin tocar Dexie. La
+  // marca se calcula antes: un pull manual no debe recibir el `[]` de la guardia
+  // sin que esta barrera esté activa.
+  await ensureDemoDbFlag();
+  if (isLocalDemoData()) return EMPTY_PULL_RESULT;
   // Serializado con `drainOutbox` y con cualquier otro pull en vuelo — ver
   // `sync-mutex.ts` para el solapamiento concreto que esto evita.
   return withSyncLock(() => doPullFromRemote(householdId));

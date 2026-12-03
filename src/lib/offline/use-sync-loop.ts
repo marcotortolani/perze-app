@@ -11,7 +11,7 @@ import { invalidateAfterPull } from "./invalidate-after-pull";
 import { retryPendingPurgeFinish } from "@/lib/repos/purge-household-repo";
 import { processPendingCardLinks } from "@/features/cards/pending-card-links";
 import { processPendingDebtLinks } from "@/features/debts/pending-debt-links";
-import { isDemoModeActive } from "@/lib/demo/demo-mode";
+import { clearDemoOutboxLeftovers, hasDemoCookieWithoutSession, isLocalDemoData, refreshDemoDbFlag } from "@/lib/demo/demo-session";
 
 const POLL_INTERVAL_MS = 30_000;
 const CURRENT_HOUSEHOLD_META_KEY = "currentHouseholdId";
@@ -47,6 +47,15 @@ export function useSyncLoop(): void {
     async function tick() {
       if (cancelled) return;
       try {
+        // #052 — en demo no hay a dónde sincronizar: se limpian restos de un
+        // demo viejo y se sale sin drenar ni hacer pull. Solo con la señal fuerte.
+        if (hasDemoCookieWithoutSession()) {
+          await refreshDemoDbFlag();
+          if (isLocalDemoData()) {
+            await clearDemoOutboxLeftovers();
+            return;
+          }
+        }
         const online = typeof navigator === "undefined" || navigator.onLine;
         if (online) {
           const pending = await outbox.count();
@@ -66,8 +75,8 @@ export function useSyncLoop(): void {
           // subiera (FK a `transactions`): recién ahora, con el outbox
           // drenado, se pueden completar. Best-effort e idempotente; en demo
           // no hay servidor al que escribir.
-          if (!isDemoModeActive()) await processPendingCardLinks().catch(() => {});
-          if (!isDemoModeActive()) await processPendingDebtLinks().catch(() => {});
+          if (!isLocalDemoData()) await processPendingCardLinks().catch(() => {});
+          if (!isLocalDemoData()) await processPendingDebtLinks().catch(() => {});
 
           const householdId = (await getDb().meta.get(CURRENT_HOUSEHOLD_META_KEY))?.value as string | undefined;
           if (householdId) {

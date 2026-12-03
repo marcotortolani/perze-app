@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db/client";
 import { cardStatementsRepo } from "@/lib/repos/card-statements-repo";
 import { debtsRepo } from "@/lib/repos/debts-repo";
-import { isDemoModeActive } from "@/lib/demo/demo-mode";
+import { isLocalDemoData } from "@/lib/demo/demo-session";
 import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
 
 const KEY_PREFIX = "pendingCardLink:";
@@ -72,7 +72,7 @@ export async function completeCardLink(link: PendingCardLink): Promise<boolean> 
 export async function deferCardLink(link: PendingCardLink): Promise<void> {
   // En demo no hay servidor: el vínculo nunca se podría completar y quedaría
   // para siempre en `meta`.
-  if (isDemoModeActive()) return;
+  if (isLocalDemoData()) return;
   await savePendingCardLink(link);
 }
 
