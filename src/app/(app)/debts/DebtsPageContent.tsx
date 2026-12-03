@@ -1,5 +1,6 @@
 "use client";
 
+import { countMissingRate } from "@/lib/fx/missing-rate";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Amount, EmptyState, ErrorState, ListRow, NeedsFxBanner, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
@@ -59,7 +60,8 @@ export default function DebtsPageContent() {
     return <EmptyState message={t("debtsPage.empty")} actionLabel={t("debtsPage.newDebt")} onAction={() => router.push("/debts/new")} />;
   }
 
-  const needsFxCount = transactions.filter((tx) => tx.installmentGroupId !== null && tx.amountBase === null).length;
+  // #053: mismo criterio "sin cotización" que la lista y el Home.
+  const needsFxCount = countMissingRate(transactions.filter((tx) => tx.installmentGroupId !== null));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8, paddingBottom: 24 }}>

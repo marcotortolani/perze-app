@@ -1,6 +1,7 @@
 import { classifyCashFlow } from "@/lib/analytics/cash-flow";
+import type { MissingRateInput } from "@/lib/fx/missing-rate";
 
-export interface MoneyFlowTransaction {
+export interface MoneyFlowTransaction extends Pick<MissingRateInput, "fxRate" | "originalAmount" | "originalCurrency" | "originalRate"> {
   kind: "income" | "expense" | "transfer" | "adjustment" | "investing";
   accountId: string;
   categoryId: string | null;
@@ -62,18 +63,21 @@ export function computeMoneyFlow(
       continue;
     }
     if (tx.kind !== "income" && tx.kind !== "expense") continue;
-    if (tx.amountBase === null) {
+    // Mismo predicado que el resto de los agregados (#053): una captura sin
+    // tasa trae amountBase 0n, no null, y sumaría un flujo de cero.
+    const { bucket, magnitude } = classifyCashFlow(tx);
+    if (bucket === "needsFx") {
       excludedCount++;
       continue;
     }
     const categoryKey = tx.categoryId ?? "__none";
     if (tx.kind === "income") {
       const byAccount = incomeByCategory.get(categoryKey) ?? new Map<string, bigint>();
-      byAccount.set(tx.accountId, (byAccount.get(tx.accountId) ?? 0n) + tx.amountBase);
+      byAccount.set(tx.accountId, (byAccount.get(tx.accountId) ?? 0n) + magnitude);
       incomeByCategory.set(categoryKey, byAccount);
     } else {
       const byCategory = expenseByCategory.get(tx.accountId) ?? new Map<string, bigint>();
-      byCategory.set(categoryKey, (byCategory.get(categoryKey) ?? 0n) + tx.amountBase);
+      byCategory.set(categoryKey, (byCategory.get(categoryKey) ?? 0n) + magnitude);
       expenseByCategory.set(tx.accountId, byCategory);
     }
   }

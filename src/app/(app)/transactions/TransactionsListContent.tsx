@@ -301,10 +301,12 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   const baseCurrency = household?.baseCurrency ?? "UYU";
   let periodIncome = zero(baseCurrency);
   let periodExpense = zero(baseCurrency);
+  let periodExcluded = 0;
   for (const t of filtered) {
     const { bucket, magnitude } = classifyCashFlow(t);
     if (bucket === "inflow") periodIncome = add(periodIncome, money(magnitude, baseCurrency));
     else if (bucket === "outflow") periodExpense = add(periodExpense, money(magnitude, baseCurrency));
+    else if (bucket === "needsFx") periodExcluded += 1;
   }
   const periodBalance = subtract(periodIncome, periodExpense);
 
@@ -688,7 +690,13 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                 paddingInline: SELECTION_BLEED,
               }}
             >
-              <TransactionsSummaryStrip income={periodIncome} expense={periodExpense} balance={periodBalance} />
+              <TransactionsSummaryStrip
+                income={periodIncome}
+                expense={periodExpense}
+                balance={periodBalance}
+                excludedCount={periodExcluded}
+                onResolve={() => router.push("/accounts/resolve-fx")}
+              />
             </div>
 
             {/* El wrapper se renderiza SIEMPRE, con lista o vacío: es el nodo

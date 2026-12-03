@@ -76,3 +76,36 @@ describe("cashFlowNetBase", () => {
     expect(cashFlowNetBase({ kind: "expense", amountBase: null })).toBe(0n);
   });
 });
+
+describe("gasto capturado sin cotización (#053)", () => {
+  // amount queda en 0 como placeholder; el dato real vive en original_*.
+  const captured = {
+    kind: "expense" as const,
+    amountBase: 0n,
+    fxRate: 1_000_000_000_000n,
+    originalAmount: 18_000n,
+    originalCurrency: "ARS",
+    originalRate: null,
+  };
+
+  it("classifyCashFlow lo manda a needsFx aunque amountBase no sea null", () => {
+    expect(classifyCashFlow(captured)).toEqual({ bucket: "needsFx", magnitude: 0n });
+  });
+
+  it("classifyConsumption también", () => {
+    expect(classifyConsumption(captured).bucket).toBe("needsFx");
+  });
+
+  it("fxRate null cuenta como sin cotización", () => {
+    expect(classifyCashFlow({ kind: "income", amountBase: 5n, fxRate: null }).bucket).toBe("needsFx");
+  });
+
+  it("transferencias y ajustes siguen estructurales", () => {
+    expect(classifyCashFlow({ ...captured, kind: "transfer" }).bucket).toBe("structural");
+    expect(classifyCashFlow({ ...captured, kind: "adjustment" }).bucket).toBe("structural");
+  });
+
+  it("con tasa de captura resuelta sigue siendo flujo normal", () => {
+    expect(classifyCashFlow({ ...captured, originalRate: 1_000n, amountBase: 400n })).toEqual({ bucket: "outflow", magnitude: 400n });
+  });
+});

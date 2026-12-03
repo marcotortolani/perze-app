@@ -1,3 +1,4 @@
+import type { MissingRateInput } from "@/lib/fx/missing-rate";
 import { getCategoryAndDescendantIds } from "@/lib/categories/category-descendants";
 import { classifyConsumption } from "@/lib/analytics/cash-flow";
 import type { CategoryRow } from "@/lib/db/schema";
@@ -15,7 +16,7 @@ export interface BudgetProgressInput {
   amountLimit: bigint;
 }
 
-export interface BudgetTransactionInput {
+export interface BudgetTransactionInput extends Pick<MissingRateInput, "fxRate" | "originalAmount" | "originalCurrency" | "originalRate"> {
   kind: "expense" | "income" | "transfer" | "adjustment" | "investing";
   categoryId: string | null;
   amountBase: bigint | null;

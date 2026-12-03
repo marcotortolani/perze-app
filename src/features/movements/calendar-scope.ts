@@ -203,7 +203,7 @@ export function noonUtc(day: string): Date {
  * sumarlo como cero pintaría un día más claro de lo que es (`CLAUDE.md` §
  * `needs_fx`). El conteo excluido lo declara el `NeedsFxBanner` de la lista.
  */
-export function expenseTotalsByDay(transactions: Pick<TransactionRecord, "kind" | "amountBase" | "occurredAt">[]): Map<string, bigint> {
+export function expenseTotalsByDay(transactions: (Pick<TransactionRecord, "kind" | "amountBase" | "occurredAt"> & Partial<Pick<TransactionRecord, "fxRate" | "originalAmount" | "originalCurrency" | "originalRate">>)[]): Map<string, bigint> {
   const totals = new Map<string, bigint>();
   for (const tx of transactions) {
     const { bucket, magnitude } = classifyConsumption(tx);

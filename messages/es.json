@@ -110,6 +110,7 @@
   },
   "needsFxBanner": {
    "message": "{count, plural, one {# movimiento sin cotización} other {# movimientos sin cotización}}",
+   "messageExcluded": "{count, plural, one {# sin cotización, fuera del total} other {# sin cotización, fuera del total}}",
    "resolve": "Resolver"
   },
   "transactionRow": {

@@ -1,5 +1,6 @@
 "use client";
 
+import { countMissingRate } from "@/lib/fx/missing-rate";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -75,7 +76,8 @@ export default function AnalyticsPage() {
   const closedPeriods = closedPeriodsCount(firstOccurredAt, household.periodStartDay || 1, now);
   const daysUntilClose = daysUntilPeriodCloses(household.periodStartDay || 1, now);
 
-  const needsFxCount = transactions.filter((tx) => tx.kind !== "transfer" && tx.amountBase === null).length;
+  // #053: mismo criterio "sin cotización" que la lista y el Home.
+  const needsFxCount = countMissingRate(transactions);
 
   const hasClosedPeriod = closedPeriods > 0;
   const { start: prevStart, end: prevEnd } = previousClosedPeriodBounds(household.periodStartDay || 1, now);

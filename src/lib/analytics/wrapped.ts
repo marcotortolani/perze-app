@@ -1,3 +1,4 @@
+import type { MissingRateInput } from "@/lib/fx/missing-rate";
 import { classifyCashFlow } from "./cash-flow";
 
 /**
@@ -11,7 +12,7 @@ import { classifyCashFlow } from "./cash-flow";
  * a `kind === "expense"`, un trade no tiene payee.
  */
 
-export interface WrappedTransactionInput {
+export interface WrappedTransactionInput extends Pick<MissingRateInput, "fxRate" | "originalAmount" | "originalCurrency" | "originalRate"> {
   kind: "expense" | "income" | "transfer" | "adjustment" | "investing";
   occurredAt: string;
   amountBase: bigint | null;

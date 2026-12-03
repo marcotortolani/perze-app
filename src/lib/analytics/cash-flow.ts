@@ -1,4 +1,4 @@
-import type { TransactionKind } from "@/lib/db/schema";
+import { isMissingRate, type MissingRateInput } from "@/lib/fx/missing-rate";
 
 /**
  * El único lugar donde `kind` se traduce a "esto es plata que entra/sale" —
@@ -20,10 +20,7 @@ import type { TransactionKind } from "@/lib/db/schema";
 
 export type CashFlowBucket = "inflow" | "outflow" | "structural" | "needsFx";
 
-export interface CashFlowInput {
-  kind: TransactionKind;
-  amountBase: bigint | null;
-}
+export type CashFlowInput = MissingRateInput;
 
 export interface CashFlowClass {
   bucket: CashFlowBucket;
@@ -38,7 +35,11 @@ function classify(tx: CashFlowInput, investingCounts: boolean): CashFlowClass {
   // sin cotización no debe inflar el conteo de excluidos de nadie.
   if (tx.kind === "transfer" || tx.kind === "adjustment") return STRUCTURAL;
 
-  if (tx.amountBase === null) return { bucket: "needsFx", magnitude: 0n };
+  // Predicado compartido con la fila (#053): cubre amountBase null, fxRate null
+  // y la captura sin tasa (amount 0 de placeholder con original_* presente).
+  // `|| amountBase === null` es redundante en runtime (isMissingRate ya lo cubre),
+  // pero TypeScript no lo infiere: sirve para refinar `amountBase` a bigint abajo.
+  if (isMissingRate(tx) || tx.amountBase === null) return { bucket: "needsFx", magnitude: 0n };
 
   if (tx.kind === "expense") return { bucket: "outflow", magnitude: tx.amountBase };
   if (tx.kind === "income") return { bucket: "inflow", magnitude: tx.amountBase };

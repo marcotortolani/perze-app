@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.9 — 2 de diciembre de 2026
+
+- Los gastos sin cotización quedan fuera de los totales en todas las pantallas, y te avisamos cuántos son para que los resuelvas.
+
 ## 0.50.8 — 2 de diciembre de 2026
 
 - Las cuotas de una tarjeta en otra moneda se suman en la moneda de la tarjeta, convertidas con la cotización del día.

@@ -172,3 +172,20 @@ describe("comparePeriods", () => {
     expect(result.expensePct).toBeCloseTo(-20);
   });
 });
+
+describe("captura sin tasa en el período (#053)", () => {
+  const captured = { amountBase: 0n, originalAmount: 18_000n, originalCurrency: "ARS", originalRate: null, occurredAt: "2026-07-10" };
+
+  it("summarizePeriod la excluye y la cuenta", () => {
+    const r = summarizePeriod([{ ...captured, kind: "expense" }, { kind: "expense", amountBase: 1000n, occurredAt: "2026-07-11" }], from, to);
+    expect(r.expenseTotal).toBe(1000n);
+    expect(r.outflowTotal).toBe(1000n);
+    expect(r.excludedCount).toBe(1);
+  });
+
+  it("expenseByCategory la excluye y la cuenta", () => {
+    const r = expenseByCategory([{ ...captured, kind: "expense", categoryId: "food" }], from, to);
+    expect(r.excludedCount).toBe(1);
+    expect(r.categories).toEqual([]);
+  });
+});

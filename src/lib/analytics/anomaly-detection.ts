@@ -1,3 +1,4 @@
+import { isMissingRate } from "@/lib/fx/missing-rate";
 /**
  * Detección de anomalías (auditoría técnica 16-ago-2026, gap declarado):
  * marca un MOVIMIENTO INDIVIDUAL atípico dentro de su categoría — no una
@@ -18,6 +19,10 @@ export interface DetectableTransaction {
   kind: string;
   /** `null` = needs_fx — se excluye del cálculo y se cuenta, nunca se trata como 0 (CLAUDE.md § needs_fx). */
   amountBase: bigint | null;
+  fxRate?: bigint | null;
+  originalAmount?: bigint | null;
+  originalCurrency?: string | null;
+  originalRate?: bigint | null;
   categoryId: string | null;
   deletedAt: string | null;
   status: string;
@@ -79,7 +84,8 @@ export function detectAnomalies(transactions: readonly DetectableTransaction[]):
     if (tx.deletedAt !== null || tx.status === "void") continue;
     if (tx.kind !== "expense") continue;
     if (!tx.categoryId) continue;
-    if (tx.amountBase === null) {
+    // `kind` acá es string (ya filtrado a "expense"); el predicado compartido lo pide tipado.
+    if (tx.amountBase === null || isMissingRate({ ...tx, kind: "expense" })) {
       excludedCount += 1;
       continue;
     }

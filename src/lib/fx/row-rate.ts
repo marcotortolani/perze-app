@@ -1,5 +1,6 @@
 import { money, type Money } from "@/lib/money/money";
 import { classifyCashFlow } from "@/lib/analytics/cash-flow";
+import { hasMissingCaptureRate, isMissingRate } from "@/lib/fx/missing-rate";
 import type { TransactionRow } from "@/lib/db/schema";
 
 export type RowRateInput = Pick<
@@ -27,11 +28,9 @@ export interface RowRateDisplay {
  * en `classifyCashFlow` (no son `needs_fx`).
  */
 export function rowRateDisplay(tx: RowRateInput, value: Money): RowRateDisplay {
-  if (tx.kind === "transfer" || tx.kind === "adjustment") return { value, noRate: false };
+  if (!isMissingRate(tx)) return { value, noRate: false };
 
-  const missingCaptureRate = tx.originalRate === null && tx.originalAmount !== null && tx.originalCurrency !== null;
-  const noRate = missingCaptureRate || tx.fxRate === null || tx.amountBase === null;
-  if (!noRate) return { value, noRate: false };
+  const missingCaptureRate = hasMissingCaptureRate(tx);
 
   if (missingCaptureRate && tx.originalAmount !== null && tx.originalCurrency !== null) {
     const signed = tx.kind === "expense" ? -tx.originalAmount : tx.originalAmount;

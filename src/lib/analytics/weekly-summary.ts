@@ -1,3 +1,4 @@
+import type { MissingRateInput } from "@/lib/fx/missing-rate";
 import { classifyCashFlow } from "./cash-flow";
 
 /**
@@ -6,7 +7,7 @@ import { classifyCashFlow } from "./cash-flow";
  * más compras de instrumentos, una venta no la reduce (`cash-flow.ts`).
  */
 
-export interface WeeklyTransactionInput {
+export interface WeeklyTransactionInput extends Pick<MissingRateInput, "fxRate" | "originalAmount" | "originalCurrency" | "originalRate"> {
   kind: "expense" | "income" | "transfer" | "adjustment" | "investing";
   occurredAt: string;
   amountBase: bigint | null;

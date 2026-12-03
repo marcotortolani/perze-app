@@ -14,6 +14,11 @@ export interface NeedsFxBannerProps {
    */
   count: number;
   onResolve?: (() => void) | undefined;
+  /**
+   * `"excluded"`: el copy aclara que los movimientos quedaron fuera del total
+   * ("N sin cotización, fuera del total"). Para resúmenes con totales visibles.
+   */
+  variant?: "default" | "excluded" | undefined;
   style?: CSSProperties | undefined;
 }
 
@@ -31,7 +36,7 @@ export interface NeedsFxBannerProps {
  * mantiene el nodo montado durante la transición de salida — acá solo hace
  * falta decirle `show={count > 0}` y dejar que decida.
  */
-export function NeedsFxBanner({ count, onResolve, style }: NeedsFxBannerProps) {
+export function NeedsFxBanner({ count, onResolve, variant = "default", style }: NeedsFxBannerProps) {
   const t = useTranslations();
   return (
     <AnimatedBanner show={count > 0}>
@@ -54,7 +59,7 @@ export function NeedsFxBanner({ count, onResolve, style }: NeedsFxBannerProps) {
         }}
       >
         <Icon name="alert" size={15} strokeWidth={2} color="var(--warning)" />
-        <span>{t("ds.needsFxBanner.message", { count })}</span>
+        <span>{t(variant === "excluded" ? "ds.needsFxBanner.messageExcluded" : "ds.needsFxBanner.message", { count })}</span>
         {onResolve ? (
           <button
             type="button"
