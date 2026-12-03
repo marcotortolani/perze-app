@@ -1,13 +1,13 @@
 import type { CategoryRow, HouseholdRow } from "@/lib/db/schema";
 import { categoriesRepo } from "@/lib/repos/categories-repo";
 import { buildNewCategoryInput, findExistingCategoryByName } from "@/features/capture/create-category";
-import es from "../../../messages/es.json";
-import en from "../../../messages/en.json";
-import pt from "../../../messages/pt.json";
-
 // El household pudo crearla en otro idioma de la UI: se busca por los tres
 // nombres localizados para no duplicar "Intereses" / "Interest" / "Juros".
-const ALL_LABELS: readonly string[] = [es, en, pt].map((m) => m.debtPayment.interestCategoryName);
+// #075: constante a mano, no un import de `messages/*.json` (arrastraba los tres
+// catálogos enteros, ~100 KB gz, al chunk de Deudas). `interest-category.test.ts`
+// verifica que coincide con los JSON.
+export const INTEREST_CATEGORY_LABELS: readonly string[] = ["Intereses", "Interest", "Juros"];
+const ALL_LABELS = INTEREST_CATEGORY_LABELS;
 
 /**
  * Categoría de gasto "Intereses": se busca por nombre (sin acentos ni
