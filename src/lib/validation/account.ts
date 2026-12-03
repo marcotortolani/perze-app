@@ -1,7 +1,11 @@
 import * as z from "zod";
 import { visibilitySchema } from "./transaction";
 
-/** Los nueve tipos de cuenta, lista canónica — `docs/00-producto.md` § 3.1. */
+/**
+ * Los tipos de cuenta, lista canónica — `docs/00-producto.md` § 3.1. `payable` lo crea
+ * `invoicesRepo` (pasivos de Facturación) y la valida acá; el formulario de usuario no lo
+ * ofrece (C17).
+ */
 export const accountKindSchema = z.enum([
   "cash",
   "checking",
@@ -11,6 +15,7 @@ export const accountKindSchema = z.enum([
   "broker",
   "loan",
   "receivable",
+  "payable",
   "other",
 ]);
 

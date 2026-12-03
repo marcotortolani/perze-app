@@ -51,6 +51,8 @@ export function fromServerTransaction(server: Record<string, unknown>): Transact
     clientRev: server.client_rev as number,
     source: server.source as TransactionRow["source"],
     tradeId: server.trade_id as string | null,
+    invoiceId: (server.invoice_id as string | null | undefined) ?? null,
+    invoiceLeg: (server.invoice_leg as TransactionRow["invoiceLeg"] | undefined) ?? null,
     syncState: "ok",
     syncError: null,
   };

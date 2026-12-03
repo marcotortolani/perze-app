@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDbForTests } from "../db/client";
-import type { AccountRow, CategoryRow, HouseholdMemberRow, TagRow, TradeRow, TransactionRow } from "../db/schema";
+import type { AccountRow, CategoryRow, HouseholdMemberRow, InvoiceRow, TagRow, TradeRow, TransactionRow } from "../db/schema";
 import { outbox } from "./outbox";
 import { transactionsRepo } from "../repos/transactions-repo";
 import { conflictsRepo } from "../repos/conflicts-repo";
@@ -184,6 +184,8 @@ function localTx(id: string, updatedAt: string, note: string): TransactionRow {
     installmentNumber: null,
     installmentTotal: null,
     tradeId: null,
+    invoiceId: null,
+    invoiceLeg: null,
     createdAt: updatedAt,
     updatedAt,
     deletedAt: null,
@@ -342,6 +344,34 @@ const EMPTY_TABLES = {
   rules: [],
   transactions: [],
 };
+
+function rawInvoiceRow(id: string): InvoiceRow {
+  return {
+    id,
+    householdId: HOUSEHOLD_ID,
+    status: "issued",
+    number: id,
+    clientTagId: null,
+    issuedOn: "2026-12-03",
+    accountId: "acc-1",
+    currencyCode: "UYU",
+    netAmount: 100_000n,
+    taxRateBps: 2200,
+    taxAmount: 22_000n,
+    taxOverridden: false,
+    totalAmount: 122_000n,
+    partnerId: null,
+    partnerShareBps: null,
+    partnerAmount: null,
+    note: null,
+    collectedAt: null,
+    createdBy: "u1",
+    createdAt: "2026-12-01T12:00:00.000Z",
+    updatedAt: "2026-12-01T12:00:00.000Z",
+    deletedAt: null,
+    clientRev: 1,
+  };
+}
 
 describe("pullFromRemote", () => {
   beforeEach(() => {
@@ -591,6 +621,75 @@ describe("pullFromRemote", () => {
     await pullFromRemote(HOUSEHOLD_ID);
 
     expect((await getDb().categories.get("cat-1"))?.name).toBe("Nombre local recién tipeado");
+  });
+
+  it("Facturación (C01) — no baja facturas ni socios con deleted_at, y poda los que ya estaban locales", async () => {
+    const rawInvoice = (id: string, overrides: Partial<Record<string, unknown>> = {}) => ({
+      id,
+      household_id: HOUSEHOLD_ID,
+      status: "issued",
+      number: id,
+      client_tag_id: null,
+      issued_on: "2026-12-03",
+      account_id: "acc-1",
+      currency_code: "UYU",
+      net_amount: "100000",
+      tax_rate_bps: 2200,
+      tax_amount: "22000",
+      tax_overridden: false,
+      total_amount: "122000",
+      partner_id: null,
+      partner_share_bps: null,
+      partner_amount: null,
+      note: null,
+      collected_at: null,
+      created_by: "u1",
+      created_at: "2026-12-03T12:00:00.000Z",
+      updated_at: "2026-12-03T12:00:00.000Z",
+      deleted_at: null,
+      client_rev: 1,
+      ...overrides,
+    });
+    const rawPartner = (id: string, deleted_at: string | null) => ({
+      id,
+      household_id: HOUSEHOLD_ID,
+      name: id,
+      default_share_bps: 5000,
+      archived_at: null,
+      created_by: "u1",
+      created_at: "2026-12-03T12:00:00.000Z",
+      updated_at: "2026-12-03T12:00:00.000Z",
+      deleted_at,
+      client_rev: 1,
+    });
+    // Estaba local de un pull anterior y entre tanto otro dispositivo la anuló (soft delete).
+    await getDb().invoices.add({ ...(rawInvoiceRow("inv-borrada")) });
+
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      invoices: [rawInvoice("inv-viva"), rawInvoice("inv-borrada", { deleted_at: "2026-12-03T13:00:00.000Z" })],
+      invoice_partners: [rawPartner("socio-vivo", null), rawPartner("socio-borrado", "2026-12-03T13:00:00.000Z")],
+    });
+    const result = await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().invoices.toArray()).map((i) => i.id)).toEqual(["inv-viva"]);
+    expect((await getDb().invoices.get("inv-viva"))?.totalAmount).toBe(122_000n);
+    expect((await getDb().invoicePartners.toArray()).map((p) => p.id)).toEqual(["socio-vivo"]);
+    expect(result.invoices).toBe(1);
+    expect(result.invoicePartners).toBe(1);
+    expect(result.prunedTotal).toBeGreaterThanOrEqual(1);
+  });
+
+  it("Facturación — una factura con entrada en el outbox no se pisa con la versión del servidor", async () => {
+    await getDb().invoices.add({ ...rawInvoiceRow("inv-1"), note: "nota local recién tipeada" });
+    await outbox.enqueue({ table: "invoices", op: "update", entityId: "inv-1", payload: {}, clientRev: 2 });
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      invoices: [{ id: "inv-1", household_id: HOUSEHOLD_ID, status: "issued", note: "vieja", tax_overridden: false, created_by: "u1", created_at: "x", updated_at: "x", deleted_at: null, client_rev: 1 }],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().invoices.get("inv-1"))?.note).toBe("nota local recién tipeada");
   });
 
   it("TEC-09: un trade con edición pendiente en el outbox no se pisa; uno sin pendiente sí se actualiza", async () => {

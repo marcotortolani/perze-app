@@ -45,3 +45,64 @@ describe("sync-config — round-trip de rates (A1)", () => {
     expect(asNumeric).not.toBeCloseTo(1050e12, 6);
   });
 });
+
+describe("sync-config — Facturación (#066)", () => {
+  const invoiceRow = {
+    id: "inv-1",
+    householdId: "hh-1",
+    status: "issued",
+    number: "A-1",
+    clientTagId: null,
+    issuedOn: "2026-12-03",
+    accountId: "acc-1",
+    currencyCode: "UYU",
+    netAmount: 100_000n,
+    taxRateBps: 2200,
+    taxAmount: 22_000n,
+    taxOverridden: false,
+    totalAmount: 122_000n,
+    partnerId: null,
+    partnerShareBps: null,
+    partnerAmount: null,
+    note: null,
+    collectedAt: null,
+    createdBy: "u1",
+    createdAt: "2026-12-03T12:00:00.000Z",
+    updatedAt: "2026-12-03T12:00:00.000Z",
+    deletedAt: null,
+    clientRev: 2,
+  };
+
+  it("invoices y invoice_partners llevan client_rev y son conflictSensitive", () => {
+    expect(SYNC_TABLES.invoices).toMatchObject({ supabaseTable: "invoices", deletedAtColumn: "deleted_at", conflictSensitive: true });
+    expect(SYNC_TABLES.invoice_partners).toMatchObject({ supabaseTable: "invoice_partners", deletedAtColumn: "deleted_at", conflictSensitive: true });
+    expect(SYNC_TABLES.invoices!.toRow(invoiceRow).client_rev).toBe(2);
+    expect(SYNC_TABLES.invoice_partners!.toRow({ id: "p-1", clientRev: 4 }).client_rev).toBe(4);
+  });
+
+  it("invoices serializa los montos bigint como string y deja null el socio en blanco", () => {
+    const row = SYNC_TABLES.invoices!.toRow(invoiceRow);
+    expect(row.net_amount).toBe("100000");
+    expect(row.tax_amount).toBe("22000");
+    expect(row.total_amount).toBe("122000");
+    expect(row.partner_amount).toBeNull();
+    expect(row.tax_overridden).toBe(false);
+  });
+
+  it("un borrador sin neto manda null, no 0", () => {
+    const row = SYNC_TABLES.invoices!.toRow({ ...invoiceRow, status: "draft", netAmount: null, taxAmount: null, totalAmount: null });
+    expect(row.net_amount).toBeNull();
+    expect(row.total_amount).toBeNull();
+  });
+
+  it("invoice_partners mapea la participación por defecto en bps", () => {
+    const row = SYNC_TABLES.invoice_partners!.toRow({ id: "p-1", householdId: "hh-1", name: "Socio", defaultShareBps: 5000, archivedAt: null, clientRev: 1 });
+    expect(row).toMatchObject({ id: "p-1", household_id: "hh-1", name: "Socio", default_share_bps: 5000, archived_at: null });
+  });
+
+  it("transactions manda invoice_id e invoice_leg (null en un movimiento común)", () => {
+    const toRow = SYNC_TABLES.transactions!.toRow;
+    expect(toRow({ invoiceId: "inv-1", invoiceLeg: "tax" })).toMatchObject({ invoice_id: "inv-1", invoice_leg: "tax" });
+    expect(toRow({ invoiceId: null, invoiceLeg: null })).toMatchObject({ invoice_id: null, invoice_leg: null });
+  });
+});

@@ -32,6 +32,7 @@ const KIND_ICON: Record<AccountKind, IconName> = {
   broker: "trend",
   loan: "handshake",
   receivable: "receipt",
+  payable: "receipt",
   other: "more",
 };
 

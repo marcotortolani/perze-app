@@ -6,6 +6,56 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.53.0] — 2026-12-03
+
+### Facturación: tipos, Dexie v14 y sync de facturas y socios (#066, E7-2a)
+
+Solo capa de datos y sync: no hay pantallas ni lógica de cobro (E7-2b/2c/3 en
+adelante), así que sin `CHANGELOG-PUBLIC`.
+
+- **Tipos** (`db/schema.ts`): `EnabledModule` suma `invoicing`, `AccountKind` suma
+  `payable`, filas `InvoiceRow` e `InvoicePartnerRow` (montos `bigint`, nulables
+  en borrador) y `TransactionRow.invoiceId`/`invoiceLeg`. `NewTransactionInput`
+  los deja opcionales (default `null`), igual que `tradeId`.
+- **Dexie v14** (`db/client.ts`): tablas `invoices` e `invoicePartners` y el índice
+  `transactions.invoiceId`. El upgrade backfillea `invoiceId`/`invoiceLeg` a `null`
+  en las transacciones existentes; no se pierde nada.
+- **Sync**: `invoices` e `invoice_partners` en `SYNC_TABLES` con `client_rev` y
+  `conflictSensitive`; `transactions` manda `invoice_id`/`invoice_leg`. Columnas en
+  `sync-columns.ts` (montos como `::text`) y mapeos `invoiceFromRow`/
+  `invoicePartnerFromRow` en `hydrate.ts`.
+- **Pull** (`pull.ts`): refresh completo de las dos tablas filtrando
+  `deleted_at IS NULL` (C01: el SELECT de RLS no lo filtra); lo anulado en otro
+  dispositivo se poda de Dexie. `PullResult` suma `invoices` e `invoicePartners`.
+- **`sync-worker.ts`**: 23505 al insertar una pata de factura (C03, antes de la rama
+  de recurrentes). Misma fila ya subida: éxito. La pata viva del servidor es una que
+  este dispositivo soft-borró y tiene pendiente (deshacer + volver a cobrar): no
+  descarta, reintenta. Si no, otro dispositivo cobró primero: descarta la pata local
+  con sus tags y entradas de outbox, y el patch de la factura cae en el flujo de
+  conflicto existente. Además, un 42501 de una pata cuya factura todavía no está en el
+  servidor es transitorio (reintenta con backoff); con la factura ya en el servidor
+  se propaga el error real.
+- **Endurecido tras QA**: el descarte de la pata solo corre si el 23505 es del índice
+  `transactions_invoice_leg_uniq` (otro constraint reintenta con el error original). El
+  borrado pendiente solo cuenta si es un `update`/`delete` que soft-borra la pata del
+  servidor: `pending`/`failed` reintenta; `dead`/`conflict` nunca va a subir, así que la
+  pata nueva no se descarta y queda en `conflict` (visible, con la pata del servidor como
+  versión remota). El error de espera por factura ausente incluye el `code` y el
+  `message` del 42501.
+- **Purga y demo**: `wipeLocalHouseholdData` y `clearHousehold` vacían las dos tablas
+  (y sus entradas de outbox/conflictos).
+- **Cuenta `payable`**: `accountKindSchema` la acepta (la crea `invoicesRepo`); el
+  formulario de usuario no la ofrece (su lista de tipos es explícita, y el
+  `onboarding-store` tampoco). `ACCOUNT_KIND_MESSAGE_KEY`, `ACCOUNT_KIND_ICON`,
+  `ACCOUNT_KIND_LABEL` y `reference.accountKind.payable` en ES/EN/PT.
+- **Módulos**: `more/modules` y `module-layouts.test` tipan con
+  `Exclude<EnabledModule, "invoicing">` hasta que E7-6 sume la pantalla del módulo.
+- **Tests**: `sync-worker-invoicing.test.ts` (servidor en memoria con el índice único
+  de pata viva y el 42501/23503 de `tx_insert`: convergencia con el pasivo fallando una
+  vez, factura rechazada, doble cobro, deshacer + recobrar, pata antes que factura) y
+  casos nuevos en `sync-config`, `pull`, `client` (v14), `purge-household-local` y
+  `validation/account`.
+
 ## [0.52.1] — 2026-12-03
 
 ### Tipos de Supabase regenerados tras aplicar E6 y E7

@@ -40,4 +40,10 @@ export const TRADES_COLUMNS =
   "id, portfolio_id, instrument_id, created_by, kind, executed_at, quantity, price, currency_code, gross_amount::text, net_amount::text, settlement_account_id, fx_rate::text, fx_source, fx_resolved_at, amount_base::text, note, created_at, deleted_at, client_rev";
 
 export const TRANSACTIONS_COLUMNS =
-  "id, household_id, created_by, kind, occurred_at, account_id, counter_account_id, amount::text, currency_code, original_amount::text, original_currency, original_rate::text, fx_rate::text, fx_source, fx_provider, fx_quote_kind, fx_resolved_at, amount_base::text, counter_amount::text, counter_currency_code, counter_fx_rate::text, category_id, payee_id, note, attachments, location, status, visibility, recurring_id, recurring_occurrence_date, installment_group_id, installment_number, installment_total, created_at, updated_at, deleted_at, client_rev, source, trade_id";
+  "id, household_id, created_by, kind, occurred_at, account_id, counter_account_id, amount::text, currency_code, original_amount::text, original_currency, original_rate::text, fx_rate::text, fx_source, fx_provider, fx_quote_kind, fx_resolved_at, amount_base::text, counter_amount::text, counter_currency_code, counter_fx_rate::text, category_id, payee_id, note, attachments, location, status, visibility, recurring_id, recurring_occurrence_date, installment_group_id, installment_number, installment_total, created_at, updated_at, deleted_at, client_rev, source, trade_id, invoice_id, invoice_leg";
+
+export const INVOICE_PARTNERS_COLUMNS =
+  "id, household_id, name, default_share_bps, archived_at, created_by, created_at, updated_at, deleted_at, client_rev";
+
+export const INVOICES_COLUMNS =
+  "id, household_id, status, number, client_tag_id, issued_on, account_id, currency_code, net_amount::text, tax_rate_bps, tax_amount::text, tax_overridden, total_amount::text, partner_id, partner_share_bps, partner_amount::text, note, collected_at, created_by, created_at, updated_at, deleted_at, client_rev";

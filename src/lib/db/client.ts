@@ -15,6 +15,8 @@ import type {
   HouseholdMemberRow,
   HouseholdRow,
   InstitutionRow,
+  InvoicePartnerRow,
+  InvoiceRow,
   MetaRow,
   OutboxEntryRow,
   PayeeRow,
@@ -71,6 +73,9 @@ export class PerzeDatabase extends Dexie {
   categorizationRules!: EntityTable<CategorizationRuleRow, "id">;
   conflicts!: EntityTable<ConflictRecordRow, "id">;
   trades!: EntityTable<TradeRow, "id">;
+  /** Módulo Facturación (v14). */
+  invoices!: EntityTable<InvoiceRow, "id">;
+  invoicePartners!: EntityTable<InvoicePartnerRow, "id">;
 
   constructor(name = "perze") {
     super(name);
@@ -286,6 +291,29 @@ export class PerzeDatabase extends Dexie {
     this.version(13).stores({
       fxCardOverrides: "id, householdId, [householdId+day]",
     });
+
+    /**
+     * Módulo Facturación (#066) — `invoices` e `invoicePartners`, más
+     * `transactions.invoiceId` indexado (patas vivas de una factura, guarda de cobro doble).
+     * Las filas viejas de `transactions` backfillean `invoiceId`/`invoiceLeg` a `null`
+     * (`transactionFromRow` ya lo hace para las nuevas); no se pierde nada.
+     */
+    this.version(14)
+      .stores({
+        transactions:
+          "id, householdId, accountId, categoryId, payeeId, [householdId+occurredAt], deletedAt, occurredAt, recurringId, invoiceId",
+        invoices: "id, householdId, [householdId+status], accountId, partnerId, deletedAt",
+        invoicePartners: "id, householdId, deletedAt",
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table("transactions")
+          .toCollection()
+          .modify((row: TransactionRow) => {
+            row.invoiceId ??= null;
+            row.invoiceLeg ??= null;
+          });
+      });
   }
 }
 

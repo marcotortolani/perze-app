@@ -13,7 +13,7 @@
 
 import type { BirthDatePrecision } from "@/lib/analytics/age";
 
-export type EnabledModule = "budgets" | "goals" | "recurring" | "debts" | "investments" | "family";
+export type EnabledModule = "budgets" | "goals" | "recurring" | "debts" | "investments" | "family" | "invoicing";
 
 export interface HouseholdRow {
   id: string;
@@ -95,6 +95,8 @@ export type AccountKind =
   | "broker"
   | "loan"
   | "receivable"
+  /** Pasivo de Facturación (impuesto a pagar / parte del socio). Lo crea `invoicesRepo`, nunca el formulario de usuario. */
+  | "payable"
   | "other";
 
 export type Visibility = "private" | "household";
@@ -289,6 +291,9 @@ export interface TransactionRow {
   location: { lat: number; lng: number; label: string } | null;
   /** Trade que originó este movimiento (Bloque I, `kind: 'investing'`) — `null` para el resto. */
   tradeId: string | null;
+  /** Factura que originó esta pata de cobro (módulo Facturación) — `null` para el resto. Siempre en par con `invoiceLeg`. */
+  invoiceId: string | null;
+  invoiceLeg: InvoiceLeg | null;
 
   status: TransactionStatus;
   visibility: Visibility;
@@ -497,6 +502,56 @@ export interface BudgetRow {
   rolloverDeficit: boolean;
   /** Fecha (YYYY-MM-DD) desde la que el rollover cuenta — `null` mientras ninguno de los dos flags se activó nunca. Nunca retroactivo. */
   rolloverSince: string | null;
+}
+
+export type InvoiceStatus = "draft" | "issued" | "collected" | "void";
+export type InvoiceLeg = "own" | "tax" | "partner";
+
+/** Módulo Facturación — socio con el que se reparte una factura (`invoice_partners`). */
+export interface InvoicePartnerRow {
+  id: string;
+  householdId: string;
+  name: string;
+  /** Participación por defecto en puntos básicos (1–10000). */
+  defaultShareBps: number;
+  archivedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  clientRev: number;
+}
+
+/**
+ * Módulo Facturación (`invoices`). Fuera de borrador los campos "completos" son
+ * no-nulos (CHECK `invoice_complete`); en Dexie se tipan nulables porque un borrador
+ * puede no tenerlos. Montos en `bigint` (unidades mínimas de `currencyCode`).
+ */
+export interface InvoiceRow {
+  id: string;
+  householdId: string;
+  status: InvoiceStatus;
+  number: string | null;
+  clientTagId: string | null;
+  issuedOn: string | null;
+  accountId: string | null;
+  currencyCode: string | null;
+  netAmount: bigint | null;
+  taxRateBps: number | null;
+  taxAmount: bigint | null;
+  /** `true` si el impuesto se corrigió a mano en vez de calcularse. */
+  taxOverridden: boolean;
+  totalAmount: bigint | null;
+  partnerId: string | null;
+  partnerShareBps: number | null;
+  partnerAmount: bigint | null;
+  note: string | null;
+  collectedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  clientRev: number;
 }
 
 export interface GoalRow {

@@ -308,6 +308,7 @@
    "broker": "Investment account",
    "loan": "Loan",
    "receivable": "Receivable",
+   "payable": "Invoicing payable",
    "other": "Other account"
   },
   "debtKind": {
