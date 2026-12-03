@@ -113,6 +113,7 @@
    "resolve": "Resolve"
   },
   "transactionRow": {
+   "noRate": "No rate",
    "syncIssue": {
     "conflict": "Edited by another member at the same time — unresolved",
     "rejected": "Couldn't sync"
@@ -593,7 +594,7 @@
    "payee": "Merchant",
    "note": "Note",
    "fxRateUsed": "Exchange rate used",
-   "fxUnresolved": "Unresolved — needs_fx",
+   "fxUnresolved": "No rate {from} → {to}",
    "resolveFx": "Resolve exchange rate",
    "confirmResolveFx": "Confirm exchange rate",
    "fxResolved": "Exchange rate resolved",

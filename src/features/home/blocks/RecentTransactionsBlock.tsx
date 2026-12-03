@@ -10,6 +10,7 @@ import { money } from "@/lib/money/money";
 import { formatAmountCompact } from "@/lib/money/format";
 import { usePrivacyStore } from "@/stores/privacy-store";
 import type { TransactionRow as TransactionRecord } from "@/lib/db/schema";
+import { transactionRowRate } from "@/lib/fx/row-rate";
 import { useHomeData } from "../home-data";
 
 export function RecentTransactionsBlock() {
@@ -60,7 +61,8 @@ export function RecentTransactionsBlock() {
                 icon={(category?.icon as IconName) ?? (tx.kind === "investing" ? "trend" : reconciliation ? "circle-half-tilt" : cardPayment ? "credit-card" : tx.kind === "transfer" ? "refresh" : "cart")}
                 merchant={categoryOrTransfer ?? t("home.movement")}
                 meta={meta || undefined}
-                value={money(tx.kind === "expense" ? -tx.amount : tx.amount, tx.currencyCode)}
+                value={transactionRowRate(tx).value}
+                noRate={transactionRowRate(tx).noRate}
                 secondary={secondary}
                 polarity={polarity}
                 privacy={privacy}

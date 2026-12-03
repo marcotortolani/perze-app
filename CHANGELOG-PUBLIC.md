@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.4 — 2 de diciembre de 2026
+
+- Un gasto en otra moneda sin cotización ya no aparece como $U 0: ves el monto original con la marca "Sin cotización".
+
 ## 0.50.3 — 2 de diciembre de 2026
 
 - Archivar una meta, un presupuesto, un recurrente o un portafolio, o borrar una etiqueta, ahora se puede deshacer desde el aviso.

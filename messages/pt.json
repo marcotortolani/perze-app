@@ -113,6 +113,7 @@
    "resolve": "Resolver"
   },
   "transactionRow": {
+   "noRate": "Sem cotação",
    "syncIssue": {
     "conflict": "Editado por outro membro ao mesmo tempo — não resolvido",
     "rejected": "Não foi possível sincronizar"
@@ -593,7 +594,7 @@
    "payee": "Estabelecimento",
    "note": "Nota",
    "fxRateUsed": "Taxa de câmbio usada",
-   "fxUnresolved": "Não resolvida — needs_fx",
+   "fxUnresolved": "Sem cotação {from} → {to}",
    "resolveFx": "Resolver taxa de câmbio",
    "confirmResolveFx": "Confirmar taxa de câmbio",
    "fxResolved": "Taxa de câmbio resolvida",

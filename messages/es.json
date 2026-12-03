@@ -113,6 +113,7 @@
    "resolve": "Resolver"
   },
   "transactionRow": {
+   "noRate": "Sin cotización",
    "syncIssue": {
     "conflict": "Editado por otro miembro a la vez — sin resolver",
     "rejected": "No se pudo sincronizar"
@@ -593,7 +594,7 @@
    "payee": "Comercio",
    "note": "Nota",
    "fxRateUsed": "Tipo de cambio usado",
-   "fxUnresolved": "Sin resolver — needs_fx",
+   "fxUnresolved": "Sin cotización {from} → {to}",
    "resolveFx": "Resolver tipo de cambio",
    "confirmResolveFx": "Confirmar tipo de cambio",
    "fxResolved": "Tipo de cambio resuelto",

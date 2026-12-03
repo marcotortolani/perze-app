@@ -33,6 +33,12 @@ export interface TransactionRowProps {
   installment?: { number: number; total: number } | undefined;
   /** C12 — este movimiento no llegó al servidor tal cual está local: `conflict` = otro miembro lo editó a la vez; `rejected` = el servidor lo rechazó. Icono funcional, no decorativo — nunca se omite si el estado es real. */
   syncIssue?: "conflict" | "rejected" | undefined;
+  /**
+   * El movimiento no tiene cotización resuelta (`needs_fx`). Reemplaza al
+   * `secondary` por una marca discreta: sin cotización no hay conversión
+   * que mostrar, y el aviso es lo que explica por qué no suma en totales.
+   */
+  noRate?: boolean | undefined;
   onClick?: (() => void) | undefined;
   style?: CSSProperties | undefined;
 }
@@ -51,6 +57,7 @@ export function TransactionRow({
   hasAttachment = false,
   installment,
   syncIssue,
+  noRate = false,
   onClick,
   style,
 }: TransactionRowProps) {
@@ -131,7 +138,12 @@ export function TransactionRow({
       </span>
       <span style={{ textAlign: "right", flexShrink: 0 }}>
         <Amount value={value} size="body" polarity={polarity} tabular privacy={privacy} style={{ display: "block" }} />
-        {secondary ? (
+        {noRate ? (
+          <span style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, fontSize: 12, lineHeight: "16px", color: "var(--text-muted)", marginTop: 1 }}>
+            <Icon name="clock" size={12} color="var(--text-muted)" />
+            {t("ds.transactionRow.noRate")}
+          </span>
+        ) : secondary ? (
           <PrivacyBlur active={privacy} style={{ display: "block" }}>
             <span style={{ display: "block", fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", fontSize: 12, color: "var(--text-muted)", marginTop: 1 }}>
               {secondary}
