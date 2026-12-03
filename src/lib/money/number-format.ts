@@ -43,3 +43,18 @@ export function groupDigits(digits: string, groupChar: string): string {
   }
   return out;
 }
+
+/**
+ * REC-07 (#047) — ¿el idioma activo de la UI usa coma decimal? Para los
+ * formateadores de texto plano (`formatAmount*`, `formatNumber`) que se
+ * llaman sin `locale`: antes caían a "es-UY" (coma) mientras `<Amount>`
+ * usaba `useLocale()`, y con el ajuste "Según el idioma" + UI en inglés el
+ * mismo monto salía con coma en una pantalla y con punto en otra.
+ * `<html lang>` lo mantiene al día `SyncHtmlLang` (y el script de init antes
+ * del primer paint); en el servidor no existe `document`, así que cae a
+ * español (idioma fuente) — los que corren allá (mails) pasan `locale`.
+ */
+export function uiLanguageUsesDecimalComma(): boolean {
+  if (typeof document === "undefined") return true;
+  return !document.documentElement.lang.toLowerCase().startsWith("en");
+}

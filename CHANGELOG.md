@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.7] — 2026-12-02
+
+### Separador decimal coherente en todas las pantallas (REC-07)
+
+- Causa: `formatAmount`, `formatAmountCompact` y `formatNumber` tenían
+  `locale = "es-UY"` por defecto, mientras `<Amount>` usa el idioma de la UI.
+  Con "Según el idioma" y la UI en inglés, el hero del Home salía con punto y
+  ~120 llamados sin `locale` con coma.
+- Sin `locale` explícito, los formateadores toman el idioma de `<html lang>`
+  (en el servidor, español). Con `locale` explícito (mails) nada cambia.
+- Guardia: `no-adhoc-number-format.test.ts` falla si aparece
+  `Intl.NumberFormat`, `toLocaleString` o `toFixed` fuera de `lib/money`
+  (excepciones justificadas: mail mensual y coordenadas SVG).
+- QA en demo: ES, EN y EN con coma forzada, 37 montos por combinación en 7
+  pantallas, sin errores de hidratación.
+
 ## [0.50.6] — 2026-12-02
 
 ### Login y OTP: errores traducidos y autofill del código (UX-08, UX-16)
