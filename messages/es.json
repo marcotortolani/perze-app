@@ -2440,6 +2440,8 @@
    "saveDraft": "Guardar borrador",
    "saveInvoice": "Guardar factura",
    "saveChanges": "Guardar cambios",
+   "collectedBadge": "Cobrada el {date}",
+   "undoCollect": "Deshacer cobro",
    "willBeDraft": "Se guarda como borrador",
    "willBeIssued": "Se guarda como pendiente",
    "missingFor": "Para emitirla falta: {fields}.",

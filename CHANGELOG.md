@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.9] — 2026-12-03
+
+### Facturación: editar una factura cobrada muestra sus datos y el estado real (#081, E10)
+
+Sin cambios de esquema, de dependencias ni de auth. La regla no cambia: una cobrada solo edita número y nota.
+
+- Origen: Marco no encontraba cliente, fecha ni nota al editar una factura cobrada (solo quedaban Número y Nota, con el botón sticky tapando la nota a 375×667).
+- **Filas de solo lectura**: en modo cobrada, Cliente, Fecha y Cuenta se muestran como `ListRow` sin `onClick` ni chevron ("—" si falta el dato).
+- **Estado del resumen**: `summaryStatus(invoiceStatus, plan)` en `invoice-form.ts` (con tests). Una cobrada nunca da `draft`. `InvoiceSummary` recibe `status` y `collectedDate` y muestra "Cobrada el {fecha}" en mobile y en la columna de 1440. Antes decía "Se guarda como borrador".
+- **Salida propuesta**: botón ghost "Deshacer cobro" bajo el aviso, que lleva al detalle (`/invoices?invoice=<id>`), donde vive la acción.
+- Claves nuevas `invoicing.form.collectedBadge` e `invoicing.form.undoCollect` (es/en/pt), duplicadas a propósito de `invoicing.detail.*` para no sumar ese namespace al segmento.
+
+---
+
 ## [0.58.8] — 2026-12-03
 
 ### Facturación: 3 niveles tipográficos por pantalla y cifras héroe proporcionales (#079, E10)
