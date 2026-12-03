@@ -478,7 +478,8 @@ describe("invoicesRepo", () => {
       const { invoice } = await issued();
       const { legs } = await invoicesRepo.collect(invoice.id, collectParams);
       await expect(invoicesRepo.softDelete(invoice.id)).rejects.toBeInstanceOf(InvoiceError);
-      await expect(invoicesRepo.markVoid(invoice.id)).rejects.toMatchObject({ code: "invalidStatus" });
+      // Anular una cobrada propone la salida (deshacer el cobro) con su propio mensaje.
+      await expect(invoicesRepo.markVoid(invoice.id)).rejects.toMatchObject({ code: "voidCollected" });
       await expect(transactionsRepo.softDelete(legs[0]!.id)).rejects.toBeInstanceOf(GeneratedTransactionLockedError);
     });
   });

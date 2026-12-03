@@ -6,7 +6,7 @@ import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { invoicesRepo, type InvoiceLabels } from "@/lib/repos/invoices-repo";
 import { tagsRepo } from "@/lib/repos/tags-repo";
 import { todayIso } from "@/lib/repos/ids";
-import { invoiceSyncStatus, summarizeInvoiceSync } from "./invoice-sync-status";
+import { invoiceSyncStates, invoiceSyncStatus, summarizeInvoiceSync } from "./invoice-sync-status";
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
@@ -50,5 +50,27 @@ describe("invoiceSyncStatus — C06", () => {
     const payableEntry = (await getDb().outbox.toArray()).find((e) => e.table === "accounts")!;
     await getDb().outbox.update(payableEntry.id!, { status: "failed" });
     expect(await invoiceSyncStatus(inv.id)).toMatchObject({ state: "attention", failedCount: 1, pendingCount: 3 });
+  });
+
+  it("invoiceSyncStates: una pasada por todas las facturas con algo en el outbox", async () => {
+    const account = await accountsRepo.create({
+      householdId: HH, ownerId: "u", name: "Cobro", kind: "checking", institutionId: null, countryCode: "UY", currencyCode: "UYU", openingBalance: 0n, openingDate: "2026-12-01",
+      creditLimit: null, statementDay: null, dueDay: null, interestRate: null, termMonths: null, includeInNetWorth: true, visibility: "household", color: null, icon: null, archivedAt: null, createdBy: "u",
+    });
+    const tag = await tagsRepo.create(HH, "Cliente");
+    const mk = (number: string) => invoicesRepo.create(HH, "u", { number, clientTagId: tag.id, issuedOn: "2026-12-01", accountId: account.id, netAmount: 1000n, taxRateBps: 0, taxOverride: null, partnerId: null, partnerShareBps: null, note: null });
+    const a = await mk("A");
+    const b = await mk("B");
+    const c = await mk("C");
+    await getDb().outbox.clear();
+    await invoicesRepo.collect(a.id, { household, userId: "u", collectedOn: todayIso(), labels });
+    await invoicesRepo.update(b.id, { number: "B2", clientTagId: tag.id, issuedOn: "2026-12-01", accountId: account.id, netAmount: 1000n, taxRateBps: 0, taxOverride: null, partnerId: null, partnerShareBps: null, note: null }, labels);
+    const failed = (await getDb().outbox.toArray()).find((e) => e.table === "invoices" && e.entityId === b.id)!;
+    await getDb().outbox.update(failed.id!, { status: "failed" });
+
+    const states = await invoiceSyncStates();
+    expect(states[a.id]).toBe("syncing");
+    expect(states[b.id]).toBe("attention");
+    expect(states[c.id]).toBeUndefined();
   });
 });

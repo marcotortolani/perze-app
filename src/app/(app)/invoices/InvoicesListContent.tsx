@@ -6,8 +6,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { Amount, Banner, Button, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, usePageHeader } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
-import { useInvoicePartners, useInvoices } from "@/hooks/use-invoices";
+import { useInvoicePartners, useInvoiceSyncMap, useInvoices } from "@/hooks/use-invoices";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
+import { SPLIT_BREAKPOINT, useIsDesktop } from "@/hooks/use-is-desktop";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useTags } from "@/hooks/use-tags";
 import { formatNumericDate, type Locale } from "@/i18n/formatting";
@@ -49,6 +50,8 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
   const { data: partners = [] } = useInvoicePartners(household?.id, true);
   const { data: tags = [] } = useTags(household?.id);
   const pending = usePendingMutations();
+  const { data: syncMap = {} } = useInvoiceSyncMap();
+  const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
   const errorState = useQueryErrorState(invoicesQuery, { what: t("invoicing.list.errorWhat"), next: t("invoicing.list.errorNext") });
   const [showAllCollected, setShowAllCollected] = useState(false);
   const [showVoided, setShowVoided] = useState(false);
@@ -89,9 +92,14 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
   const title = (i: InvoiceRow) => (i.number && i.number.trim() !== "" ? t("invoicing.list.invoiceTitle", { number: i.number.trim() }) : t("invoicing.list.noNumber"));
   const amountOf = (i: InvoiceRow, value: bigint | null) => (value !== null && i.currencyCode !== null ? <Amount value={money(value, i.currencyCode)} size="label" showSign={false} polarity="neutral" tabular /> : undefined);
 
+  // C06 — "falta sincronizar" / "no se pudo sincronizar" al final del meta, desde el outbox.
+  const withSync = (i: InvoiceRow, meta: string) => {
+    const state = syncMap[i.id];
+    return state === "syncing" ? `${meta} · ${t("invoicing.list.syncPending")}` : state === "attention" ? `${meta} · ${t("invoicing.list.syncAttention")}` : meta;
+  };
   const row = (i: InvoiceRow, meta: string, value: bigint | null) => (
     <div key={i.id} className={i.id === activeId ? "rounded-card bg-selection-surface" : undefined}>
-      <ListRow label={title(i)} meta={meta} value={amountOf(i, value)} variant="value" chevron onClick={() => open(i.id)} />
+      <ListRow label={title(i)} meta={withSync(i, meta)} value={amountOf(i, value)} variant="value" chevron onClick={() => open(i.id)} />
     </div>
   );
 
@@ -154,7 +162,8 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
       </div>
 
       <div className="shrink-0 pb-4 pt-2">
-        <Button size="lg" onClick={goNew}>
+        {/* Un solo violeta: en desktop, con el detalle abierto el primario es "Se cobró" y esta baja a secundaria. */}
+        <Button size="lg" variant={isSplit && activeId ? "secondary" : "primary"} onClick={goNew}>
           {t("invoicing.list.newInvoice")}
         </Button>
       </div>

@@ -99,7 +99,7 @@ export default function InvoicesPageContent() {
     return (
       <>
         {list}
-        {detail ? <Modal contained>{detail}</Modal> : null}
+        {detail ? <Modal contained title={title}>{detail}</Modal> : null}
       </>
     );
   }

@@ -65,6 +65,8 @@ export function useModalClose(): () => void {
  * que sí usan `ScreenShell` (`/add`, `/accounts/new`) ya se centran solas
  * y quedan con `contained` en false (default) para no duplicar el padding.
  *
+ * `title` (solo con `contained`): título en ese mismo header.
+ *
  * `contained` también dibuja su propio botón de volver: el `AppHeader`
  * único del shell (`(app)/app-shell.tsx`) queda tapado debajo de este overlay
  * (`z-index: 50`), así que las pantallas de detalle interceptadas —que
@@ -73,7 +75,7 @@ export function useModalClose(): () => void {
  * salvo el gesto de swipe del sistema. Las pantallas con `ScreenShell`
  * (`contained` en false) no lo necesitan: traen su propio header.
  */
-export function Modal({ children, contained = false }: { children: ReactNode; contained?: boolean }) {
+export function Modal({ children, contained = false, title }: { children: ReactNode; contained?: boolean; title?: string | undefined }) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations();
@@ -188,6 +190,8 @@ export function Modal({ children, contained = false }: { children: ReactNode; co
             >
               <Icon name="chevron-left" size={22} color="var(--text-secondary)" />
             </button>
+            {/* Título opcional: el `AppHeader` del shell queda tapado por este overlay, así que el detalle que lo necesita lo pasa acá. */}
+            {title ? <span className="t-body font-semibold text-text-primary" style={{ marginLeft: 4, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span> : null}
           </div>
           <div style={{ width: "100%", maxWidth: "var(--content-max-width)", margin: "0 auto", paddingInline: "var(--screen-padding)", paddingBottom: "var(--safe-bottom)" }}>
             <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>

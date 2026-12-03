@@ -6,6 +6,44 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.56.0] — 2026-12-03
+
+### Facturación: "Se cobró", deshacer, anular y rehacer (#070, E7-4)
+
+Conecta la UI de #069 con el repo de #067. Sin cambios de esquema, de dependencias ni de auth. Sin
+`CHANGELOG-PUBLIC`: la entrada de cara al usuario es #072. Sin "Pagar" (#071).
+
+- **Se cobró** (detalle de una pendiente): primaria con fecha (hoy por defecto, editable con `InvoiceDateSheet`),
+  una línea que dice qué suma la cuenta y toast con Deshacer. Llama a `invoicesRepo.collect` con las labels i18n y
+  el usuario real; el rol real del miembro (`useHouseholdMembers`) decide si se ofrece (un viewer no cobra). Editar
+  baja a secundaria (un solo violeta). Sin diálogos de confirmación.
+- **Deshacer cobro**: solo quien cobró o un owner/admin (`undoAccess`, la misma regla que `canUndoCollect`, que el
+  repo vuelve a validar antes de escribir). Para el resto no hay botón: una línea con candado dice quién puede.
+  El toast del deshacer ofrece volver a cobrar con la fecha original.
+- **Anular una cobrada**: no hay botón (el diseño no lo muestra) y `markVoid` tira el nuevo `voidCollected`, que
+  propone la salida: deshacer el cobro primero.
+- **Rehacer cobro**: si `checkLegs` detecta que las patas cambiaron, el detalle muestra el aviso y "Rehacer cobro"
+  como primaria (misma regla de permiso).
+- **Errores tipados → i18n** (`invoice-errors.ts`): `InvoiceError`, `UndoCollectNotAllowedError`,
+  `GeneratedTransactionLockedError` y `InvoicingConflictError` salen por `invoiceErrorKey`. Las clases de error se
+  mudaron a ese archivo y `invoices-repo` las reexporta: las pantallas de movimientos las necesitan con el módulo
+  apagado y no tienen que arrastrar el repo. Test que verifica la clave en ES/EN/PT.
+- **Guarda C10 en la UI**: `useGeneratedLockNotice` cubre el detalle de movimiento (borrar y convertir en ajuste),
+  la edición (`EditTransactionFlow`), el swipe de la lista y del home (`useDeleteTransactionWithUndo`, que ahora
+  devuelve `false` si no borró) y el borrado en lote (saltea las patas y avisa una vez). Con el módulo prendido el
+  aviso lleva el número y un link a la factura; apagado, dice cómo desbloquearlo. `INVOICE_OP` sigue importándose
+  solo desde `invoices-repo`.
+- **Queries**: `invoiceInvalidationKeys` (puro, con test) invalida facturas, patas, sync, movimientos, cuentas y
+  saldos (los pasivos `payable` son cuentas) tras cobrar, deshacer, rehacer, anular y resolver un conflicto.
+- **Sync**: el detalle muestra el estado (`invoiceSyncStatus`): sincronizada, en camino con conteo, o un banner
+  "no se pudo sincronizar" / conflicto con acceso a Más → Sincronización. La lista agrega "falta sincronizar" /
+  "no se pudo sincronizar" por fila con una sola lectura del outbox (`invoiceSyncStates`). La pantalla de Sync
+  muestra los conflictos de factura y de socio con su número, total y estado (`summarizeInvoiceConflictSide`),
+  en vez de un movimiento de "0".
+- **Lista**: en desktop, con el detalle abierto, "Nueva factura" baja a secundaria. Cobradas y A pagar se
+  alimentan de los datos reales tras el cobro (las invalida el mismo conjunto de keys).
+- **i18n** ES/EN/PT, con los namespaces nuevos en `segment-messages`.
+
 ## [0.55.0] — 2026-12-03
 
 ### Facturación: módulo, lista y alta/edición de facturas (#069, E7-3)

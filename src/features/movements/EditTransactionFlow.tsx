@@ -20,6 +20,7 @@ import { useInvalidateCategories } from "@/hooks/use-categories";
 import { useInvalidateTags, useTags } from "@/hooks/use-tags";
 import { useInvalidateTransactionTags, useTagIdsForTransaction } from "@/hooks/use-transaction-tags";
 import { usePayees } from "@/hooks/use-payees";
+import { useGeneratedLockNotice } from "@/features/invoices/use-generated-lock-notice";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { categoriesRepo } from "@/lib/repos/categories-repo";
 import { tagsRepo } from "@/lib/repos/tags-repo";
@@ -78,6 +79,7 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
   const clearAmount = useCaptureDraftStore((s) => s.clearAmount);
   const draftStoreApi = useCaptureDraftStoreApi();
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household.id);
+  const noticeIfGenerated = useGeneratedLockNotice();
   const invalidateCategories = useInvalidateCategories(household.id);
   const invalidateTags = useInvalidateTags(household.id);
   const invalidateTransactionTags = useInvalidateTransactionTags();
@@ -216,6 +218,14 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
         await doSave();
       }}
       onComplete={onClose}
+      // C10: si el movimiento lo generó una factura, el aviso ya se mostró y la pantalla sigue abierta para
+      // poder cambiar lo que sí se permite (categoría, nota, etiquetas). Cualquier otro error también se
+      // comunica (toast) en vez de quedar como rechazo sin manejar.
+      onError={(error) => {
+        void noticeIfGenerated(error).then((handled) => {
+          if (!handled) toast.error(t("movements.editFlow.saveFailed"));
+        });
+      }}
     >
       {step === "amount" && draft.kind !== "transfer" && !draft.categoryId ? t("movements.editFlow.next") : t("movements.editFlow.saveChanges")}
     </MorphButton>

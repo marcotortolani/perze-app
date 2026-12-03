@@ -4,6 +4,7 @@ import { outbox } from "../offline/outbox";
 import { money } from "../money/money";
 import { resolveFxForAccountCurrency, type ResolvedFx } from "@/features/capture/save-transaction";
 import { buildCollection, diffLegs, planLegs, toCollectableInvoice, type CollectableInvoice, type LegDifference, type LiabilityIds } from "@/features/invoices/collection";
+import { InvoiceError, UndoCollectNotAllowedError } from "@/features/invoices/invoice-errors";
 import { ensureInvoiceIncomeCategory } from "@/features/invoices/ensure-invoice-income-category";
 import {
   InvalidTaxOverrideError,
@@ -20,40 +21,9 @@ import { newId, nowIso, todayIso } from "./ids";
 import { INVOICE_OP, transactionsRepo } from "./transactions-repo";
 import { transactionTagsRepo } from "./transaction-tags-repo";
 
-/** `code` es la clave de `invoicing.errors.<code>` (ES/EN/PT). */
-export type InvoiceErrorCode =
-  | "notFound"
-  | "invalidStatus"
-  | "accountNotFound"
-  | "accountNotShared"
-  | "accountArchived"
-  | "accountNotSpendable"
-  | "currencyMismatch"
-  | "partnerNotFound"
-  | "partnerArchived"
-  | "tagNotFound"
-  | "incomplete"
-  | "alreadyCollected"
-  | "collectedLocked"
-  | "draftEmpty"
-  | "invalidAmount"
-  | "invalidPartnerShare"
-  | "invalidDate";
-
-export class InvoiceError extends Error {
-  constructor(readonly code: InvoiceErrorCode) {
-    super(`Factura: ${code}`);
-    this.name = "InvoiceError";
-  }
-}
-
-/** C11 (opción A) — deshacer el cobro lo hace quien cobró o un owner/admin. `collectorIds` = quienes crearon las patas. */
-export class UndoCollectNotAllowedError extends Error {
-  constructor(readonly collectorIds: readonly string[]) {
-    super("Solo quien cobró o un admin pueden deshacer este cobro.");
-    this.name = "UndoCollectNotAllowedError";
-  }
-}
+// Los errores tipados viven aparte (`invoice-errors.ts`) para que las pantallas de movimientos los mapeen sin
+// arrastrar este repo al cliente con el módulo apagado; se reexportan para no mover a nadie.
+export { InvoiceError, UndoCollectNotAllowedError, type InvoiceErrorCode } from "@/features/invoices/invoice-errors";
 
 export interface InvoiceActor {
   userId: string;
@@ -424,6 +394,8 @@ export const invoicesRepo = {
     let updated!: InvoiceRow;
     await db.transaction("rw", db.invoices, db.outbox, async () => {
       const existing = await requireInvoice(id);
+      // Una cobrada tiene patas vivas: se propone la salida (deshacer el cobro) en vez de un "estado inválido" genérico.
+      if (existing.status === "collected") throw new InvoiceError("voidCollected");
       if (existing.status !== "issued") throw new InvoiceError("invalidStatus");
       updated = await patchInvoice(existing, { status: "void" });
     });
