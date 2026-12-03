@@ -6,6 +6,36 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.1] — 2026-12-03
+
+### Facturación: pagar de más queda a favor (#073)
+
+Sin cambios de esquema, de dependencias ni de auth. Decisión de Marco: "permití pagar más; al pagar más queda a cuenta".
+
+- **`payLiabilityAccount`** (`features/debts/pay-debt.ts`): parámetro explícito `allowOverpay`. Solo se respeta en una cuenta
+  `payable`; un préstamo o una tarjeta siguen con el tope de lo que se debe aunque se pase. `payDebt` (deudas) no cambia y
+  sus tests tampoco.
+- **`checkLiabilityPayment`** (`pay-liability.ts`): ya no existe el motivo `exceeds`; pagar de más no es error. Quedan monto en
+  cero, sin cotización y liquidez insuficiente (el saldo mínimo de la cuenta de origen sigue igual). Helpers nuevos y puros:
+  `liabilityOwed`, `liabilityCredit` y `creditAfterPayment`.
+- **`PayLiabilitySheet` (M4)**: pasa `allowOverpay` y avisa, en texto neutro, "Es más de lo que debés. Queda X a tu favor en
+  {pasivo}" (texto del diseño M4, nota 4), en el sheet y en el keypad. Se quitó el botón "Pagar hasta X" del caso de exceso;
+  el de liquidez insuficiente se mantiene.
+- **Saldo a favor en el pasivo (saldo positivo)**: el detalle M5 cambia "Saldo a pagar" por "A favor" (mismo héroe, sin color) con
+  una línea que dice que se descuenta con el próximo cobro. En la lista "A pagar" la fila se muestra con "A favor" y el monto
+  (el diseño no define este caso); el botón "Pagar" se oculta porque no hay nada que pagar (`PayLiabilityButton` ya devolvía
+  `null` sin deuda). `liabilityRows` suma `credit`; `owed` queda en 0, nunca negativo.
+- **El próximo cobro lo netea** sin tocar `invoicesRepo`: la pata de impuesto/socio es una transferencia desde el pasivo, así
+  que suma sobre el saldo a favor. Test `overpay-netting.test.ts` con Dexie real: cobro (-22.000) → pago de 30.000 (+8.000) → cobro
+  (-14.000).
+- **Patrimonio neto**: sin cambios. `computeNetWorth` ya trataba un pasivo sobrepagado como saldo que suma, sin restar pasivo.
+- **i18n** ES/EN/PT: `invoicing.pay.credit`, `invoicing.history.balanceLabelCredit`/`balanceHintCredit`,
+  `invoicing.list.liabilityCreditMeta`; se quitó `invoicing.pay.exceeds` (el `exceeds` de Deudas queda).
+- **Tests**: `pay-liability`, `pay-liability-account` (con el caso de que `allowOverpay` no relaja préstamos), `invoice-list` y
+  `overpay-netting`.
+
+---
+
 ## [0.58.0] — 2026-12-03
 
 ### Facturación: docs, demo y e2e (#072, E7-6) — cierra la etapa 7

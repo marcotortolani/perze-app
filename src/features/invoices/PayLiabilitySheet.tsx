@@ -25,7 +25,7 @@ import type { AccountRow, HouseholdRow } from "@/lib/db/schema";
 import { amountToExpression } from "@/features/capture/AmountStep";
 import { debtAccountOutstanding, payLiabilityAccount } from "@/features/debts/pay-debt";
 import { InvoiceDateSheet } from "@/features/invoices/InvoiceDateSheet";
-import { checkLiabilityPayment } from "@/features/invoices/pay-liability";
+import { checkLiabilityPayment, creditAfterPayment } from "@/features/invoices/pay-liability";
 
 export interface PayLiabilitySheetProps {
   /** Pasivo `payable` que se paga. Se monta solo mientras está abierta: el estado se reinicia en cada apertura. */
@@ -51,8 +51,8 @@ type Step = "main" | "amount" | "source" | "rate" | "date";
  * M4 — pagar el impuesto o la parte de un socio. Un solo sheet: el monto llega con lo que se debe y se
  * puede bajar con el keypad (pago parcial), la cuenta es donde se acumuló y se cambia, la fecha es hoy. Se
  * registra como transferencia (no es gasto) con `payLiabilityAccount`; es optimista por el outbox y ofrece
- * Deshacer en vez de pedir confirmación. Pagar de más o de una cuenta que no alcanza se rechaza con la
- * salida a mano (decisión de Marco: el monto prellenado es el tope).
+ * Deshacer en vez de pedir confirmación. Pagar de una cuenta que no alcanza se rechaza con la salida a mano.
+ * Pagar de más se permite (#073, decisión de Marco): avisa cuánto queda a favor y el próximo cobro lo descuenta.
  */
 export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSourceId, household, userId, locale, onClose }: PayLiabilitySheetProps) {
   const t = useTranslations();
@@ -89,6 +89,8 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
 
   const amount = safeEvaluate(amountExpr, currency, numberLocale).amount;
   const issue = source !== null ? checkLiabilityPayment({ liabilityAccount, source, amount, rate }) : null;
+  // Lo que queda a favor si el monto pasa de lo que se debe; 0 si no pasa.
+  const credit = creditAfterPayment(liabilityAccount, amount);
   const fmt = (value: bigint, cur: string = currency) => formatAmount(money(value, cur), { showSign: false });
   // Fecha narrativa, igual que `InvoiceForm` ("Hoy · 3 dic"): excepción declarada de CLAUDE.md para `formatDateShort`.
   const dateLabel = (() => {
@@ -122,7 +124,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
     try {
       // Hoy lleva la hora real (ordena entre los movimientos del día); otro día, mediodía UTC (CLAUDE.md).
       const occurredAt = date === todayIso() ? new Date().toISOString() : `${date}T12:00:00.000Z`;
-      const tx = await payLiabilityAccount({ household, userId, liabilityAccount, source, amount, rate, note: t("invoicing.pay.note", { name: label }), locale, occurredAt });
+      const tx = await payLiabilityAccount({ household, userId, liabilityAccount, source, amount, rate, note: t("invoicing.pay.note", { name: label }), locale, occurredAt, allowOverpay: true });
       invalidate();
       showUndoToast(
         t("invoicing.pay.paid", { amount: fmt(amount), name: label }),
@@ -197,16 +199,11 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
         <div className="flex flex-col gap-4">
           <div className="flex flex-col items-center gap-1 text-center">
             <Amount value={money(amount, currency)} size="hero-xl" showSign={false} polarity="neutral" fit />
-            {issue?.kind !== "exceeds" ? <div role="status" className="t-label text-text-muted">{t("invoicing.pay.remaining", { amount: fmt(remaining) })}</div> : null}
-            {issue?.kind === "exceeds" ? <div role="alert" className="t-label text-text-secondary">{t("invoicing.pay.exceeds", { owed: fmt(issue.owed) })}</div> : null}
+            <div role="status" className="t-label text-text-muted">{credit > 0n ? t("invoicing.pay.credit", { amount: fmt(credit), name: label }) : t("invoicing.pay.remaining", { amount: fmt(remaining) })}</div>
           </div>
           <Keypad operators={false} announceValue={fmt(amount)} onKey={pressAmountKey} onClear={() => { setAmountExpr(""); setPristine(false); }} />
           <div className="flex flex-col gap-2">
-            {issue?.kind === "exceeds" && issue.owed > 0n ? (
-              <Button variant="secondary" size="lg" onClick={() => setAmount(issue.owed)}>{t("invoicing.pay.payUpTo", { amount: fmt(issue.owed) })}</Button>
-            ) : (
-              <Button size="lg" disabled={amount <= 0n} onClick={() => setStep("main")}>{t("invoicing.pay.done")}</Button>
-            )}
+            <Button size="lg" disabled={amount <= 0n} onClick={() => setStep("main")}>{t("invoicing.pay.done")}</Button>
           </div>
         </div>
       </Sheet>
@@ -233,7 +230,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
           <button type="button" onClick={() => { setPristine(true); setStep("amount"); }} aria-label={`${t("invoicing.pay.editAmount")}: ${fmt(amount)}`} className="min-h-11 max-w-full border-0 bg-transparent p-0 text-text-primary">
             <Amount value={money(amount, currency)} size="hero" showSign={false} polarity="neutral" fit />
           </button>
-          <span className="t-label text-text-muted">{amount > 0n && amount < owed ? t("invoicing.pay.remaining", { amount: fmt(owed - amount) }) : t("invoicing.pay.owes", { amount: fmt(owed) })}</span>
+          <span className="t-label text-text-muted">{credit > 0n ? t("invoicing.pay.credit", { amount: fmt(credit), name: label }) : amount > 0n && amount < owed ? t("invoicing.pay.remaining", { amount: fmt(owed - amount) }) : t("invoicing.pay.owes", { amount: fmt(owed) })}</span>
         </div>
 
         <div className="flex flex-col">
@@ -251,7 +248,6 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
           <ListRow label={t("invoicing.pay.date")} variant="value" value={dateLabel} chevron onClick={() => setStep("date")} />
         </div>
 
-        {issue?.kind === "exceeds" ? <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.exceeds", { owed: fmt(issue.owed) })}</p> : null}
         {issue?.kind === "noRate" && source ? <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.noRate", { from: source.currencyCode, to: currency })}</p> : null}
         {issue?.kind === "insufficient" && source ? (
           <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary">
@@ -266,7 +262,6 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
             <Button size="lg" disabled={!canPay} onClick={() => void confirm()}>{payLabel}</Button>
           ) : (
             <>
-              {issue.kind === "exceeds" && issue.owed > 0n ? <Button variant="secondary" size="lg" onClick={() => setAmount(issue.owed)}>{t("invoicing.pay.payUpTo", { amount: fmt(issue.owed) })}</Button> : null}
               {issue.kind === "insufficient" && issue.available > 0n ? <Button variant="secondary" size="lg" onClick={() => setAmount(issue.available)}>{t("invoicing.pay.payUpTo", { amount: fmt(issue.available) })}</Button> : null}
               {issue.kind === "zero" ? <Button size="lg" disabled>{payLabel}</Button> : null}
               {issue.kind === "insufficient" ? <Button variant="ghost" onClick={() => setStep("source")}>{t("invoicing.pay.otherAccount")}</Button> : null}
