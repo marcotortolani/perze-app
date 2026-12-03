@@ -77,6 +77,13 @@ export interface LiabilityRow {
   owed: bigint;
 }
 
+/** Qué es un pasivo de Facturación: el impuesto, la parte de un socio u otro `payable` (id que no se reconoce). */
+export function liabilityKindFor(account: Pick<AccountRow, "id" | "currencyCode">, partners: readonly InvoicePartnerRow[], householdId: string): Pick<LiabilityRow, "kind" | "partnerName"> {
+  if (account.id === taxLiabilityId(householdId, account.currencyCode)) return { kind: "tax" };
+  const partner = partners.find((p) => partnerLiabilityId(p.id, account.currencyCode) === account.id);
+  return partner ? { kind: "partner", partnerName: partner.name } : { kind: "other" };
+}
+
 /**
  * Pasivos de Facturación con saldo (la sección "A pagar"). Un pasivo sin saldo no se lista: la sección
  * solo aparece si ya hay algo que pagar. El impuesto y cada socio se reconocen por su id determinista (v5).
@@ -86,12 +93,8 @@ export function liabilityRows(accounts: readonly AccountRow[], partners: readonl
   for (const account of accounts) {
     if (account.kind !== "payable" || account.deletedAt !== null || account.currentBalance === 0n) continue;
     const owed = -account.currentBalance;
-    if (account.id === taxLiabilityId(householdId, account.currencyCode)) {
-      rows.push({ account, kind: "tax", owed });
-      continue;
-    }
-    const partner = partners.find((p) => partnerLiabilityId(p.id, account.currencyCode) === account.id);
-    rows.push(partner ? { account, kind: "partner", partnerName: partner.name, owed } : { account, kind: "other", owed });
+    const { kind, partnerName } = liabilityKindFor(account, partners, householdId);
+    rows.push(partnerName !== undefined ? { account, kind, partnerName, owed } : { account, kind, owed });
   }
   const order = { tax: 0, partner: 1, other: 2 } as const;
   return rows.sort((a, b) => order[a.kind] - order[b.kind] || a.account.name.localeCompare(b.account.name));

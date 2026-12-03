@@ -20,6 +20,7 @@ import { usePendingMutations } from "@/lib/offline";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import { daysSince, groupInvoices, liabilityRows, summarizePending } from "@/features/invoices/invoice-list";
 import { missingForIssue } from "@/features/invoices/invoice-math";
+import { PayLiabilityButton } from "@/features/invoices/PayLiabilityButton";
 
 /** Cuántas cobradas se muestran antes de "Ver todas". */
 const COLLECTED_PREVIEW = 5;
@@ -139,7 +140,15 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
         {liabilities.length > 0 ? (
           <SectionGroup label={t("invoicing.list.sections.payable")} count={liabilities.length}>
             {liabilities.map((r) => (
-              <ListRow key={r.account.id} label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" />
+              // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
+              <div key={r.account.id} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
+                </div>
+                <div className="shrink-0">
+                  <PayLiabilityButton account={r.account} variant="secondary" size="sm" fullWidth={false} />
+                </div>
+              </div>
             ))}
           </SectionGroup>
         ) : null}
