@@ -1943,7 +1943,12 @@
   "realPace": "Ritmo real (últimos 6 meses)",
   "estimatedArrival": "Llegada estimada",
   "arrivalUnknown": "Sin aportes recientes",
-  "useCushion": "Usar colchón de 3 meses ({amount})"
+  "useCushion": "Usar colchón de 3 meses ({amount})",
+  "needsFx": "Sin cotización {from} → {to}",
+  "needsFxHint": "No podemos calcular el progreso hasta tener la cotización de hoy.",
+  "needsFxResolve": "Cargar cotización",
+  "convertedFrom": "{amount} en {account}, a la cotización de hoy",
+  "convertsAtToday": "Se convierte a {currency} con la cotización del día"
  },
  "recurringPage": {
   "loadError": "No pudimos cargar tus recurrentes.",
