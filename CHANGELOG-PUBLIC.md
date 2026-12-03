@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.1 — 3 de diciembre de 2026
+
+- En Facturación ahora podés pagar de más el IVA o la parte de tu socio: lo que sobra queda "a favor" y se descuenta en tu próximo cobro.
+
 ## 0.58.0 — 3 de diciembre de 2026
 
 - Nueva sección Facturación (se prende en Más → Módulos): cargá tus facturas con IVA y, si trabajás con alguien, la parte de tu socio, y mirá cuánto te falta cobrar.

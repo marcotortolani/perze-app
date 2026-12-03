@@ -6,8 +6,6 @@ import { money } from "@/lib/money/money";
 /** Qué impide pagar con lo que hay cargado en la hoja. Siempre con el dato para proponer la corrección. */
 export type LiabilityPaymentIssue =
   | { kind: "zero" }
-  /** Más de lo que se debe: el tope es `owed`. */
-  | { kind: "exceeds"; owed: bigint }
   /** Otra moneda y sin cotización: no se paga con rate 1 inventado (`needs_fx`). */
   | { kind: "noRate" }
   /** La cuenta de liquidez quedaría bajo 0: lo máximo que alcanza, en la moneda del pasivo. */
@@ -51,16 +49,33 @@ function maxAffordable(input: CheckLiabilityPaymentInput): bigint {
 
 /**
  * Valida un pago a un pasivo sin tocar nada (la hoja lo usa para habilitar el botón y para decir qué hacer).
- * Mismo criterio que `payLiabilityAccount`, que lo vuelve a validar antes de escribir. Orden: monto, tope del
- * saldo, cotización, liquidez.
+ * Mismo criterio que `payLiabilityAccount`, que lo vuelve a validar antes de escribir. Orden: monto,
+ * cotización, liquidez. Pagar de más ya no es un error (#073): queda a favor, ver `creditAfterPayment`.
  */
 export function checkLiabilityPayment(input: CheckLiabilityPaymentInput): LiabilityPaymentIssue | null {
   if (input.amount <= 0n) return { kind: "zero" };
-  // Lo que se debe (saldo negativo), nunca negativo: igual que `debtAccountOutstanding`, sin arrastrar la capa de guardado a una función pura.
-  const owed = input.liabilityAccount.currentBalance < 0n ? -input.liabilityAccount.currentBalance : 0n;
-  if (input.amount > owed) return { kind: "exceeds", owed };
   const debit = sourceDebit(input, input.amount);
   if (debit === null) return { kind: "noRate" };
   if (transferBlockedByBalance(input.source, debit)) return { kind: "insufficient", available: maxAffordable(input) };
   return null;
+}
+
+/** Saldo a favor de un pasivo (saldo positivo), nunca negativo. 0 si no hay o si se debe algo. */
+export function liabilityCredit(liabilityAccount: Pick<AccountRow, "currentBalance">): bigint {
+  return liabilityAccount.currentBalance > 0n ? liabilityAccount.currentBalance : 0n;
+}
+
+/**
+ * Lo que se debe de un pasivo (saldo negativo), en positivo. 0 si no se debe nada.
+ * Misma regla que `debtAccountOutstanding`; no se importa de `debts/pay-debt` porque arrastra
+ * el cliente de base (env) a este módulo puro.
+ */
+export function liabilityOwed(liabilityAccount: Pick<AccountRow, "currentBalance">): bigint {
+  return liabilityAccount.currentBalance < 0n ? -liabilityAccount.currentBalance : 0n;
+}
+
+/** Cuánto queda a favor después de pagar `amount` (en la moneda del pasivo). 0 si el pago no llega a cubrir lo que se debe. */
+export function creditAfterPayment(liabilityAccount: Pick<AccountRow, "currentBalance">, amount: bigint): bigint {
+  const balance = liabilityAccount.currentBalance + amount;
+  return balance > 0n ? balance : 0n;
 }

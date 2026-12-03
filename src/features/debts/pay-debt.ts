@@ -170,7 +170,7 @@ export interface PayLiabilityAccountParams {
   liabilityAccount: AccountRow;
   /** Cuenta gastable de la que sale la plata. */
   source: AccountRow;
-  /** Cuánto baja el pasivo, en la moneda del pasivo. Mayor a cero y sin pasar de lo que se debe. */
+  /** Cuánto baja el pasivo, en la moneda del pasivo. Mayor a cero; sin pasar de lo que se debe salvo `allowOverpay` en un `payable`. */
   amount: bigint;
   /**
    * Origen y pasivo en monedas distintas: unidades de la moneda del pasivo por 1 del origen.
@@ -181,6 +181,11 @@ export interface PayLiabilityAccountParams {
   locale: Locale;
   /** Para que el pago y el gasto de interés de una deuda compartan instante. Por defecto, ahora. */
   occurredAt?: string | undefined;
+  /**
+   * Pagar de más: el pasivo pasa a saldo positivo ("a favor") en vez de rechazarse. Solo se respeta en una
+   * cuenta `payable` de Facturación (#073); un préstamo o una tarjeta siguen con el tope de lo que se debe.
+   */
+  allowOverpay?: boolean | undefined;
 }
 
 /**
@@ -190,13 +195,15 @@ export interface PayLiabilityAccountParams {
  * Valida antes de escribir; si algo falla no queda nada guardado.
  */
 export async function payLiabilityAccount(params: PayLiabilityAccountParams): Promise<TransactionRow> {
-  const { household, userId, liabilityAccount, source, amount, rate, note, locale } = params;
+  const { household, userId, liabilityAccount, source, amount, rate, note, locale, allowOverpay = false } = params;
 
   if (!LIABILITY_ACCOUNT_KINDS.has(liabilityAccount.kind)) throw new PayLiabilityError("debt account must be a liability account");
   if (LIABILITY_ACCOUNT_KINDS.has(source.kind)) throw new PayLiabilityError("source must be a liquidity account");
   if (source.id === liabilityAccount.id) throw new PayLiabilityError("source and debt account must differ");
   if (amount <= 0n) throw new PayLiabilityError("principal must be positive");
-  if (principalExceedsOutstanding(amount, liabilityAccount)) throw new PayLiabilityError("principal exceeds outstanding");
+  // Sin tope solo para un `payable` que lo pide: el sobrepago queda como saldo a favor y el próximo cobro lo netea.
+  const overpayAllowed = allowOverpay && liabilityAccount.kind === "payable";
+  if (!overpayAllowed && principalExceedsOutstanding(amount, liabilityAccount)) throw new PayLiabilityError("principal exceeds outstanding");
 
   const occurredAt = params.occurredAt ?? new Date().toISOString();
   const plan = planDebtPayment({ debtCurrency: liabilityAccount.currencyCode, source, debtAccount: liabilityAccount, principal: amount, interest: 0n, rate, interestCategoryId: null, occurredAt, note, locale });

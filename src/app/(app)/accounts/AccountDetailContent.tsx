@@ -218,13 +218,15 @@ export function AccountDetailContent({ id }: { id: string }) {
   // M5 — un pasivo de Facturación lo maneja el sistema: la ficha es saldo a pagar, historial y "Pagar" (único
   // primario), sin editar, conciliar, transferir ni archivar. Con el módulo apagado queda la ficha genérica.
   if (showInvoicing) {
+    // Inline y no desde `features/invoices`: ese código solo se carga con `dynamic()` (C16). Saldo positivo = a favor (#073).
+    const credit = account.currentBalance > 0n ? account.currentBalance : 0n;
     const owed = account.currentBalance < 0n ? -account.currentBalance : 0n;
     return (
       <div className="flex flex-col gap-6 pb-6 pt-4">
         <div className="flex flex-col items-start gap-1">
-          <span className="t-caption text-text-muted">{t("invoicing.history.balanceLabel")}</span>
-          <Amount value={money(owed, account.currencyCode)} size="hero" fit showSign={false} polarity="neutral" tabular />
-          <span className="t-label text-text-muted">{t("invoicing.history.balanceHint")}</span>
+          <span className="t-caption text-text-muted">{credit > 0n ? t("invoicing.history.balanceLabelCredit") : t("invoicing.history.balanceLabel")}</span>
+          <Amount value={money(credit > 0n ? credit : owed, account.currencyCode)} size="hero" fit showSign={false} polarity="neutral" tabular />
+          <span className="t-label text-text-muted">{credit > 0n ? t("invoicing.history.balanceHintCredit") : t("invoicing.history.balanceHint")}</span>
         </div>
         <div className="flex flex-col gap-1">
           <span className="t-caption text-text-muted">{t("accountsPage.detail.transactionsTitle")}</span>
