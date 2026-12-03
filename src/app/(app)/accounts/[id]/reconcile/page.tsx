@@ -12,11 +12,9 @@ import { evaluateKeypadExpression } from "@/lib/money/keypad";
 import { abs, money, negate } from "@/lib/money/money";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { computeReconcileDiff } from "@/features/accounts/reconcile-diff";
-import { transactionsRepo } from "@/lib/repos/transactions-repo";
-import { resolveFxForAccountCurrency } from "@/features/capture/save-transaction";
+import { createReconcileAdjustment } from "@/features/accounts/create-reconcile-adjustment";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
-import { todayIso } from "@/lib/dates/today";
 
 /** E5 — conciliación: "¿cuánto dice tu banco que tenés?" → diferencia → ajuste. Bloque E, Fase 8. */
 export default function ReconcileAccountPage({ params }: { params: Promise<{ id: string }> }) {
@@ -54,50 +52,9 @@ export default function ReconcileAccountPage({ params }: { params: Promise<{ id:
     if (!canConfirm || saving) return;
     setSaving(true);
     try {
-      // Un ajuste de conciliación no es una compra en otra moneda — es una
-      // corrección del saldo, en la moneda de la cuenta, de punta a punta.
-      // Igual necesita `amount_base` para entrar en agregados en la moneda
-      // base del household, así que pasa por la MISMA cadena de resolución
-      // (override → cotización del día → última conocida → `pending`) que
-      // cualquier captura normal — nunca "identity o pending" a mano: eso
-      // dejaba `pending` un ajuste aunque ya hubiera cotización disponible.
-      // `todayIso()`, no `new Date().toISOString().slice(0,10)` — ese slice
-      // toma el día en UTC y en cualquier huso negativo (UY/AR) adelanta la
-      // fecha entre las 21:00 y las 00:00 locales, pidiendo la cotización
-      // del día equivocado (D10, `src/lib/dates/today.ts`).
-      const fx = await resolveFxForAccountCurrency(household, account.currencyCode, diff, todayIso());
-      await transactionsRepo.create({
-        householdId: household.id,
-        createdBy: userId,
-        kind: "adjustment",
-        occurredAt: new Date().toISOString(),
-        accountId: account.id,
-        counterAccountId: null,
-        amount: diff.amount,
-        currencyCode: account.currencyCode,
-        originalAmount: null,
-        originalCurrency: null,
-        originalRate: null,
-        ...fx,
-        counterAmount: null,
-        counterCurrencyCode: null,
-        counterFxRate: null,
-        categoryId: null,
-        payeeId: null,
-        note: t("accountsPage.reconcile.adjustmentNote"),
-        attachments: [],
-        location: null,
-        status: "cleared",
-        // Las transacciones no admiten "custom" (solo la cuenta puede
-        // serlo) — cae a "private" en vez de "household" para no filtrar
-        // el movimiento a miembros que no tienen grant sobre la cuenta.
-        visibility: account.visibility === "custom" ? "private" : account.visibility,
-        recurringId: null,
-        installmentGroupId: null,
-        installmentNumber: null,
-        installmentTotal: null,
-        source: "manual",
-      });
+      // El ajuste en sí (FX, visibilidad) vive en `createReconcileAdjustment`,
+      // compartido con el sheet "Ajustar saldo" de la captura (#031).
+      await createReconcileAdjustment({ household, userId, account, diff, note: t("accountsPage.reconcile.adjustmentNote") });
       invalidateAccounts();
       invalidateTransactions();
       // `back()`, no `replace`/`push` — esta pantalla se llegó con push

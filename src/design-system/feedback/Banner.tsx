@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "../core/Icon";
 
@@ -14,8 +14,15 @@ export interface BannerProps {
    */
   status?: "offline" | "warning" | "error" | undefined;
   /** Por defecto usa `ds.banner.<status>` (resuelto internamente). */
-  message?: string | undefined;
+  message?: ReactNode | undefined;
   action?: { label: string; onClick: () => void } | undefined;
+  /**
+   * #031 — varias acciones. A diferencia de `action` (una, 32 px, a la
+   * derecha), el mensaje queda arriba y las acciones debajo, con wrap, cada
+   * una con target táctil de `--touch-min` (44 px). Máximo 3 por diseño.
+   * Si se pasan las dos, `actions` manda y `action` se ignora.
+   */
+  actions?: { label: string; onClick: () => void }[] | undefined;
   style?: CSSProperties | undefined;
 }
 
@@ -46,15 +53,20 @@ const STATUS_ICON: Record<NonNullable<BannerProps["status"]>, "wifi" | "alert"> 
 };
 
 /** Banner discreto de offline/aviso/falla. La app sigue funcionando debajo. */
-export function Banner({ pending = 0, status = "offline", message, action, style }: BannerProps) {
+export function Banner({ pending = 0, status = "offline", message, action, actions, style }: BannerProps) {
   const t = useTranslations();
   const color = STATUS_COLOR[status];
   const textColor = STATUS_TEXT_COLOR[status];
+  const multi = actions && actions.length > 0 ? actions : null;
+  const singleAction = multi ? undefined : action;
   return (
     <div
       role="status"
       style={{
         display: "flex",
+        // Con `actions` el mensaje y las acciones se apilan; el ícono queda
+        // junto al mensaje (fila de arriba).
+        flexWrap: multi ? "wrap" : undefined,
         alignItems: "center",
         gap: 8,
         padding: "10px var(--screen-padding)",
@@ -76,7 +88,7 @@ export function Banner({ pending = 0, status = "offline", message, action, style
       {pending > 0 ? (
         <span
           style={{
-            marginLeft: action ? undefined : "auto",
+            marginLeft: singleAction ? undefined : "auto",
             flexShrink: 0,
             whiteSpace: "nowrap",
             fontFamily: "var(--font-mono)",
@@ -86,10 +98,36 @@ export function Banner({ pending = 0, status = "offline", message, action, style
           {t("ds.banner.pending", { count: pending })}
         </span>
       ) : null}
-      {action ? (
+      {multi ? (
+        <div style={{ flexBasis: "calc(100% + 12px)", marginLeft: -12, display: "flex", flexWrap: "wrap" }}>
+          {multi.map((a) => (
+            <button
+              key={a.label}
+              type="button"
+              onClick={a.onClick}
+              style={{
+                whiteSpace: "nowrap",
+                minHeight: "var(--touch-min)",
+                background: "none",
+                border: 0,
+                cursor: "pointer",
+                color: textColor,
+                fontFamily: "var(--font-sans)",
+                fontSize: 13,
+                fontWeight: 700,
+                // Padding horizontal: suma área táctil sin depender del texto.
+                padding: "0 12px",
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {singleAction ? (
         <button
           type="button"
-          onClick={action.onClick}
+          onClick={singleAction.onClick}
           style={{
             marginLeft: "auto",
             flexShrink: 0,
@@ -105,7 +143,7 @@ export function Banner({ pending = 0, status = "offline", message, action, style
             padding: "0 4px",
           }}
         >
-          {action.label}
+          {singleAction.label}
         </button>
       ) : null}
     </div>

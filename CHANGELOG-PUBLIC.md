@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.12 — 2 de diciembre de 2026
+
+- Si un gasto no te entra en la cuenta, el aviso ahora te dice cuánto falta y te deja cargar el ingreso, ajustar el saldo o usar otra cuenta, sin perder lo que estabas cargando.
+
 ## 0.50.11 — 2 de diciembre de 2026
 
 - Una transferencia entre cuentas de distinta moneda sin cotización ya no acredita el mismo número en la otra moneda: queda pendiente hasta que resuelvas el tipo de cambio.

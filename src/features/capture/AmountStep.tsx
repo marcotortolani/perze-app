@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
 import * as m from "motion/react-m";
 import { useLocale, useTranslations } from "next-intl";
 import { AmountScrubber, Button, Chip, FxEditor, Icon, IconButton, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
@@ -16,6 +17,15 @@ import type { AccountRow, CategoryRow, TransactionRow } from "@/lib/db/schema";
 import type { CaptureDraft, CaptureKind } from "@/stores/capture-draft-store";
 import { computeExpenseDebitAmount, computeTransferDebitAmount, resolveAmountCurrency } from "./save-transaction";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { usePinUnlocked } from "@/components/pin-gate";
+import { VISUALLY_HIDDEN_STYLE } from "@/design-system/money/KeypadKey";
+import { FundsShortfallNotice } from "./FundsShortfallNotice";
+import { computeFundsShortfall, pickAlternativeAccount } from "./insufficient-funds";
+
+// Carga diferida: el sheet arrastra repos y mutaciones que solo hacen falta
+// al abrirlo (la captura tiene que abrir al toque), y mantiene a `AmountStep`
+// importable en tests sin el cliente de Supabase.
+const AdjustBalanceSheet = dynamic(() => import("./AdjustBalanceSheet").then((mod) => mod.AdjustBalanceSheet), { ssr: false });
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { useTrackedCurrencies } from "@/hooks/use-tracked-currencies";
@@ -56,6 +66,20 @@ export interface AmountStepProps {
   /** Reemplaza `amountExpression` entero con un monto absoluto — lo produce el drag del `AmountScrubber`, no una tecla más. */
   onAmountChange: (expression: string) => void;
   onOpenAccountPicker: () => void;
+  /** #031 — "Usar {cuenta}": mismo camino único que el selector (resetea overrides de tasa). */
+  onSelectAccount?: ((account: AccountRow) => void) | undefined;
+  /**
+   * #031 — "Cargar ingreso": estaciona el gasto y pasa la captura a ingreso
+   * en la cuenta. `shortfall` es el faltante en la moneda de la cuenta, o
+   * `null` con el PIN bloqueado (no se prefija nada que revele saldos).
+   * Los flujos sin captura nueva (edición de un movimiento) no lo pasan y
+   * conservan la línea de aviso de siempre, sin salidas.
+   */
+  onAddIncome?: ((shortfall: bigint | null) => void) | undefined;
+  /** #031 — gasto estacionado mientras esta captura es el ingreso que lo cubre. */
+  parkedDraft?: CaptureDraft | null | undefined;
+  /** #031 — sube con cada chip de categoría bloqueado por saldo: pulso del aviso y re-anuncio. */
+  fundsPulse?: number | undefined;
   onOpenCounterAccountPicker: () => void;
   onInvertTransfer: () => void;
   onQuickCategory: (category: CategoryRow) => void;
@@ -118,6 +142,10 @@ export function AmountStep({
   onAmountKey,
   onAmountChange,
   onOpenAccountPicker,
+  onSelectAccount,
+  onAddIncome,
+  parkedDraft = null,
+  fundsPulse = 0,
   onOpenCounterAccountPicker,
   onInvertTransfer,
   onQuickCategory,
@@ -249,8 +277,42 @@ export function AmountStep({
   const { currencies: trackedCurrencies } = useTrackedCurrencies(householdId, baseCurrency, accounts, transactions);
   const multiCurrency = trackedCurrencies.length > 1;
   const expenseDebit = draft.kind === "expense" ? computeExpenseDebitAmount(draft, account, captureRate.data?.rate ?? null, numberLocale) : null;
-  const expenseInsufficientFunds =
-    draft.kind === "expense" && !!account && !LIABILITY_ACCOUNT_KINDS.has(account.kind) && expenseDebit !== null && expenseDebit > account.currentBalance;
+  // #031 — un solo cálculo del faltante para el aviso y sus salidas. Misma
+  // condición que el gate de `CaptureFlow` (débito > saldo, nunca en pasivos).
+  const fundsShortfall =
+    draft.kind === "expense" && !!account && !LIABILITY_ACCOUNT_KINDS.has(account.kind) && expenseDebit !== null
+      ? computeFundsShortfall({ debit: expenseDebit, available: account.currentBalance })
+      : null;
+  const pinLocked = !usePinUnlocked();
+  const [now] = useState(() => new Date());
+  const alternativeAccount =
+    fundsShortfall && account && expenseDebit !== null && !pinLocked
+      ? pickAlternativeAccount({ accounts, current: account, debit: expenseDebit, transactions: transactions ?? [], now })
+      : null;
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  // Re-anuncio para lector de pantalla al cambiar de cuenta desde el aviso:
+  // el aviso desaparece, así que el cambio no se anunciaría solo.
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (!announcement) return;
+    // Se limpia solo: un anuncio viejo no debe quedar en la región en vivo.
+    const id = setTimeout(() => setAnnouncement(""), 3000);
+    return () => clearTimeout(id);
+  }, [announcement]);
+  // Mientras se ve el aviso se compacta la pantalla (diseño §3.1): sin
+  // Voz/Detalles y con menos aire, para que Siguiente/Guardar y el keypad
+  // queden lo más a la vista posible.
+  const noticeVisible = !!onAddIncome && fundsShortfall !== null;
+  // Hint del ingreso estacionado: cuánto es el gasto que está esperando.
+  let parkedAmountLabel: string | null = null;
+  if (parkedDraft && draft.kind === "income" && account) {
+    try {
+      const parkedCurrency = resolveAmountCurrency(parkedDraft, account, undefined);
+      parkedAmountLabel = formatAmount(evaluateKeypadExpression(parkedDraft.amountExpression || "0", parkedCurrency, numberLocale), { showSign: false });
+    } catch {
+      parkedAmountLabel = null;
+    }
+  }
 
   // Una categoría elegida desde "Otras" que no está entre las 5 más usadas
   // no se veía en ningún lado al volver acá — reemplaza al último chip de
@@ -311,7 +373,7 @@ export function AmountStep({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: 1 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: noticeVisible ? 6 : 20, flex: 1 }}>
       <SegmentedControl options={KIND_OPTIONS} value={draft.kind} onChange={(id) => onKindChange(id as CaptureKind)} />
 
       <div style={{ textAlign: "center", display: "flex", justifyContent: "center" }}>
@@ -372,9 +434,36 @@ export function AmountStep({
         </p>
       ) : null}
 
-      {insufficientFunds || expenseInsufficientFunds ? (
+      {/* Transferencias: sigue el aviso de siempre (fuera del alcance de #031). */}
+      {insufficientFunds || (!onAddIncome && fundsShortfall) ? (
         <p className="t-caption" style={{ textAlign: "center", color: "var(--critical)", margin: 0 }}>
           {t("capture.insufficientFunds", { account: account!.name })}
+        </p>
+      ) : null}
+
+      <FundsShortfallNotice
+        shortfall={onAddIncome ? fundsShortfall : null}
+        account={account}
+        debit={expenseDebit ?? 0n}
+        converted={capturedCrossCurrency}
+        locked={pinLocked}
+        alternative={alternativeAccount}
+        pulse={fundsPulse}
+        onAddIncome={() => onAddIncome?.(pinLocked || !fundsShortfall ? null : fundsShortfall.shortfall)}
+        onAdjustBalance={() => setAdjustOpen(true)}
+        onUseAccount={(next) => {
+          onSelectAccount?.(next);
+          setAnnouncement(t("capture.funds.accountChanged", { account: next.name }));
+        }}
+      />
+      <span role="status" aria-live="polite" style={VISUALLY_HIDDEN_STYLE}>
+        {announcement}
+      </span>
+
+      {parkedAmountLabel && account ? (
+        // Sin `t-caption`: esa clase va en mayúsculas y esto es una frase.
+        <p style={{ textAlign: "center", color: "var(--text-muted)", margin: 0, fontSize: 13 }}>
+          {t("capture.funds.parkedHint", { account: account.name, amount: parkedAmountLabel })}
         </p>
       ) : null}
 
@@ -477,6 +566,7 @@ export function AmountStep({
         </div>
       ) : null}
 
+      {noticeVisible ? null : (
       <div style={{ display: "flex", justifyContent: "center", gap: 24 }}>
         <button type="button" onClick={onVoice} aria-label={t("capture.voiceLabel")} style={{ background: "none", border: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 44, minHeight: 44 }}>
           <Icon name="mic" size={20} color="var(--text-secondary)" />
@@ -496,6 +586,7 @@ export function AmountStep({
           </span>
         </button>
       </div>
+      )}
 
       <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
         <Keypad onKey={onAmountKey} onClear={() => onAmountKey("clear")} announceValue={formatAmount(hero, { showSign: false })} />
@@ -525,6 +616,8 @@ export function AmountStep({
           </m.div>
         </div>
       </div>
+
+      {adjustOpen ? <AdjustBalanceSheet open onClose={() => setAdjustOpen(false)} account={account} debit={expenseDebit ?? 0n} /> : null}
 
       <Sheet open={rateKeypadDigits !== null} title={t("capture.editRate")} onClose={() => setRateKeypadDigits(null)}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>

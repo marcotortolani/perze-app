@@ -115,3 +115,93 @@ describe("setKind", () => {
     expect(result.current.draft.counterAccountId).toBe("b");
   });
 });
+
+describe("borrador estacionado (#031)", () => {
+  it("parkDraft guarda el borrador actual y activa el nuevo; resumeParked lo devuelve intacto", () => {
+    const { result } = renderHook(() => ({ ...useTestStore(), park: useCaptureDraftStore((s) => s.parkDraft), resume: useCaptureDraftStore((s) => s.resumeParked), parked: useCaptureDraftStore((s) => s.parked) }), {
+      wrapper: wrapperWith({ amountExpression: "12000", categoryId: "cat", note: "nota", accountId: "itau" }),
+    });
+    expect(result.current.parked).toBeNull();
+
+    act(() => result.current.park({ ...result.current.draft, kind: "income", amountExpression: "3760", categoryId: null, note: "" }));
+    expect(result.current.draft.kind).toBe("income");
+    expect(result.current.draft.amountExpression).toBe("3760");
+    expect(result.current.parked?.kind).toBe("expense");
+    expect(result.current.parked?.amountExpression).toBe("12000");
+
+    act(() => result.current.resume());
+    expect(result.current.draft.kind).toBe("expense");
+    expect(result.current.draft.amountExpression).toBe("12000");
+    expect(result.current.draft.categoryId).toBe("cat");
+    expect(result.current.draft.note).toBe("nota");
+    expect(result.current.parked).toBeNull();
+  });
+
+  it("un segundo parkDraft no pisa el gasto ya estacionado", () => {
+    const { result } = renderHook(() => ({ ...useTestStore(), park: useCaptureDraftStore((s) => s.parkDraft), parked: useCaptureDraftStore((s) => s.parked) }), {
+      wrapper: wrapperWith({ amountExpression: "12000" }),
+    });
+    act(() => result.current.park({ ...result.current.draft, kind: "income", amountExpression: "1" }));
+    act(() => result.current.park({ ...result.current.draft, amountExpression: "2" }));
+    expect(result.current.parked?.amountExpression).toBe("12000");
+  });
+
+  it("resumeParked sin nada estacionado no cambia el borrador", () => {
+    const { result } = renderHook(() => ({ ...useTestStore(), resume: useCaptureDraftStore((s) => s.resumeParked) }), { wrapper: wrapperWith({ amountExpression: "5" }) });
+    act(() => result.current.resume());
+    expect(result.current.draft.amountExpression).toBe("5");
+  });
+
+  it("reset y resetForBurst descartan lo estacionado", () => {
+    const { result } = renderHook(() => ({ ...useTestStore(), park: useCaptureDraftStore((s) => s.parkDraft), parked: useCaptureDraftStore((s) => s.parked) }), { wrapper: wrapperWith({ amountExpression: "9" }) });
+    act(() => result.current.park({ ...result.current.draft, kind: "income" }));
+    act(() => result.current.reset());
+    expect(result.current.parked).toBeNull();
+  });
+});
+
+describe("gasto estacionado: cambiar de tipo no lo pierde (#031, ronda 2)", () => {
+  function useParkedStore() {
+    return {
+      draft: useCaptureDraftStore((s) => s.draft),
+      parked: useCaptureDraftStore((s) => s.parked),
+      park: useCaptureDraftStore((s) => s.parkDraft),
+      setKind: useCaptureDraftStore((s) => s.setKind),
+      resume: useCaptureDraftStore((s) => s.resumeParked),
+    };
+  }
+  const expense = { amountExpression: "12000", categoryId: "cat", note: "nota", accountId: "itau", tagIds: ["t1"], burstMode: true, burstCount: 2 } as const;
+
+  it("pasar a Transferencia con un gasto estacionado primero lo restaura: nada queda colgado en `parked`", () => {
+    const { result } = renderHook(() => useParkedStore(), { wrapper: wrapperWith({ ...expense, tagIds: [...expense.tagIds] }) });
+    act(() => result.current.park({ ...result.current.draft, kind: "income", amountExpression: "3760", categoryId: null }));
+
+    act(() => result.current.setKind("transfer"));
+
+    expect(result.current.parked).toBeNull();
+    expect(result.current.draft.kind).toBe("transfer");
+    // El gasto restaurado conserva su borrador (el monto y la cuenta sobreviven al cambio de tipo).
+    expect(result.current.draft.amountExpression).toBe("12000");
+    expect(result.current.draft.accountId).toBe("itau");
+  });
+
+  it("volver a Gasto restaura el gasto completo, con categoría, nota y ráfaga", () => {
+    const { result } = renderHook(() => useParkedStore(), { wrapper: wrapperWith({ ...expense, tagIds: [...expense.tagIds] }) });
+    act(() => result.current.park({ ...result.current.draft, kind: "income", amountExpression: "3760", categoryId: null, note: "" }));
+
+    act(() => result.current.setKind("expense"));
+
+    expect(result.current.parked).toBeNull();
+    expect(result.current.draft).toMatchObject({ kind: "expense", amountExpression: "12000", categoryId: "cat", note: "nota", tagIds: ["t1"], burstMode: true, burstCount: 2 });
+  });
+
+  it("estacionar → cargar el ingreso → restaurar deja el gasto exactamente como estaba", () => {
+    const { result } = renderHook(() => ({ ...useParkedStore(), setField: useCaptureDraftStore((s) => s.setField) }), { wrapper: wrapperWith({ ...expense, tagIds: [...expense.tagIds] }) });
+    const before = result.current.draft;
+    act(() => result.current.park({ ...before, kind: "income", amountExpression: "3760", categoryId: null }));
+    act(() => result.current.setField("categoryId", "salary"));
+    act(() => result.current.resume());
+    expect(result.current.draft).toEqual(before);
+    expect(result.current.parked).toBeNull();
+  });
+});
