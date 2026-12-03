@@ -4,7 +4,6 @@ import { use } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Skeleton } from "@/design-system";
-import { ModuleGate } from "@/components/module-gate";
 import { Modal } from "@/components/modal";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 
@@ -41,21 +40,17 @@ export default function PortfolioOverviewPage({ params }: { params: Promise<{ po
   const positionId = searchParams.get("position");
 
   if (isSplit) {
-    return (
-      <ModuleGate module="investments">
-        <OverviewContent portfolioId={portfolioId} initialExpandedInstrumentId={positionId} />
-      </ModuleGate>
-    );
+    return <OverviewContent portfolioId={portfolioId} initialExpandedInstrumentId={positionId} />;
   }
 
   return (
-    <ModuleGate module="investments">
+    <>
       <OverviewContent portfolioId={portfolioId} />
       {positionId ? (
         <Modal contained>
           <InstrumentDetailContent key={positionId} portfolioId={portfolioId} instrumentId={positionId} />
         </Modal>
       ) : null}
-    </ModuleGate>
+    </>
   );
 }

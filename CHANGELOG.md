@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.0] — 2026-12-02
+
+### `ModuleGate` en todas las sub-páginas de cada módulo (TEC-11)
+
+- Un `layout.tsx` de servidor por módulo (`budgets`, `goals`, `recurring`,
+  `debts`, `investments`, `family`) envuelve todo el subárbol en
+  `<ModuleGate>`. Antes solo los `page.tsx` raíz tenían gate: con el módulo
+  apagado, un deep link, el historial o el buscador renderizaban `new`,
+  `[id]`, `edit`, `family/*` o `investments/*` y corrían sus queries.
+- Se quitó el gate duplicado de los `page.tsx` raíz (mismo fallback:
+  `null` + `router.replace("/")`).
+- Test por módulo con el layout real: apagado no monta el hijo, prendido sí.
+
 ## [0.49.4] — 2026-12-02
 
 ### i18n: mensajes por segmento, no el catálogo entero (PERF-04, fase 1)
