@@ -51,9 +51,26 @@ describe("payLiabilityAccount", () => {
     expect(saveDraftAsTransaction).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects an amount above what the payable account owes, and saves nothing", async () => {
+  it("rejects an amount above what the account owes unless overpaying is allowed, and saves nothing", async () => {
     await expect(payLiabilityAccount({ ...params, liabilityAccount: taxPayable, source: savings, amount: 1_540_001n, rate: null })).rejects.toThrow("principal exceeds outstanding");
     expect(saveDraftAsTransaction).not.toHaveBeenCalled();
+  });
+
+  it("lets a payable account be overpaid with allowOverpay: it ends in credit", async () => {
+    await payLiabilityAccount({ ...params, liabilityAccount: taxPayable, source: savings, amount: 2_000_000n, rate: null, allowOverpay: true });
+    expect(saveDraftAsTransaction).toHaveBeenCalledTimes(1);
+    expect(saveDraftAsTransaction.mock.calls[0]![0].draft.amountExpression).toBe("20000");
+  });
+
+  it("allowOverpay does not relax the cap for a loan or a credit card", async () => {
+    const loan = account({ id: "loan", kind: "loan", currentBalance: -1_000_000n });
+    await expect(payLiabilityAccount({ ...params, liabilityAccount: loan, source: savings, amount: 1_000_001n, rate: null, allowOverpay: true })).rejects.toThrow("principal exceeds outstanding");
+    expect(saveDraftAsTransaction).not.toHaveBeenCalled();
+  });
+
+  it("still blocks an overpayment when the source cannot afford it", async () => {
+    const poor = account({ id: "poor", kind: "cash", currentBalance: 1_600_000n });
+    await expect(payLiabilityAccount({ ...params, liabilityAccount: taxPayable, source: poor, amount: 2_000_000n, rate: null, allowOverpay: true })).rejects.toThrow("insufficient funds");
   });
 
   it("rejects a zero or negative amount", async () => {

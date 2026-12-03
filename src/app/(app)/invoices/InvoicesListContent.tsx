@@ -126,7 +126,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
 
   const collectedShown = showAllCollected ? groups.collected : groups.collected.slice(0, COLLECTED_PREVIEW);
   const liabilityLabel = (r: (typeof liabilities)[number]) => (r.kind === "tax" ? t("invoicing.list.liabilityTax") : r.kind === "partner" ? t("invoicing.list.liabilityPartner", { name: r.partnerName ?? "" }) : t("invoicing.list.liabilityOther", { name: r.account.name }));
-  const liabilityMeta = (r: (typeof liabilities)[number]) => (r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
+  const liabilityMeta = (r: (typeof liabilities)[number]) => (r.credit > 0n ? t("invoicing.list.liabilityCreditMeta") : r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
 
   return (
     <div className="scroll-fade-bottom flex h-full flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px", minHeight: 0 } as CSSProperties}>
@@ -152,7 +152,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
               // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
               <div key={r.account.id} className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
+                  <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.credit > 0n ? r.credit : r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
                 </div>
                 <div className="shrink-0">
                   <PayLiabilityButton account={r.account} variant="secondary" size="sm" fullWidth={false} />

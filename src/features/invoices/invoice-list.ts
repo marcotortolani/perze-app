@@ -1,5 +1,6 @@
 import type { AccountRow, InvoicePartnerRow, InvoiceRow } from "@/lib/db/schema";
 import { type Money, money } from "@/lib/money/money";
+import { liabilityCredit, liabilityOwed } from "./pay-liability";
 import { partnerLiabilityId, taxLiabilityId } from "./liability-accounts";
 
 /** Facturación — agrupación y resumen de la lista M1 (#069). Puro: sin Dexie, sin React. */
@@ -73,8 +74,10 @@ export interface LiabilityRow {
   kind: "tax" | "partner" | "other";
   /** Nombre del socio cuando `kind === "partner"`. */
   partnerName?: string;
-  /** Lo que se debe, en positivo (el pasivo baja con cada cobro). */
+  /** Lo que se debe, en positivo (el pasivo sube con cada cobro). 0 si el pasivo está a favor. */
   owed: bigint;
+  /** Saldo a favor (pagaste de más, #073), en positivo. 0 si se debe algo. */
+  credit: bigint;
 }
 
 /** Qué es un pasivo de Facturación: el impuesto, la parte de un socio u otro `payable` (id que no se reconoce). */
@@ -85,16 +88,17 @@ export function liabilityKindFor(account: Pick<AccountRow, "id" | "currencyCode"
 }
 
 /**
- * Pasivos de Facturación con saldo (la sección "A pagar"). Un pasivo sin saldo no se lista: la sección
+ * Pasivos de Facturación con saldo, a pagar o a favor (la sección "A pagar"). Un pasivo sin saldo no se lista: la sección
  * solo aparece si ya hay algo que pagar. El impuesto y cada socio se reconocen por su id determinista (v5).
  */
 export function liabilityRows(accounts: readonly AccountRow[], partners: readonly InvoicePartnerRow[], householdId: string): LiabilityRow[] {
   const rows: LiabilityRow[] = [];
   for (const account of accounts) {
     if (account.kind !== "payable" || account.deletedAt !== null || account.currentBalance === 0n) continue;
-    const owed = -account.currentBalance;
+    const owed = liabilityOwed(account);
+    const credit = liabilityCredit(account);
     const { kind, partnerName } = liabilityKindFor(account, partners, householdId);
-    rows.push(partnerName !== undefined ? { account, kind, partnerName, owed } : { account, kind, owed });
+    rows.push(partnerName !== undefined ? { account, kind, partnerName, owed, credit } : { account, kind, owed, credit });
   }
   const order = { tax: 0, partner: 1, other: 2 } as const;
   return rows.sort((a, b) => order[a.kind] - order[b.kind] || a.account.name.localeCompare(b.account.name));

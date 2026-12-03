@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLiabilityPayment } from "./pay-liability";
+import { checkLiabilityPayment, creditAfterPayment, liabilityCredit, liabilityOwed } from "./pay-liability";
 
 const tax = { currencyCode: "UYU", currentBalance: -1_540_000n };
 const savings = { kind: "savings" as const, currencyCode: "UYU", currentBalance: 14_000_000n };
@@ -10,12 +10,14 @@ describe("checkLiabilityPayment", () => {
     expect(checkLiabilityPayment({ liabilityAccount: tax, source: savings, amount: 1_000_000n, rate: null })).toBeNull();
   });
 
-  it("rejects an amount above the balance and says the cap", () => {
-    expect(checkLiabilityPayment({ liabilityAccount: tax, source: savings, amount: 1_540_001n, rate: null })).toEqual({ kind: "exceeds", owed: 1_540_000n });
+  it("accepts an amount above the balance: overpaying is not an error, it is left in credit", () => {
+    expect(checkLiabilityPayment({ liabilityAccount: tax, source: savings, amount: 1_540_001n, rate: null })).toBeNull();
+    expect(checkLiabilityPayment({ liabilityAccount: { ...tax, currentBalance: 200_000n }, source: savings, amount: 1n, rate: null })).toBeNull();
   });
 
-  it("treats a payable already at 0 or in credit as owing nothing", () => {
-    expect(checkLiabilityPayment({ liabilityAccount: { ...tax, currentBalance: 200_000n }, source: savings, amount: 1n, rate: null })).toEqual({ kind: "exceeds", owed: 0n });
+  it("still blocks an overpayment the source cannot afford", () => {
+    const poor = { ...savings, currentBalance: 1_600_000n };
+    expect(checkLiabilityPayment({ liabilityAccount: tax, source: poor, amount: 2_000_000n, rate: null })).toEqual({ kind: "insufficient", available: 1_600_000n });
   });
 
   it("rejects zero", () => {
@@ -39,5 +41,24 @@ describe("checkLiabilityPayment", () => {
     const issue = checkLiabilityPayment({ liabilityAccount: tax, source: usd, amount: 1_540_000n, rate });
     expect(issue).toEqual({ kind: "insufficient", available: 400_000n });
     if (issue?.kind === "insufficient") expect(checkLiabilityPayment({ liabilityAccount: tax, source: usd, amount: issue.available, rate })).toBeNull();
+  });
+});
+
+describe("liability credit helpers", () => {
+  it("creditAfterPayment is 0 until the payment passes what is owed, then the surplus", () => {
+    expect(creditAfterPayment(tax, 1_000_000n)).toBe(0n);
+    expect(creditAfterPayment(tax, 1_540_000n)).toBe(0n);
+    expect(creditAfterPayment(tax, 1_540_001n)).toBe(1n);
+    expect(creditAfterPayment(tax, 2_000_000n)).toBe(460_000n);
+  });
+
+  it("adds to a credit that already exists", () => {
+    expect(creditAfterPayment({ currentBalance: 200_000n }, 50_000n)).toBe(250_000n);
+  });
+
+  it("owed and credit are never negative and never both set", () => {
+    expect([liabilityOwed(tax), liabilityCredit(tax)]).toEqual([1_540_000n, 0n]);
+    expect([liabilityOwed({ currentBalance: 300n }), liabilityCredit({ currentBalance: 300n })]).toEqual([0n, 300n]);
+    expect([liabilityOwed({ currentBalance: 0n }), liabilityCredit({ currentBalance: 0n })]).toEqual([0n, 0n]);
   });
 });

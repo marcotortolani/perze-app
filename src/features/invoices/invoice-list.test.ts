@@ -98,6 +98,14 @@ describe("liabilityRows (sección A pagar)", () => {
     expect(rows[1]?.partnerName).toBe("Socio A");
   });
 
+  it("un pasivo a favor (saldo positivo) se lista con owed en 0 y el monto en credit, nunca negativo", () => {
+    const rows = liabilityRows([payable(taxLiabilityId("h1", "UYU"), 460_000n), payable(partnerLiabilityId("p1", "UYU"), -3_500_000n)], [partner], "h1");
+    expect(rows.map((r) => [r.kind, r.owed, r.credit])).toEqual([
+      ["tax", 0n, 460_000n],
+      ["partner", 3_500_000n, 0n],
+    ]);
+  });
+
   it("un pasivo en cero o borrado no se lista: la sección aparece solo si hay algo que pagar", () => {
     expect(liabilityRows([payable(taxLiabilityId("h1", "UYU"), 0n), payable("z", -1n, { deletedAt: "2026-12-01T00:00:00.000Z" })], [], "h1")).toEqual([]);
     expect(liabilityRows([{ id: "w", kind: "cash", currentBalance: 5n, deletedAt: null } as AccountRow], [], "h1")).toEqual([]);

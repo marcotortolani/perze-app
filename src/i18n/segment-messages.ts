@@ -89,7 +89,7 @@ export const SEGMENT_MESSAGES = {
     "exportReportsPage", "faqPage", "futureIncomePage", "goalsPage", "home",
     "householdSwitcher", "importCsvPage", "inflationPage", "insightsPage",
     "instrumentDetailPage", "instrumentsListPage", "investmentsPage",
-    "invoicing.list", "invoicing.detail", "invoicing.conflict", "invoicing.pay", "invoicing.history",
+    "invoicing.list", "invoicing.detail", "invoicing.collectSheet", "invoicing.conflict", "invoicing.pay", "invoicing.history",
     "invoicing.incomeCategoryName", "invoicing.taxLiabilityName", "invoicing.partnerLiabilityName",
     "merchantsAnalyticsPage", "modulesPage", "moneyFlowPage", "morePage",
     "movements", "netWorthAnalyticsPage", "netWorthSources", "newInstrumentPage", "newTradePage",
