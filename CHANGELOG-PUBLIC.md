@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.2 — 2 de diciembre de 2026
+
+- Las metas vinculadas a una cuenta en otra moneda muestran el progreso real, convertido con la cotización del día.
+
 ## 0.50.1 — 2 de diciembre de 2026
 
 - Si tus inversiones no cargan, el patrimonio ya no aparece en 0: se calcula con tus cuentas y te avisa.

@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.2] — 2026-12-02
+
+### Metas vinculadas a una cuenta en otra moneda: progreso convertido (TEC-10)
+
+- El progreso de una meta usaba `account.currentBalance` con
+  `goal.currencyCode`: una meta de $U 100.000 con una cuenta de US$ 2.000
+  mostraba 2 %. Ahora el saldo se convierte a la moneda de la meta con la
+  cotización de hoy (`useLiveFxRates`, una query por par, `liveRecalc`).
+- `goal-progress.ts`: progreso puro en bigint (USD, BTC, JPY, misma moneda,
+  sin rate).
+- Sin cotización: saldo nativo + `StatusBadge` neutral "Sin cotización
+  USD → UYU", sin barra ni %; en el detalle, "Cargar cotización" → `/currencies`.
+  Nunca rate 1 ni 0 %.
+- Alta de meta: el picker oculta cuentas archivadas y avisa la conversión.
+- Cuotas de tarjeta en otra moneda quedan para #051 (decisión pendiente).
+
 ## [0.50.1] — 2026-12-02
 
 ### Patrimonio no cae a 0 si inversiones no carga (REC-02)

@@ -1943,7 +1943,12 @@
   "realPace": "Real pace (last 6 months)",
   "estimatedArrival": "Estimated arrival",
   "arrivalUnknown": "No recent contributions",
-  "useCushion": "Use a 3-month cushion ({amount})"
+  "useCushion": "Use a 3-month cushion ({amount})",
+  "needsFx": "No {from} → {to} rate",
+  "needsFxHint": "We can't calculate progress until today's rate is available.",
+  "needsFxResolve": "Add rate",
+  "convertedFrom": "{amount} in {account}, at today's rate",
+  "convertsAtToday": "Converted to {currency} at the day's rate"
  },
  "recurringPage": {
   "loadError": "We couldn't load your recurring charges.",
