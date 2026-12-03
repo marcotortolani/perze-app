@@ -74,7 +74,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
   }
 
   const currency = invoice.currencyCode ?? household.baseCurrency;
-  const amount = (value: bigint | null, bold = false) => <Amount value={money(value ?? 0n, currency)} size="body" showSign={false} polarity="neutral" tabular {...(bold ? { style: { fontWeight: 700 } } : {})} />;
+  const amount = (value: bigint | null, bold = false) => <Amount value={money(value ?? 0n, currency)} size="body" showSign={false} polarity="neutral" tabular {...(bold ? { style: { fontWeight: "var(--weight-semibold)" } } : {})} />;
   const client = tags.find((tag) => tag.id === invoice.clientTagId)?.name;
   const dayLabel = (iso: string) => formatNumericDate(locale, new Date(`${iso}T12:00:00`), dateFormat);
   const instantLabel = (iso: string) => formatNumericDate(locale, new Date(iso), dateFormat);

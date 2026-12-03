@@ -1,13 +1,12 @@
 import type { CategoryRow, HouseholdRow } from "@/lib/db/schema";
 import { categoriesRepo } from "@/lib/repos/categories-repo";
 import { buildNewCategoryInput, findExistingCategoryByName } from "@/features/capture/create-category";
-import es from "../../../messages/es.json";
-import en from "../../../messages/en.json";
-import pt from "../../../messages/pt.json";
 
-// El hogar pudo crearla con otro idioma de la UI: se busca por los tres nombres para no duplicar
-// "Facturación" / "Invoicing" / "Faturamento".
-const ALL_LABELS: readonly string[] = [es, en, pt].map((m) => m.invoicing.incomeCategoryName);
+// El hogar pudo crearla con otro idioma de la UI: se busca por los tres nombres para no duplicar.
+// Constante a mano (no un import de `messages/*.json`, que arrastraría los tres catálogos enteros al
+// bundle de Facturación); `ensure-invoice-income-category.test.ts` verifica que coincide con los JSON.
+export const INVOICE_INCOME_CATEGORY_LABELS: readonly string[] = ["Facturación", "Invoicing", "Faturamento"];
+const ALL_LABELS = INVOICE_INCOME_CATEGORY_LABELS;
 
 /**
  * Categoría de ingreso "Facturación" (decisión de Marco, 2026-12-03): mismo patrón que

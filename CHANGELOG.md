@@ -6,6 +6,38 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.0] — 2026-12-03
+
+### Facturación: docs, demo y e2e (#072, E7-6) — cierra la etapa 7
+
+Sin cambios de esquema, de dependencias ni de auth. Sin cambios de comportamiento del módulo.
+
+- **`docs/00-producto.md`**: sección Facturación (estados, qué genera el cobro, deshacer y quién puede, pagar IVA o socio,
+  solo cuentas compartidas, apagar oculta y nunca borra). Siete módulos en la tesis y en la tabla de módulos; diez
+  tipos de cuenta en § 3.1 (`payable`, que no se elige al crear). `CLAUDE.md` ya decía siete: sin cambios.
+- **`seedDemoInvoicing`** (`lib/seed/demo-invoicing.ts`): cliente, socio y tres facturas (borrador, pendiente y cobrada) con
+  datos genéricos ("Cliente Ejemplo", "Socia Ejemplo"). La cobrada pasa por `invoicesRepo.collect`, sin insertar patas a
+  mano. Cuenta de cobro: una compartida existente en la moneda base o, si no hay, se crea una. Local (`withoutOutbox`) e
+  idempotente (marca `demo:invoicing-seeded` en `meta`, que ya borran `clearHousehold` y `exitDemoMode`; además no repite
+  si ya hay facturas, por si una siembra quedó cortada).
+- **Hook al prender el módulo** (`more/modules`): solo con `isLocalDemoData()`; import dinámico; si falla, el módulo queda
+  prendido y vacío (se loguea). Invalida las queries de facturas, movimientos, cuentas y categorías.
+- **`e2e/invoicing.spec.ts`**: hermético (URL ficticia, mismo chequeo de 0 pedidos y 0 websockets a Supabase que
+  `demo-no-supabase`, más outbox en 0): prender el módulo y ver los datos de ejemplo, nueva factura, "Se cobró", "A pagar"
+  con el IVA acumulado, pago parcial del IVA y su Deshacer, y bloqueo de una pata generada con "Ver factura".
+- **Tests**: `demo-invoicing.test.ts` (tres estados, patas por `collect`, idempotencia, sin outbox, cuenta compartida).
+- **`CHANGELOG-PUBLIC.md`**: entrada de Facturación para #066 a #072.
+- **Cierre de etapa (auditorías de E7)**:
+  - **Siembra atómica**: `seedDemoInvoicing` corre en una sola transacción Dexie (cuentas, tags, socios, facturas, movimientos, tags de movimiento, categorías, outbox y meta), con la marca incluida: un fallo o una pestaña cerrada
+    no dejan nada a medias. Se quitó el atajo `list().length > 0`; un doble toggle comparte la siembra en vuelo. Es válido porque la cuenta de cobro está en la moneda base y `collect` no usa red ni timers.
+    Fechas con `localDayIso` (no `toISOString().slice`). Ya no se reexporta desde el barrel de `lib/seed`. El módulo se enciende (`invalidateHousehold`) antes de sembrar.
+  - **Bundle**: `ensure-invoice-income-category` ya no importa los tres `messages/*.json` (~100 KB gz en `/invoices`): usa una constante con los tres nombres, con un test que la compara con los JSON.
+  - **Accesibilidad**: los botones de monto (neto y pago) llevan la cifra en su nombre accesible; los errores y avisos de `PayLiabilitySheet` y de `KeypadSheet` van en regiones vivas; los keypads de pago llevan `announceValue`.
+    El selector de cliente tiene `label` y avisa si crear el cliente falla.
+  - **Diseño**: la antigüedad de una factura pendiente en la lista sale por `StatusBadge` (`ageDays`), sin umbral propio; `t-caption` tal cual en la ficha del pasivo; peso de token en el detalle.
+
+---
+
 ## [0.57.0] — 2026-12-03
 
 ### Facturación: pagar el IVA o al socio, con historial (#071, E7-5)
