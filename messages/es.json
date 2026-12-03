@@ -2257,6 +2257,17 @@
    "syncPending": "falta sincronizar",
    "syncAttention": "no se pudo sincronizar"
   },
+  "collectSheet": {
+   "title": "Se cobró la factura {number}",
+   "whichDay": "¿Qué día se cobró?",
+   "whatHappens": "Esto pasa al cobrarla",
+   "accountAdds": "{account} suma",
+   "own": "Tu ingreso ({category})",
+   "tax": "IVA a pagar",
+   "partner": "A pagar a {name}",
+      "partnerUnknown": "A pagar al socio",
+   "confirm": "Confirmar"
+  },
   "detail": {
    "back": "Volver",
    "errorWhat": "No pudimos abrir la factura.",
@@ -2295,7 +2306,6 @@
    "unvoided": "Anulación deshecha.",
    "draftDeleted": "Borrador borrado.",
    "actionFailed": "No pudimos hacerlo. Probá de nuevo.",
-   "collectDate": "Fecha de cobro",
    "collect": "Se cobró",
    "collectedToast": "Factura {number} cobrada: {account} suma {amount}.",
    "collectUndone": "Cobro de la factura {number} deshecho.",
@@ -2304,6 +2314,8 @@
    "redoCollect": "Rehacer cobro",
    "undoBlockedNames": "Solo {names} o un admin pueden deshacer este cobro. Pedíselo a alguno de ellos.",
    "undoBlockedAdmin": "Solo quien cobró o un admin pueden deshacer este cobro. Pedíselo a alguno de los dos.",
+   "legsDiffRow": "Debería ser {expected} · ahora {actual}",
+   "legsDiffNone": "ninguno",
    "legsChangedBadge": "Los movimientos de esta factura cambiaron",
    "legsChangedHint": "Alguien cambió el cobro por fuera de la factura. Rehacerlo lo deja como esta factura dice.",
    "badgeCollectedBy": "Cobrada el {date} por {name}",

@@ -40,6 +40,11 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.2 — 3 de diciembre de 2026
+
+- Al marcar una factura como cobrada, ahora ves antes cuánto suma tu cuenta, cuánto es tu ingreso, el IVA a pagar y la parte de tu socio, y podés elegir el día del cobro.
+- Si los movimientos de un cobro cambiaron, "Rehacer cobro" te muestra qué monto debería tener cada uno y cuál tiene ahora.
+
 ## 0.58.1 — 3 de diciembre de 2026
 
 - En Facturación ahora podés pagar de más el IVA o la parte de tu socio: lo que sobra queda "a favor" y se descuenta en tu próximo cobro.

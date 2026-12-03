@@ -2257,6 +2257,17 @@
    "syncPending": "waiting to sync",
    "syncAttention": "couldn’t sync"
   },
+  "collectSheet": {
+   "title": "Invoice {number} collected",
+   "whichDay": "Which day was it collected?",
+   "whatHappens": "What happens when you collect it",
+   "accountAdds": "{account} adds",
+   "own": "Your income ({category})",
+   "tax": "Tax to pay",
+   "partner": "To pay to {name}",
+      "partnerUnknown": "To pay to your partner",
+   "confirm": "Confirm"
+  },
   "detail": {
    "back": "Back",
    "errorWhat": "We couldn't open the invoice.",
@@ -2295,7 +2306,6 @@
    "unvoided": "Void undone.",
    "draftDeleted": "Draft deleted.",
    "actionFailed": "We couldn't do that. Try again.",
-   "collectDate": "Collection date",
    "collect": "Mark as collected",
    "collectedToast": "Invoice {number} collected: {account} gains {amount}.",
    "collectUndone": "Collection of invoice {number} undone.",
@@ -2304,6 +2314,8 @@
    "redoCollect": "Redo collection",
    "undoBlockedNames": "Only {names} or an admin can undo this collection. Ask one of them.",
    "undoBlockedAdmin": "Only the person who collected it or an admin can undo this collection. Ask one of them.",
+   "legsDiffRow": "Should be {expected} · now {actual}",
+   "legsDiffNone": "none",
    "legsChangedBadge": "This invoice’s transactions changed",
    "legsChangedHint": "Someone changed the collection outside the invoice. Redoing it makes it match the invoice again.",
    "badgeCollectedBy": "Collected on {date} by {name}",

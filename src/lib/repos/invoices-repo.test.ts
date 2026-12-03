@@ -11,6 +11,7 @@ import { outbox } from "../offline/outbox";
 import { InvoiceError, UndoCollectNotAllowedError, canUndoCollect, invoicesRepo, type InvoiceInput, type InvoiceLabels } from "./invoices-repo";
 import { GeneratedTransactionLockedError, transactionsRepo } from "./transactions-repo";
 import { partnerLiabilityId, taxLiabilityId } from "@/features/invoices/liability-accounts";
+import { planCollection, toCollectableInvoice } from "@/features/invoices/collection";
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 
@@ -399,6 +400,22 @@ describe("invoicesRepo", () => {
     });
   });
 
+  describe("vista previa del cobro", () => {
+    it("planCollection coincide con las patas que escribe collect (mismo input, mismos montos)", async () => {
+      const { invoice } = await issued();
+      const row = (await invoicesRepo.get(invoice.id))!;
+      const collectable = toCollectableInvoice(row)!;
+      const ids = { tax: taxLiabilityId(collectable.householdId, collectable.currencyCode), partner: collectable.partnerId === null ? null : partnerLiabilityId(collectable.partnerId, collectable.currencyCode) };
+      const { legs: planned, summary } = planCollection(collectable, ids, "2026-11-20T12:00:00.000Z");
+      const { legs } = await invoicesRepo.collect(invoice.id, { ...collectParams, collectedOn: "2026-11-20" });
+      expect(legs.map((l) => ({ leg: l.invoiceLeg, accountId: l.accountId, counterAccountId: l.counterAccountId, amount: l.amount }))).toEqual(
+        planned.map((p) => ({ leg: p.leg, accountId: p.accountId, counterAccountId: p.counterAccountId, amount: p.amount }))
+      );
+      expect(summary.accountTotal).toBe(legs.reduce((sum, l) => sum + l.amount, 0n));
+      expect(summary).toMatchObject({ accountTotal: 122_000n, own: 50_000n, tax: 22_000n, partner: 50_000n });
+    });
+  });
+
   describe("rehacer cobro", () => {
     it("checkLegs detecta una pata cambiada por fuera del repo y redoCollect las regenera con la fecha original", async () => {
       const { invoice } = await issued();
@@ -411,6 +428,8 @@ describe("invoicesRepo", () => {
       const check = await invoicesRepo.checkLegs(invoice.id);
       expect(check.consistent).toBe(false);
       expect(check.differences).toEqual([{ leg: "tax", reason: "changed", fields: ["amount", "counterAmount"] }]);
+      // El aviso de rehacer: monto esperado (de planLegs) y monto actual de la pata cambiada.
+      expect(check.rows).toEqual([{ leg: "tax", reason: "changed", expected: 22_000n, actual: 1n }]);
 
       await invoicesRepo.redoCollect(invoice.id, { household, actor: { userId: USER, role: "member" }, labels });
       expect((await invoicesRepo.checkLegs(invoice.id)).consistent).toBe(true);

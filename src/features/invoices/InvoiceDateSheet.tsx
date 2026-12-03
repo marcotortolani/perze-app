@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { DateStrip, Icon, Sheet } from "@/design-system";
 import { MonthCalendar } from "@/design-system/charts";
@@ -15,6 +15,10 @@ export interface InvoiceDateSheetProps {
   /** YYYY-MM-DD. */
   value: string;
   onSelect: (date: string) => void;
+  /** Abre directo en el calendario (desde "Otra fecha" de otra hoja, sin la tira intermedia). */
+  startInCalendar?: boolean;
+  /** Estilo del sheet (p. ej. ancho contenido en desktop). */
+  style?: CSSProperties;
 }
 
 const ARROW_CLASS = "flex min-h-11 min-w-11 items-center justify-center border-0 bg-transparent text-text-primary";
@@ -24,12 +28,12 @@ const ARROW_CLASS = "flex min-h-11 min-w-11 items-center justify-center border-0
  * del mes en el mismo sheet. Mismo rango que la captura (pasado sin límite, futuro hasta hoy + 31). Trabaja
  * con día calendario (YYYY-MM-DD): la factura guarda una fecha, no un instante.
  */
-export function InvoiceDateSheet({ open, onClose, value, onSelect }: InvoiceDateSheetProps) {
+export function InvoiceDateSheet({ open, onClose, value, onSelect, startInCalendar = false, style }: InvoiceDateSheetProps) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const weekStartsOn = useWeekStartsOn();
   const todayIso = localTodayIso();
-  const [calendar, setCalendar] = useState(false);
+  const [calendar, setCalendar] = useState(startInCalendar);
   const [month, setMonth] = useState(value.slice(0, 7));
 
   const yesterday = addDaysIso(todayIso, -1);
@@ -48,7 +52,7 @@ export function InvoiceDateSheet({ open, onClose, value, onSelect }: InvoiceDate
   const canNext = canGoToMonth(nextMonth, todayIso);
 
   const close = () => {
-    setCalendar(false);
+    setCalendar(startInCalendar);
     onClose();
   };
   const pick = (date: string) => {
@@ -57,7 +61,7 @@ export function InvoiceDateSheet({ open, onClose, value, onSelect }: InvoiceDate
   };
 
   return (
-    <Sheet open={open} title={calendar ? t("invoicing.form.rows.otherDateTitle") : t("invoicing.form.rows.dateSheetTitle")} onClose={close} height={calendar ? 520 : "auto"}>
+    <Sheet open={open} title={calendar ? t("invoicing.form.rows.otherDateTitle") : t("invoicing.form.rows.dateSheetTitle")} onClose={close} height={calendar ? 520 : "auto"} style={style}>
       {calendar ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
