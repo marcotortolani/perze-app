@@ -2134,7 +2134,7 @@
   "interestHint": "Va como gasto en la categoría Intereses. Dejalo en 0 si no pagaste interés.",
   "rate": "Cotización",
   "rateLine": "1 {from} = {rate} {to}",
-  "noRate": "Sin cotización: se guarda pendiente de resolver, sin inventar una tasa.",
+  "noRate": "Sin cotización: ingresá la tasa para registrar el pago.",
   "total": "Sale de {account}: {amount}",
   "insufficient": "No alcanza el saldo de {account}. Elegí otra cuenta o pagá un monto menor.",
   "confirm": "Registrar pago",

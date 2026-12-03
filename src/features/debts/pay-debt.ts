@@ -188,6 +188,10 @@ export async function payDebt(params: PayDebtParams): Promise<PayDebtResult> {
   const plan = planDebtPayment({ debtCurrency: debt.currencyCode, source, debtAccount, principal, interest, rate, interestCategoryId: null, occurredAt, note, locale });
   // Primero los fondos: no se crea la categoría "Intereses" para un pago que se va a rechazar.
   if (plan.insufficientFunds) throw new PayDebtError("insufficient funds");
+  // Sin cotización entre monedas no se paga: `saveDraftAsTransaction` con el
+  // monto anclado al destino dejaría el origen en 0 y bajaría la deuda entera
+  // (no queda "pendiente" en el sentido de #020). La UI pide la tasa antes.
+  if (plan.fxPending) throw new PayDebtError("rate required across currencies");
   let category: CategoryRow | null = null;
   if (interest > 0n) category = await ensureInterestCategory({ household, userId, label: interestCategoryLabel });
 

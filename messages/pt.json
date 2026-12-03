@@ -2134,7 +2134,7 @@
   "interestHint": "Entra como despesa na categoria Juros. Deixe em 0 se não pagou juros.",
   "rate": "Cotação",
   "rateLine": "1 {from} = {rate} {to}",
-  "noRate": "Sem cotação: fica pendente de resolver, sem inventar uma taxa.",
+  "noRate": "Sem cotação: informe a taxa para registrar o pagamento.",
   "total": "Sai de {account}: {amount}",
   "insufficient": "O saldo de {account} não é suficiente. Escolha outra conta ou pague um valor menor.",
   "confirm": "Registrar pagamento",

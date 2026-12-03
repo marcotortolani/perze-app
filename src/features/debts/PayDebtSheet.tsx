@@ -206,7 +206,7 @@ export function PayDebtSheet(props: PayDebtSheetProps) {
           ) : null}
           {exceedsOutstanding ? <p className="t-caption" style={{ textAlign: "center", color: "var(--critical)", margin: 0 }}>{t("debtPayment.exceeds", { amount: formatAmount(money(debtAccountOutstanding(debtAccount), debt.currencyCode), { showSign: false }) })}</p> : null}
           {plan.insufficientFunds ? <p className="t-caption" style={{ textAlign: "center", color: "var(--critical)", margin: 0 }}>{t("debtPayment.insufficient", { account: source.name })}</p> : null}
-          <Button disabled={saving || plan.insufficientFunds || exceedsOutstanding || principal <= 0n} onClick={() => void confirm()}>{confirmLabel}</Button>
+          <Button disabled={saving || plan.insufficientFunds || plan.fxPending || exceedsOutstanding || principal <= 0n} onClick={() => void confirm()}>{confirmLabel}</Button>
         </div>
       ) : null}
     </Sheet>

@@ -2134,7 +2134,7 @@
   "interestHint": "It's recorded as an expense in the Interest category. Leave it at 0 if you paid no interest.",
   "rate": "Exchange rate",
   "rateLine": "1 {from} = {rate} {to}",
-  "noRate": "No rate available: it's saved as pending, without inventing a rate.",
+  "noRate": "No rate available: enter the rate to record the payment.",
   "total": "Leaves {account}: {amount}",
   "insufficient": "{account} doesn't have enough balance. Pick another account or pay a smaller amount.",
   "confirm": "Record payment",

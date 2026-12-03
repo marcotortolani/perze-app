@@ -33,6 +33,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
   de la cuenta (incluye lo sumado); con una tarjeta, el cronograma.
 - `transferBlockedByBalance` (`transfer-guard.ts`): bloquea transferir desde
   liquidez sin saldo; los orígenes pasivos pueden ir a negativo.
+- Pago entre monedas **sin cotización**: se bloquea (Confirmar deshabilitado y
+  `PayDebtError` en `payDebt`). Con el monto anclado al destino,
+  `saveDraftAsTransaction` dejaba el origen en 0 y bajaba la deuda entera sin
+  quedar pendiente (#020). Sumar a la deuda y el alta sí quedan pendientes.
+- Integración sobre etapa/5: namespace `debtPayment` en `SEGMENT_MESSAGES.app`.
 - Tests: `pay-debt.test.ts`, `debt-outstanding.test.ts`, `pending-debt-links`,
   `interest-category`, `transfer-guard`.
 

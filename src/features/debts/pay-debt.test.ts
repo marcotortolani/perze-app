@@ -99,6 +99,16 @@ describe("planDebtPayment", () => {
     expect(plan.insufficientFunds).toBe(false);
   });
 
+  it("payDebt refuses to pay across currencies without a rate (never lowers the debt with the source at 0)", async () => {
+    const usdLoan = account({ id: "usd-loan", kind: "loan", currencyCode: "USD", currentBalance: -100_000n });
+    const usdDebt = { id: "debt-usd", currencyCode: "USD", kind: "loan" } as Debt;
+    await expect(
+      payDebt({ household, userId: "u", debt: usdDebt, debtAccount: usdLoan, source: savings, principal: 50_000n, interest: 0n, rate: null, scheduleIds: ["s1"], note: "", interestCategoryLabel: "Intereses", locale: "es" })
+    ).rejects.toBeInstanceOf(PayDebtError);
+    expect(saved).toHaveLength(0);
+    expect(markInstallmentPaid).not.toHaveBeenCalled();
+  });
+
   it("uses the typed rate for both movements across currencies", () => {
     const usdLoan = account({ id: "usd-loan", kind: "loan", currencyCode: "USD", currentBalance: -100_000n });
     // 1 UYU = 0,025 USD  →  40 UYU por USD
