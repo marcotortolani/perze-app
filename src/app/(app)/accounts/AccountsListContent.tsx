@@ -9,6 +9,7 @@ import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts, useInvalidateAccounts } from "@/hooks/use-accounts";
 import { useNetWorth } from "@/hooks/use-net-worth";
+import { NetWorthSourcesNotice } from "@/components/net-worth-sources-notice";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import { useTransactions } from "@/hooks/use-transactions";
 import { useScopeStore } from "@/stores/scope-store";
@@ -138,6 +139,7 @@ export function AccountsListContent({ activeId }: AccountsListContentProps) {
         ) : (
           <Skeleton width={140} height={32} style={{ margin: "4px auto 0" }} />
         )}
+        <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} style={{ marginTop: 8 }} />
         <div className="flex justify-center gap-5 mt-2 text-text-secondary" style={{ fontSize: 13 }}>
           <span>
             {t("accountsPage.list.assets")} <Amount value={assetsTotal} size="label" showSign={false} polarity="neutral" tabular />

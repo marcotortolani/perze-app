@@ -86,7 +86,7 @@ export const SEGMENT_MESSAGES = {
     "householdSwitcher", "importCsvPage", "inflationPage", "insightsPage",
     "instrumentDetailPage", "instrumentsListPage", "investmentsPage",
     "merchantsAnalyticsPage", "modulesPage", "moneyFlowPage", "morePage",
-    "movements", "netWorthAnalyticsPage", "newInstrumentPage", "newTradePage",
+    "movements", "netWorthAnalyticsPage", "netWorthSources", "newInstrumentPage", "newTradePage",
     "notificationsPage", "performancePage", "permissionsPage",
     "positionsTablePage", "profilePage", "rebalancePage",
     "recurringCalendarPage", "recurringPage", "search", "securityPage",
