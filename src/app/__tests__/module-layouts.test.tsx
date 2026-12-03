@@ -10,7 +10,9 @@ import DebtsLayout from "../(app)/debts/layout";
 import FamilyLayout from "../(app)/family/layout";
 import GoalsLayout from "../(app)/goals/layout";
 import InvestmentsLayout from "../(app)/investments/layout";
+import InvoicesLayout from "../(app)/invoices/layout";
 import RecurringLayout from "../(app)/recurring/layout";
+import InvoicesFullScreenLayout from "../invoices/layout";
 
 /**
  * TEC-11 — con el módulo apagado, NINGUNA sub-página del módulo (deep link,
@@ -30,7 +32,10 @@ vi.mock("@/hooks/use-current-household", () => ({
   useCurrentHousehold: () => ({ data: { id: "h1", enabledModules } }),
 }));
 
-const MODULES: readonly Exclude<EnabledModule, "invoicing">[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
+const MODULES: readonly EnabledModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family", "invoicing"];
+
+/** Carpeta de cada módulo bajo `(app)/` cuando no se llama igual que el módulo (Facturación → `invoices`). */
+const MODULE_DIR: Partial<Record<EnabledModule, string>> = { invoicing: "invoices" };
 const APP_DIR = join(__dirname, "../(app)");
 
 /** Marca si el contenido de una sub-página llegó a renderizarse. */
@@ -38,13 +43,14 @@ function Probe() {
   return <div data-testid="subpage-content" />;
 }
 
-const LAYOUTS: Record<Exclude<EnabledModule, "invoicing">, ComponentType<{ children: ReactNode }>> = {
+const LAYOUTS: Record<EnabledModule, ComponentType<{ children: ReactNode }>> = {
   budgets: BudgetsLayout,
   goals: GoalsLayout,
   recurring: RecurringLayout,
   debts: DebtsLayout,
   investments: InvestmentsLayout,
   family: FamilyLayout,
+  invoicing: InvoicesLayout,
 };
 
 function pagesUnder(dir: string): string[] {
@@ -85,9 +91,41 @@ describe("layout por módulo (TEC-11)", () => {
     });
 
     it("tiene layout.tsx y todas sus page.tsx quedan bajo él", () => {
-      const moduleDir = join(APP_DIR, moduleName);
+      const moduleDir = join(APP_DIR, MODULE_DIR[moduleName] ?? moduleName);
       expect(existsSync(join(moduleDir, "layout.tsx"))).toBe(true);
       expect(pagesUnder(moduleDir).length).toBeGreaterThan(0);
+    });
+  });
+
+  // Las pantallas de pantalla completa viven fuera de `(app)/` (convención de rutas de CLAUDE.md) y por eso
+  // no heredan el layout de arriba: necesitan su propio gate.
+  describe("Facturación — rutas de pantalla completa (/invoices/new, /invoices/[id]/edit)", () => {
+    it("con el módulo apagado no monta el formulario y redirige al home", () => {
+      enabledModules = [];
+      render(
+        <InvoicesFullScreenLayout>
+          <Probe />
+        </InvoicesFullScreenLayout>,
+      );
+      expect(screen.queryByTestId("subpage-content")).toBeNull();
+      expect(replace).toHaveBeenCalledWith("/");
+    });
+
+    it("con el módulo prendido monta el formulario", () => {
+      enabledModules = ["invoicing"];
+      render(
+        <InvoicesFullScreenLayout>
+          <Probe />
+        </InvoicesFullScreenLayout>,
+      );
+      expect(screen.getByTestId("subpage-content")).toBeTruthy();
+    });
+
+    it("las rutas new y [id]/edit existen bajo ese layout", () => {
+      const dir = join(__dirname, "../invoices");
+      expect(existsSync(join(dir, "layout.tsx"))).toBe(true);
+      expect(existsSync(join(dir, "new/page.tsx"))).toBe(true);
+      expect(existsSync(join(dir, "[id]/edit/page.tsx"))).toBe(true);
     });
   });
 });

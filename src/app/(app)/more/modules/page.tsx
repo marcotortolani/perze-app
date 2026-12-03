@@ -10,11 +10,11 @@ import { useTransactions } from "@/hooks/use-transactions";
 import { householdsRepo } from "@/lib/repos/households-repo";
 import { useHouseholdMembers } from "@/hooks/use-household-members";
 import type { EnabledModule } from "@/lib/db/schema";
+import { useInvoiceCount } from "@/features/invoices/account-visibility-guard";
 
-/** `invoicing` todavía no tiene pantalla de módulo (E7-6): no se lista ni se puede apagar desde acá. */
-type ListedModule = Exclude<EnabledModule, "invoicing">;
+type ListedModule = EnabledModule;
 
-const MODULE_ORDER: ListedModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
+const MODULE_ORDER: ListedModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family", "invoicing"];
 
 /** A9 — Ajustes → Módulos. Apagar oculta, nunca borra; la advertencia lleva números reales, nunca inventados. */
 export default function ModulesPage() {
@@ -25,6 +25,7 @@ export default function ModulesPage() {
   const { data: accounts } = useAccounts(household?.id);
   const { data: transactions } = useTransactions(household?.id);
   const { data: members } = useHouseholdMembers(household?.id);
+  const invoiceCount = useInvoiceCount(household?.id);
   const [confirmModule, setConfirmModule] = useState<ListedModule | null>(null);
   usePageHeader({ title: t("morePage.modules"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
 
@@ -41,8 +42,9 @@ export default function ModulesPage() {
       debts: installmentCount + debtAccounts,
       investments: investmentAccounts,
       family: otherMembers,
+      invoicing: invoiceCount,
     } satisfies Record<ListedModule, number>;
-  }, [transactions, accounts, members]);
+  }, [transactions, accounts, members, invoiceCount]);
 
   if (!household) {
     return (
