@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUserId } from "@/hooks/use-current-user";
 import { getActiveDbName, getDb, switchToUserDb } from "@/lib/db/client";
 import { clearDemoCookie } from "@/lib/demo/demo-mode";
+import { hasDemoCookieWithoutSession, invalidateDemoDbFlag, refreshDemoDbFlag } from "@/lib/demo/demo-session";
 import { DEMO_USER_ID } from "@/lib/demo-user";
 import { useDbOwnerStore } from "@/stores/db-owner-store";
 
@@ -47,6 +48,8 @@ export function DbOwnerSync() {
     if (userId === undefined) return; // auth todavía resolviendo — sin veredicto
     if (userId === null) {
       // Sin sesión (o demo): la base anónima ES la correcta.
+      // #052 — calcula la marca de base de demo para cortar la red cuanto antes.
+      if (hasDemoCookieWithoutSession()) void refreshDemoDbFlag();
       setSettled(true);
       return;
     }
@@ -74,6 +77,7 @@ export function DbOwnerSync() {
           const isDemoLeftover = households.some((h) => h.createdBy === DEMO_USER_ID);
           if (isDemoLeftover) {
             clearDemoCookie();
+            invalidateDemoDbFlag();
             await getDb().delete();
             if (cancelled) return;
           } else if (households.length > 0 && households.every((h) => h.createdBy === userId)) {

@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db/client";
 import { debtsRepo } from "@/lib/repos/debts-repo";
-import { isDemoModeActive } from "@/lib/demo/demo-mode";
+import { isLocalDemoData } from "@/lib/demo/demo-session";
 import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
 
 const KEY_PREFIX = "pendingDebtLink:";
@@ -48,7 +48,7 @@ export async function completeDebtLink(link: PendingDebtLink): Promise<boolean> 
 
 export async function deferDebtLink(link: PendingDebtLink): Promise<void> {
   // En demo no hay servidor: el vínculo nunca se completaría.
-  if (isDemoModeActive()) {
+  if (isLocalDemoData()) {
     for (const id of link.scheduleIds) deferredInMemory.add(id);
     return;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { withAuthPassthrough } from "@/lib/supabase/demo-fetch";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -85,10 +86,13 @@ export default function OnboardingAuthPage() {
       }
 
       if (fromLink?.kind === "tokens") {
-        const { error } = await supabase.auth.setSession({
-          access_token: fromLink.accessToken,
-          refresh_token: fromLink.refreshToken,
-        });
+        // #052 (C03) — el link del mail lo abre el usuario: el pedido de auth sale aunque haya cookie de demo.
+        const { error } = await withAuthPassthrough(() =>
+          supabase.auth.setSession({
+            access_token: fromLink.accessToken,
+            refresh_token: fromLink.refreshToken,
+          }),
+        );
         if (error) {
           toast.error(t("onboarding.auth.linkError"));
           return;
@@ -97,7 +101,7 @@ export default function OnboardingAuthPage() {
 
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await (fromLink?.kind === "tokens" ? withAuthPassthrough(() => supabase.auth.getUser()) : supabase.auth.getUser());
       if (cancelled) return;
       if (!user) {
         // AC-6 — A1 (welcome) solo en la primera apertura de este navegador,
@@ -168,7 +172,7 @@ export default function OnboardingAuthPage() {
     setSending(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOtp({
+      const { error } = await withAuthPassthrough(() => supabase.auth.signInWithOtp({
         email: email.value,
         options: {
           shouldCreateUser: true,
@@ -180,7 +184,7 @@ export default function OnboardingAuthPage() {
           // duplicaría household en un reingreso desde otro dispositivo.
           emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
         },
-      });
+      }));
       if (error) {
         toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
         return;

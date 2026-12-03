@@ -1,5 +1,6 @@
 import Dexie from "dexie";
 import { getDb } from "../db/client";
+import { isLocalDemoData } from "../demo/demo-session";
 import type { FxRateRow } from "../db/schema";
 import { type FxRateRecord, type FxResolution, resolveFxRate } from "../fx/resolve";
 import { crossRates, invertRate, parseRate, type ScaledRate } from "../fx/rate";
@@ -119,6 +120,8 @@ export const fxRepo = {
     preferredQuoteKind: string | null
   ): Promise<void> {
     await getDb().householdFxPreferences.put({ householdId, currencyPair, preferredProvider, preferredQuoteKind });
+    // #052 — demo local: nada que subir y ninguna marca pendiente.
+    if (isLocalDemoData()) return;
     // Best-effort: `household_fx_preferences` en el servidor (existía sin
     // ningún caller — ver `fx-preferences-repo.ts`) es lo que hace que
     // elegir blue/CCL en un dispositivo se vea en los demás. Si falla
@@ -138,6 +141,7 @@ export const fxRepo = {
   /** Borra la preferencia — a diferencia de `setPreference(pair, null, null)`, la FILA deja de existir (una fila con nulls igual "ancla" la moneda, ver `listPreferenceCurrencies`). */
   async clearPreference(householdId: string, currencyPair: string): Promise<void> {
     await getDb().householdFxPreferences.delete([householdId, currencyPair]);
+    if (isLocalDemoData()) return;
     try {
       await (await fxPreferencesRepoAsync()).clear(householdId, currencyPair);
       await getDb().meta.delete(preferencePushKey(householdId, currencyPair));
@@ -200,6 +204,7 @@ export const fxRepo = {
    */
   async setManualOverride(householdId: string, base: string, quote: string, rate: ScaledRate, quoteKind = "custom", createdBy?: string): Promise<void> {
     await putManualOverrideLocal(householdId, base, quote, rate, quoteKind);
+    if (isLocalDemoData()) return;
     // Best-effort — ver la nota de `setPreference`. Acá además es lo que
     // hace que los cron jobs server-side (recurrentes, resolución de
     // `needs_fx` en lote) vean el mismo override que ve el cliente: antes
@@ -245,6 +250,7 @@ export const fxRepo = {
       .filter((r) => r.provider === MANUAL_PROVIDER && r.householdId === householdId)
       .map((r): [string, string, string, string, string] => [r.base, r.quote, r.asOf, r.provider, r.quoteKind]);
     await getDb().fxRates.bulkDelete(manualKeys);
+    if (isLocalDemoData()) return;
     try {
       await (await fxOverridesRepoAsync()).clearOverride(householdId, base, quote);
       await getDb().meta.delete(overridePushKey(householdId, base, quote));
@@ -286,6 +292,7 @@ export const fxRepo = {
    * importa ver el estado real del household.
    */
   async syncFromServer(householdId: string): Promise<void> {
+    if (isLocalDemoData()) return;
     const [overridesRepo, preferencesRepo] = await Promise.all([fxOverridesRepoAsync(), fxPreferencesRepoAsync()]);
 
     // Primero re-empujar los overrides cuyo push original falló sin red —
@@ -419,7 +426,8 @@ export const fxRepo = {
     // cautivo, `onLine` mintiendo) no deje el patrimonio neto en skeleton.
     const ttlOnly = ttlRefetch && !forceRefresh && resolution.source === "api";
     if (ttlOnly) liveRefetchAttemptedAt.set(ttlKey, Date.now());
-    if (shouldRefetch && isOnline) {
+    // #052 — demo local: nunca a `/api/fx` (devolvería 401). Sin cotización queda `pending`, jamás rate = 1.
+    if (shouldRefetch && isOnline && !isLocalDemoData()) {
       try {
         const url = new URL("/api/fx", typeof window !== "undefined" ? window.location.origin : "http://localhost");
         url.searchParams.set("base", base);

@@ -2,6 +2,7 @@
 
 import { getDb, switchToAnonymousDb } from "@/lib/db/client";
 import { DEMO_COOKIE_NAME } from "./demo-cookie";
+import { invalidateDemoDbFlag } from "./demo-session";
 
 /**
  * Modo demo — §0 del plan de acceso controlado. El household sembrado por
@@ -42,6 +43,7 @@ export function clearDemoCookie(): void {
  */
 export async function exitDemoMode(): Promise<void> {
   clearDemoCookie();
+  invalidateDemoDbFlag();
   await getDb().delete();
   switchToAnonymousDb();
 }

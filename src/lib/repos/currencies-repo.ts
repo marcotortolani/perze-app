@@ -1,5 +1,13 @@
 import { createClient } from "../supabase/client";
 import type { CurrencyRow } from "../db/schema";
+import { isLocalDemoData } from "../demo/demo-session";
+import { mutateDemoTable, readDemoTable } from "../demo/demo-store";
+import { CURRENCIES as STATIC_CURRENCIES } from "../reference/countries-currencies";
+
+const DEMO_CURRENCIES_TABLE = "currencies";
+
+/** Catálogo estático (mismas monedas que el fallback offline de `use-currencies`). */
+const STATIC_CATALOG: CurrencyRow[] = STATIC_CURRENCIES.map((c) => ({ code: c.code, name: c.name, symbol: c.symbol, decimals: c.decimals, kind: "fiat", isActive: true }));
 
 export interface NewCurrencyInput {
   code: string;
@@ -20,6 +28,12 @@ export interface NewCurrencyInput {
  */
 export const currenciesRepo = {
   async list(): Promise<CurrencyRow[]> {
+    // #052 — demo local: catálogo estático + lo que el usuario agregó, todo en `meta`.
+    if (isLocalDemoData()) {
+      const added = await readDemoTable<CurrencyRow>(DEMO_CURRENCIES_TABLE);
+      const known = new Set(STATIC_CATALOG.map((c) => c.code));
+      return [...STATIC_CATALOG, ...added.filter((c) => !known.has(c.code))];
+    }
     const supabase = createClient();
     const { data, error } = await supabase.from("currencies").select("code, name, symbol, decimals, kind, is_active").eq("is_active", true).order("code");
     if (error) throw error;
@@ -34,6 +48,11 @@ export const currenciesRepo = {
   },
 
   async add(input: NewCurrencyInput): Promise<CurrencyRow> {
+    if (isLocalDemoData()) {
+      const row: CurrencyRow = { code: input.code, name: input.name, symbol: input.symbol, decimals: input.decimals, kind: input.kind, isActive: true };
+      await mutateDemoTable<CurrencyRow>(DEMO_CURRENCIES_TABLE, (rows) => [...rows.filter((r) => r.code !== row.code), row]);
+      return row;
+    }
     const supabase = createClient();
     const { data, error } = await supabase.rpc("add_currency", {
       p_code: input.code,

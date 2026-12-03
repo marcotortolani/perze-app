@@ -1,3 +1,4 @@
+import { isLocalDemoData } from "../demo/demo-session";
 import { createClient } from "../supabase/client";
 import { todayIso } from "../dates/today";
 import { nearestPriceOnOrBefore } from "../investments/investments-trend-math";
@@ -111,6 +112,7 @@ export const priceSnapshotsRepo = {
    * eso, es un estado esperado (FCI, plazo fijo, inmuebles).
    */
   async refreshFromProvider(instrumentId: string): Promise<LatestPrice | null> {
+    if (isLocalDemoData()) return null; // #052 — demo local: sin pedidos a `/api`
     const res = await fetch(`/api/prices?instrumentId=${encodeURIComponent(instrumentId)}`);
     if (!res.ok) return null;
     const data = (await res.json()) as { close: number | null; provider: string | null; asOf: string | null; currencyCode: string; isStale: boolean };

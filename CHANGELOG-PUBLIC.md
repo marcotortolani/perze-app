@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.51.0 — 3 de diciembre de 2026
+
+- El modo demo ahora funciona completamente en tu dispositivo: no se conecta a ningún servidor mientras probás la app.
+
 ## 0.50.13 — 3 de diciembre de 2026
 
 - Podés pagar una deuda desde una cuenta: el pago baja lo que debés sin

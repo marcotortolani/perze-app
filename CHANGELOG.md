@@ -6,6 +6,33 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.51.0] — 2026-12-03
+
+### Modo demo sin ningún pedido a Supabase (#052)
+
+- **Guardia en el fetch** del cliente (`src/lib/supabase/demo-fetch.ts`) con
+  dos señales (`src/lib/demo/demo-session.ts`): **fuerte** (cookie de demo, sin
+  cookie de sesión, base `"perze"` y todos los households del usuario demo) y
+  **débil** (solo cookie). Con la fuerte, un GET a `/rest/v1` devuelve `200 []`
+  (o 406 si pide objeto) y el resto `400 PERZE_DEMO`; con la débil sola el
+  pedido sale (fail-open) y se registra una vez. Sin cookie de demo,
+  passthrough puro.
+- `withAuthPassthrough` deja salir `/auth/v1/*` solo durante las acciones del
+  usuario (pedir/verificar código, link del mail), con timeout de 30 s.
+- Con la señal fuerte: el tick del sync no drena ni hace pull y limpia los
+  restos con `clearDemoOutboxLeftovers` (revalida en su transacción);
+  `pullFromRemote`/`hydrateFromRemote` no tocan Dexie (calculan la marca antes
+  con `ensureDemoDbFlag`); Realtime no abre canal; `fx-repo`, monedas, precios
+  e instrumentos no llaman a `/api`. `outbox.enqueue` encola **siempre** (nunca
+  descarta: un caché viejo no puede perder un dato real).
+- `pending-card-links`, `pending-debt-links`, `ensure-on-server` y la guarda
+  del sync loop pasan a la señal fuerte: un usuario real con una cookie de demo
+  vieja ya no pierde vínculos pendientes.
+- E2E hermético `e2e/demo-no-supabase.spec.ts` (URL ficticia, corta HTTP y
+  websockets; aborta si la URL es real) y `PW_ONLY_DEV=1` en
+  `playwright.config.ts` para no levantar el servidor PWA.
+- Fuera: deudas y resúmenes locales en demo (#052b).
+
 ## [0.50.13] — 2026-12-03
 
 ### Pagar una deuda con transferencia, interés como gasto y sumar a la deuda (decisión de Marco)
