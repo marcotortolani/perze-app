@@ -47,7 +47,7 @@ export default function AdminUsersPage() {
   // la lista completa ya cargada): sale del cache, no es un fetch extra.
   const { data: selectedUser } = useAccessRequest(userId ?? undefined, !!userId);
 
-  const list = <AdminUsersListContent activeId={userId ?? undefined} />;
+  const list = <AdminUsersListContent activeId={userId ?? undefined} headerEnabled={!(isSplit && userId)} />;
   const closeDetail = () => router.back();
 
   if (!isSplit) {

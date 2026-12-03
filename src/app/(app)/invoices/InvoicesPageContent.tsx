@@ -47,7 +47,7 @@ export default function InvoicesPageContent() {
   const { data: invoice } = useInvoice(invoiceId ?? undefined);
   const title = invoice ? (invoice.number && invoice.number.trim() !== "" ? t("invoicing.list.invoiceTitle", { number: invoice.number.trim() }) : t("invoicing.list.noNumber")) : undefined;
 
-  const list = <InvoicesListContent activeId={invoiceId ?? undefined} />;
+  const list = <InvoicesListContent activeId={invoiceId ?? undefined} headerEnabled={!(isSplit && invoiceId)} />;
   // `key`: al cambiar de factura se remonta el detalle, así el estado local no se arrastra de una a otra.
   const detail = invoiceId ? <InvoiceDetailContent key={invoiceId} id={invoiceId} /> : null;
 

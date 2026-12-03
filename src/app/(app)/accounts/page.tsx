@@ -64,7 +64,7 @@ export default function AccountsPage() {
   // Misma query key que usa el detalle — sale del cache, no es un fetch extra.
   const { data: account } = useAccount(accountId ?? undefined);
 
-  const list = <AccountsListContent activeId={accountId ?? undefined} />;
+  const list = <AccountsListContent activeId={accountId ?? undefined} headerEnabled={!(isSplit && accountId)} />;
   // `key`: al cambiar de cuenta se remonta el detalle, así el estado local
   // (el sheet de pagar tarjeta) no se arrastra de una cuenta a la otra.
   const detail = accountId ? <AccountDetailContent key={accountId} id={accountId} /> : null;

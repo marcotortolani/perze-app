@@ -28,6 +28,9 @@ const COLLECTED_PREVIEW = 5;
 export interface InvoicesListContentProps {
   /** Factura cuyo detalle se está viendo (`?invoice=` en la URL) — la resalta. La pasa siempre `page.tsx`. */
   activeId?: string | undefined;
+  /** `false` cuando el detalle está abierto en el split de desktop: el header lo registra el contenedor
+   *  (`DetailHeaderBridge`) y la lista no lo pisa. Sin esto gana el último que re-renderiza (#080). */
+  headerEnabled?: boolean;
 }
 
 /**
@@ -35,12 +38,12 @@ export interface InvoicesListContentProps {
  * todavía sin cobrar, y las secciones Borradores · Pendientes · A pagar (solo con saldo) · Cobradas · Anuladas.
  * Abrir una factura es `push` de `?invoice=<id>` conservando los demás params; la lista no se desmonta.
  */
-export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
+export function InvoicesListContent({ activeId, headerEnabled = true }: InvoicesListContentProps) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const router = useRouter();
   // Pantalla de módulo que se entra desde Más: con flecha atrás y sin tab bar, igual que metas y deudas.
-  usePageHeader({ title: t("invoicing.list.title"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
+  usePageHeader({ title: t("invoicing.list.title"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") }, { enabled: headerEnabled });
   const searchParams = useSearchParams();
   const dateFormat = useDateFormatPreference();
   const { ref: scrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
