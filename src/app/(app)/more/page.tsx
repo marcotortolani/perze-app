@@ -169,6 +169,7 @@ export default function MorePage() {
               {modules.includes("goals") ? <ListRow icon="flag" label={t("morePage.goals")} onClick={() => router.push("/goals")} /> : null}
               {modules.includes("recurring") ? <ListRow icon="refresh" label={t("morePage.recurring")} onClick={() => router.push("/recurring")} /> : null}
               {modules.includes("debts") ? <ListRow icon="handshake" label={t("morePage.debts")} onClick={() => router.push("/debts")} /> : null}
+              {modules.includes("invoicing") ? <ListRow icon="receipt" label={t("morePage.invoicing")} onClick={() => router.push("/invoices")} /> : null}
               {modules.includes("investments") && fourthTab !== "investments" ? <ListRow icon="invest" label={t("nav.investments")} onClick={() => router.push("/investments")} /> : null}
               <ListRow icon="square-half" label={t("morePage.categories")} onClick={() => router.push("/more/categories")} />
               <ListRow icon="tag" label={t("morePage.tagsAndPayees")} onClick={() => router.push("/more/tags")} />

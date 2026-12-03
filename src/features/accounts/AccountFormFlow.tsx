@@ -20,6 +20,7 @@ import { CurrencyCatalogSheet } from "@/components/currency-catalog-sheet";
 import { ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { ACCOUNT_COLOR_KEYS, accountColorVar, type AccountColorKey } from "@/lib/reference/account-colors";
 import { todayIso } from "@/lib/repos/ids";
+import { useAccountHasInvoices, visibilityChangeBlocked } from "@/features/invoices/account-visibility-guard";
 import type { AccountKind, AccountRow, Visibility } from "@/lib/db/schema";
 import { decimalSeparatorForLocale, numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
 
@@ -103,6 +104,8 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
   // cuenta ya es custom, el toggle simple de acá no la puede representar;
   // arranca en "household" y J4 sigue siendo la única forma de volver a "custom".
   const [visibility, setVisibility] = useState<Visibility>(existing?.visibility === "private" ? "private" : "household");
+  // #069 — una cuenta con facturas que cobran en ella tiene que seguir siendo compartida.
+  const hasInvoices = useAccountHasInvoices(existing?.id, existing?.visibility === "household");
   const [statementDay, setStatementDay] = useState(existing?.statementDay?.toString() ?? "");
   const [dueDay, setDueDay] = useState(existing?.dueDay?.toString() ?? "");
   const [creditLimitExpr, setCreditLimitExpr] = useState(() =>
@@ -171,6 +174,10 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
 
   const handleSave = async () => {
     if (!canSave || saving) return;
+    if (visibilityChangeBlocked(visibility, hasInvoices)) {
+      toast.error(t("accounts.form.privateBlockedByInvoices"));
+      return;
+    }
     setSaving(true);
     try {
       // Editable también en edición (no solo al crear): corrige el punto
@@ -415,7 +422,7 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
               // No es una conciliación: no queda ningún ajuste registrado,
               // se corrige el punto de partida en sí — los movimientos
               // posteriores no se tocan, solo el número del que arrancan.
-              <p className="t-caption" style={{ color: "var(--text-muted)", marginTop: 8 }}>{t("accounts.form.openingBalanceEditHint")}</p>
+              <p className="t-label mt-2 text-text-muted">{t("accounts.form.openingBalanceEditHint")}</p>
             ) : null}
           </div>
 
@@ -482,7 +489,19 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
 
           <div>
             <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>{t("accounts.form.visibility")}</p>
-            <SegmentedControl options={[{ id: "private", label: t("accounts.form.private") }, { id: "household", label: t("accounts.form.shared") }]} value={visibility} onChange={(v) => setVisibility(v as Visibility)} />
+            <SegmentedControl
+              options={[{ id: "private", label: t("accounts.form.private") }, { id: "household", label: t("accounts.form.shared") }]}
+              value={visibility}
+              onChange={(v) => {
+                if (visibilityChangeBlocked(v as Visibility, hasInvoices)) return;
+                setVisibility(v as Visibility);
+              }}
+            />
+            {hasInvoices ? (
+              <p className="t-label mt-2 text-text-muted">
+                {t("accounts.form.privateBlockedByInvoices")}
+              </p>
+            ) : null}
           </div>
 
           <div style={{ marginTop: "auto" }}>

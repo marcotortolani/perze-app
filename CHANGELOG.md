@@ -6,6 +6,47 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.55.0] — 2026-12-03
+
+### Facturación: módulo, lista y alta/edición de facturas (#069, E7-3)
+
+Primera UI del módulo `invoicing`. Sin `CHANGELOG-PUBLIC`: la entrada de cara al usuario es #072. Sin cambios
+de esquema, de dependencias ni de auth.
+
+- **Módulo**: interruptor en Más → Módulos (se saca el `Exclude<EnabledModule, "invoicing">` de #066; la
+  advertencia al apagar cuenta las facturas). Entrada en Más, `desktop-nav` y el buscador solo con el módulo
+  encendido. El buscador arma sus atajos de módulo con `moduleQuickActions` (`lib/search/quick-actions.ts`, puro,
+  con test) en vez de seis `if` inline.
+- **Gate y carga diferida**: `(app)/invoices/layout.tsx` y `src/app/invoices/layout.tsx` (las pantallas completas
+  viven fuera de `(app)`, así que no heredan el primero). Las páginas cargan su contenido con `next/dynamic`.
+- **Lista (M1)** `(app)/invoices`: master-detail con `?invoice=<id>` (receta de `accounts/page.tsx`). Héroe
+  "pendiente de cobro" por C18 (moneda base si tiene pendientes, si no la mayor; sin convertir), IVA de lo emitido
+  sin cobrar, secciones Borradores / Pendientes / A pagar (solo con saldo; sin botón Pagar, es #071) / Cobradas /
+  Anuladas, y los cinco estados.
+- **Detalle**: solo lectura; Editar, Anular (toast + Deshacer) y Borrar borrador (toast + Deshacer). Sin "Se cobró"
+  (#070): queda el lugar marcado, sin botón muerto.
+- **Formulario (M2)** `invoices/new` y `invoices/[id]/edit`: neto como héroe con `Keypad`, `TaxRatePicker`
+  (22 / 10 / Exento / Otro con tasas a medida guardadas), `TaxOverrideRow` (corregido a mano / calculado /
+  volver al calculado), cliente como tag con "crear nuevo", `PartnerPicker` (crear y archivar; el bloqueo propone
+  la salida), % del socio 25 / 50 / 75 / Otro, aviso no bloqueante de número + cliente repetidos, cuenta solo
+  compartida / no archivada / no `payable`, y resumen en vivo en desktop. Una cobrada solo edita número y nota.
+- **Lógica pura con tests**: `invoice-form.ts` (estado, `submitPlan`, reset del impuesto corregido, duplicado,
+  cuentas elegibles), `invoice-format.ts` (texto del keypad <-> bigint / bps), `invoice-list.ts` (agrupación, C18,
+  pasivos, `daysSince`).
+- **Cuenta privada bloqueada**: el formulario de cuenta no deja pasar a privada una cuenta con facturas
+  (`hasInvoicesForAccount`), muestra el motivo y propone la salida. El repo de Facturación se importa de forma
+  diferida para que el formulario de cuentas no lo cargue con el módulo apagado.
+- **i18n** ES / EN / PT: `invoicing.list`, `invoicing.detail`, `invoicing.form`; segmentos `root` (formulario) y
+  `app` (lista y detalle).
+- **Ronda de QA**: el contenedor master-detail pasa a `InvoicesPageContent.tsx` (carga diferida desde un `page.tsx`
+  delgado, así `useInvoice` y el repo no llegan al cliente con el módulo apagado). Formulario a 1440 en dos
+  columnas (form de 560 px + tarjeta Resumen con superficie), header de la lista con flecha atrás, filas del
+  formulario con chevron, Nota como fila con sheet, fecha narrativa ("Hoy · 3 dic"), cuenta sugerida resuelta al
+  cargar las cuentas (`resolveAccountId`), aviso en línea al descartar el neto por cambiar a una cuenta con otros
+  decimales, `toast.error` en los errores y `account-visibility-guard` leyendo Dexie directo.
+
+---
+
 ## [0.54.1] — 2026-12-03
 
 ### Cuentas a pagar fuera de la captura, el home y las sugerencias (#068, E7-2c)

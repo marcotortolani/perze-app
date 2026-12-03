@@ -1,0 +1,163 @@
+"use client";
+
+import { useMemo, useState, type CSSProperties } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Amount, Banner, Button, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, usePageHeader } from "@/design-system";
+import { useAccounts } from "@/hooks/use-accounts";
+import { useCurrentHousehold } from "@/hooks/use-current-household";
+import { useInvoicePartners, useInvoices } from "@/hooks/use-invoices";
+import { useQueryErrorState } from "@/hooks/use-query-error-state";
+import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
+import { useTags } from "@/hooks/use-tags";
+import { formatNumericDate, type Locale } from "@/i18n/formatting";
+import { todayIso } from "@/lib/dates/today";
+import type { InvoiceRow } from "@/lib/db/schema";
+import { formatAmount } from "@/lib/money/format";
+import { money, type Money } from "@/lib/money/money";
+import { usePendingMutations } from "@/lib/offline";
+import { useDateFormatPreference } from "@/stores/format-preferences-store";
+import { daysSince, groupInvoices, liabilityRows, summarizePending } from "@/features/invoices/invoice-list";
+import { missingForIssue } from "@/features/invoices/invoice-math";
+
+/** Cuántas cobradas se muestran antes de "Ver todas". */
+const COLLECTED_PREVIEW = 5;
+
+export interface InvoicesListContentProps {
+  /** Factura cuyo detalle se está viendo (`?invoice=` en la URL) — la resalta. La pasa siempre `page.tsx`. */
+  activeId?: string | undefined;
+}
+
+/**
+ * M1 — lista de Facturación. Héroe "pendiente de cobro" (C18: sin convertir monedas), el IVA de lo emitido
+ * todavía sin cobrar, y las secciones Borradores · Pendientes · A pagar (solo con saldo) · Cobradas · Anuladas.
+ * Abrir una factura es `push` de `?invoice=<id>` conservando los demás params; la lista no se desmonta.
+ */
+export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  // Pantalla de módulo que se entra desde Más: con flecha atrás y sin tab bar, igual que metas y deudas.
+  usePageHeader({ title: t("invoicing.list.title"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
+  const searchParams = useSearchParams();
+  const dateFormat = useDateFormatPreference();
+  const { ref: scrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
+  const { data: household } = useCurrentHousehold();
+  const invoicesQuery = useInvoices(household?.id);
+  const { data: invoices } = invoicesQuery;
+  const { data: accounts = [] } = useAccounts(household?.id);
+  const { data: partners = [] } = useInvoicePartners(household?.id, true);
+  const { data: tags = [] } = useTags(household?.id);
+  const pending = usePendingMutations();
+  const errorState = useQueryErrorState(invoicesQuery, { what: t("invoicing.list.errorWhat"), next: t("invoicing.list.errorNext") });
+  const [showAllCollected, setShowAllCollected] = useState(false);
+  const [showVoided, setShowVoided] = useState(false);
+
+  const groups = useMemo(() => groupInvoices(invoices ?? []), [invoices]);
+  const summary = useMemo(() => summarizePending(groups.pending, household?.baseCurrency ?? ""), [groups.pending, household?.baseCurrency]);
+  const liabilities = useMemo(() => (household ? liabilityRows(accounts, partners, household.id) : []), [accounts, partners, household]);
+
+  if (!household || invoicesQuery.isLoading) {
+    return (
+      <div className="flex flex-col gap-1 pt-4">
+        <Skeleton width={160} height={40} style={{ marginBottom: 16 }} />
+        <SkeletonRow />
+        <SkeletonRow />
+        <SkeletonRow />
+      </div>
+    );
+  }
+  if (errorState) return <ErrorState {...errorState} />;
+
+  const goNew = () => router.push("/invoices/new");
+  const open = (id: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("invoice", id);
+    router.push(`/invoices?${params.toString()}`, { scroll: false });
+  };
+
+  if ((invoices ?? []).filter((i) => i.deletedAt === null).length === 0) {
+    return <EmptyState message={t("invoicing.list.empty")} actionLabel={t("invoicing.list.newInvoice")} onAction={goNew} />;
+  }
+
+  const today = todayIso();
+  const list = new Intl.ListFormat(locale, { style: "long", type: "conjunction" });
+  const fmt = (m: Money) => formatAmount(m, { showSign: false });
+  const clientName = (i: InvoiceRow) => tags.find((tag) => tag.id === i.clientTagId)?.name ?? t("invoicing.list.noClient");
+  const dayLabel = (iso: string) => formatNumericDate(locale, new Date(`${iso}T12:00:00`), dateFormat);
+  const instantLabel = (iso: string) => formatNumericDate(locale, new Date(iso), dateFormat);
+  const title = (i: InvoiceRow) => (i.number && i.number.trim() !== "" ? t("invoicing.list.invoiceTitle", { number: i.number.trim() }) : t("invoicing.list.noNumber"));
+  const amountOf = (i: InvoiceRow, value: bigint | null) => (value !== null && i.currencyCode !== null ? <Amount value={money(value, i.currencyCode)} size="label" showSign={false} polarity="neutral" tabular /> : undefined);
+
+  const row = (i: InvoiceRow, meta: string, value: bigint | null) => (
+    <div key={i.id} className={i.id === activeId ? "rounded-card bg-selection-surface" : undefined}>
+      <ListRow label={title(i)} meta={meta} value={amountOf(i, value)} variant="value" chevron onClick={() => open(i.id)} />
+    </div>
+  );
+
+  const draftMeta = (i: InvoiceRow) => {
+    const missing = missingForIssue({ number: i.number, clientTagId: i.clientTagId, issuedOn: i.issuedOn, accountId: i.accountId, netAmount: i.netAmount, taxRateBps: i.taxRateBps, partnerId: i.partnerId, partnerShareBps: i.partnerShareBps });
+    const fields = list.format(missing.map((m) => t(`invoicing.form.missing.${m}`)));
+    return `${clientName(i)} · ${t("invoicing.list.draftMissing", { fields })}`;
+  };
+  const pendingMeta = (i: InvoiceRow) => {
+    const date = i.issuedOn ? dayLabel(i.issuedOn) : "";
+    const days = i.issuedOn ? daysSince(i.issuedOn, today) : 0;
+    return days >= 7 ? t("invoicing.list.pendingAge", { client: clientName(i), date, days }) : t("invoicing.list.pendingMeta", { client: clientName(i), date });
+  };
+
+  const collectedShown = showAllCollected ? groups.collected : groups.collected.slice(0, COLLECTED_PREVIEW);
+  const liabilityLabel = (r: (typeof liabilities)[number]) => (r.kind === "tax" ? t("invoicing.list.liabilityTax") : r.kind === "partner" ? t("invoicing.list.liabilityPartner", { name: r.partnerName ?? "" }) : t("invoicing.list.liabilityOther", { name: r.account.name }));
+  const liabilityMeta = (r: (typeof liabilities)[number]) => (r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
+
+  return (
+    <div className="scroll-fade-bottom flex h-full flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px", minHeight: 0 } as CSSProperties}>
+      {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
+
+      <div ref={scrollerRef} className="scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
+        {summary ? (
+          <div className="flex shrink-0 flex-col items-center gap-1 text-center">
+            <span className="t-caption text-text-muted">{t("invoicing.list.pendingHero")}</span>
+            <Amount value={summary.hero} size="hero" fit showSign={false} polarity="neutral" />
+            <span className="t-label text-text-secondary">{t("invoicing.list.pendingCount", { count: summary.count })}</span>
+            {summary.others.length > 0 ? <span className="t-label text-text-secondary">{t("invoicing.list.pendingOthers", { amounts: list.format(summary.others.map(fmt)), count: summary.others.length })}</span> : null}
+            {summary.tax.length > 0 ? <span className="t-label text-text-muted">{t("invoicing.list.taxPending", { amounts: list.format(summary.tax.map(fmt)) })}</span> : null}
+          </div>
+        ) : null}
+
+        {groups.drafts.length > 0 ? <SectionGroup label={t("invoicing.list.sections.drafts")} count={groups.drafts.length}>{groups.drafts.map((i) => row(i, draftMeta(i), i.netAmount))}</SectionGroup> : null}
+        {groups.pending.length > 0 ? <SectionGroup label={t("invoicing.list.sections.pending")} count={groups.pending.length}>{groups.pending.map((i) => row(i, pendingMeta(i), i.totalAmount))}</SectionGroup> : null}
+
+        {liabilities.length > 0 ? (
+          <SectionGroup label={t("invoicing.list.sections.payable")} count={liabilities.length}>
+            {liabilities.map((r) => (
+              <ListRow key={r.account.id} label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" />
+            ))}
+          </SectionGroup>
+        ) : null}
+
+        {groups.collected.length > 0 ? (
+          <SectionGroup
+            label={t("invoicing.list.sections.collected")}
+            count={groups.collected.length}
+            {...(groups.collected.length > COLLECTED_PREVIEW && !showAllCollected ? { onSeeAll: () => setShowAllCollected(true), seeAllLabel: t("invoicing.list.seeAll") } : {})}
+          >
+            {collectedShown.map((i) => row(i, t("invoicing.list.collectedMeta", { client: clientName(i), date: i.collectedAt ? instantLabel(i.collectedAt) : "" }), i.totalAmount))}
+          </SectionGroup>
+        ) : null}
+
+        {groups.voided.length > 0 ? (
+          <SectionGroup label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
+            {showVoided ? groups.voided.map((i) => row(i, t("invoicing.list.voidedMeta", { client: clientName(i), date: i.issuedOn ? dayLabel(i.issuedOn) : "" }), i.totalAmount)) : null}
+          </SectionGroup>
+        ) : null}
+      </div>
+
+      <div className="shrink-0 pb-4 pt-2">
+        <Button size="lg" onClick={goNew}>
+          {t("invoicing.list.newInvoice")}
+        </Button>
+      </div>
+    </div>
+  );
+}

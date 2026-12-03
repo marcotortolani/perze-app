@@ -17,6 +17,7 @@ import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useOwnAccess } from "@/hooks/use-own-access";
 import { money } from "@/lib/money/money";
 import { formatAmountCompact } from "@/lib/money/format";
+import { moduleQuickActions } from "@/lib/search/quick-actions";
 import { normalize, scoreMatch, searchAll, type Searchable, type SearchResult } from "@/lib/search/rank";
 
 interface QuickAction {
@@ -93,12 +94,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
       { id: "data", label: t("morePage.dataAndBackup"), route: "/more/data" },
       { id: "about", label: t("morePage.about"), route: "/more/about" },
     ];
-    if (modules.includes("budgets")) items.push({ id: "budgets", label: t("morePage.budgets"), route: "/budgets" });
-    if (modules.includes("goals")) items.push({ id: "goals", label: t("morePage.goals"), route: "/goals" });
-    if (modules.includes("recurring")) items.push({ id: "recurring", label: t("morePage.recurring"), route: "/recurring" });
-    if (modules.includes("debts")) items.push({ id: "debts", label: t("morePage.debts"), route: "/debts" });
-    if (modules.includes("investments")) items.push({ id: "investments", label: t("nav.investments"), route: "/investments" });
-    if (modules.includes("family")) items.push({ id: "family", label: t("morePage.family"), route: "/family" });
+    for (const action of moduleQuickActions(modules)) items.push({ id: action.id, label: t(action.labelKey as Parameters<typeof t>[0]), route: action.route });
     if (ownAccess?.isAppAdmin) items.push({ id: "admin", label: t("adminPage.title"), route: "/more/admin" });
     return items;
   }, [t, household?.enabledModules, ownAccess?.isAppAdmin]);
