@@ -16,6 +16,7 @@ export const ACCOUNT_KIND_MESSAGE_KEY = {
   broker: "reference.accountKind.broker",
   loan: "reference.accountKind.loan",
   receivable: "reference.accountKind.receivable",
+  payable: "reference.accountKind.payable",
   other: "reference.accountKind.other",
 } as const satisfies Record<AccountKind, string>;
 
@@ -29,6 +30,7 @@ export const ACCOUNT_KIND_LABEL: Record<AccountKind, string> = {
   broker: "Cuenta de inversión",
   loan: "Préstamo",
   receivable: "Por cobrar",
+  payable: "Pasivo de facturación",
   other: "Otra cuenta",
 };
 
@@ -42,5 +44,6 @@ export const ACCOUNT_KIND_ICON: Record<AccountKind, IconName> = {
   broker: "invest",
   loan: "handshake",
   receivable: "hand-coins",
+  payable: "receipt",
   other: "wallet",
 };

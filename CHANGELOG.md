@@ -6,6 +6,359 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.0] — 2026-12-03
+
+### Facturación: docs, demo y e2e (#072, E7-6) — cierra la etapa 7
+
+Sin cambios de esquema, de dependencias ni de auth. Sin cambios de comportamiento del módulo.
+
+- **`docs/00-producto.md`**: sección Facturación (estados, qué genera el cobro, deshacer y quién puede, pagar IVA o socio,
+  solo cuentas compartidas, apagar oculta y nunca borra). Siete módulos en la tesis y en la tabla de módulos; diez
+  tipos de cuenta en § 3.1 (`payable`, que no se elige al crear). `CLAUDE.md` ya decía siete: sin cambios.
+- **`seedDemoInvoicing`** (`lib/seed/demo-invoicing.ts`): cliente, socio y tres facturas (borrador, pendiente y cobrada) con
+  datos genéricos ("Cliente Ejemplo", "Socia Ejemplo"). La cobrada pasa por `invoicesRepo.collect`, sin insertar patas a
+  mano. Cuenta de cobro: una compartida existente en la moneda base o, si no hay, se crea una. Local (`withoutOutbox`) e
+  idempotente (marca `demo:invoicing-seeded` en `meta`, que ya borran `clearHousehold` y `exitDemoMode`; además no repite
+  si ya hay facturas, por si una siembra quedó cortada).
+- **Hook al prender el módulo** (`more/modules`): solo con `isLocalDemoData()`; import dinámico; si falla, el módulo queda
+  prendido y vacío (se loguea). Invalida las queries de facturas, movimientos, cuentas y categorías.
+- **`e2e/invoicing.spec.ts`**: hermético (URL ficticia, mismo chequeo de 0 pedidos y 0 websockets a Supabase que
+  `demo-no-supabase`, más outbox en 0): prender el módulo y ver los datos de ejemplo, nueva factura, "Se cobró", "A pagar"
+  con el IVA acumulado, pago parcial del IVA y su Deshacer, y bloqueo de una pata generada con "Ver factura".
+- **Tests**: `demo-invoicing.test.ts` (tres estados, patas por `collect`, idempotencia, sin outbox, cuenta compartida).
+- **`CHANGELOG-PUBLIC.md`**: entrada de Facturación para #066 a #072.
+- **Cierre de etapa (auditorías de E7)**:
+  - **Siembra atómica**: `seedDemoInvoicing` corre en una sola transacción Dexie (cuentas, tags, socios, facturas, movimientos, tags de movimiento, categorías, outbox y meta), con la marca incluida: un fallo o una pestaña cerrada
+    no dejan nada a medias. Se quitó el atajo `list().length > 0`; un doble toggle comparte la siembra en vuelo. Es válido porque la cuenta de cobro está en la moneda base y `collect` no usa red ni timers.
+    Fechas con `localDayIso` (no `toISOString().slice`). Ya no se reexporta desde el barrel de `lib/seed`. El módulo se enciende (`invalidateHousehold`) antes de sembrar.
+  - **Bundle**: `ensure-invoice-income-category` ya no importa los tres `messages/*.json` (~100 KB gz en `/invoices`): usa una constante con los tres nombres, con un test que la compara con los JSON.
+  - **Accesibilidad**: los botones de monto (neto y pago) llevan la cifra en su nombre accesible; los errores y avisos de `PayLiabilitySheet` y de `KeypadSheet` van en regiones vivas; los keypads de pago llevan `announceValue`.
+    El selector de cliente tiene `label` y avisa si crear el cliente falla.
+  - **Diseño**: la antigüedad de una factura pendiente en la lista sale por `StatusBadge` (`ageDays`), sin umbral propio; `t-caption` tal cual en la ficha del pasivo; peso de token en el detalle.
+
+---
+
+## [0.57.0] — 2026-12-03
+
+### Facturación: pagar el IVA o al socio, con historial (#071, E7-5)
+
+Cierra el ciclo del pasivo: lo que se acumuló con los cobros ahora se paga. Sin cambios de esquema, de
+dependencias ni de auth. Sin `CHANGELOG-PUBLIC`, seed demo, e2e ni docs: son de #072.
+
+- **`payLiabilityAccount`** (`features/debts/pay-debt.ts`, módulo neutral): la transferencia de una cuenta
+  gastable hacia un pasivo, con su FX si las monedas difieren. Valida pasivo, origen de liquidez, monto, tope del
+  saldo, saldo mínimo y cotización antes de escribir. Sin cotización entre monedas **no se paga**: nunca rate 1
+  (`needs_fx`). `payDebt` pasa a usarla para el capital (mismo instante que el interés); su comportamiento y sus
+  tests de #019 no cambian. Lanza `PayLiabilityError`, que extiende `PayDebtError`.
+- **Pagar (M4)** `PayLiabilitySheet`: el monto llega con el saldo pendiente y se baja con el keypad (pago
+  parcial: baja el acumulado). Si supera el saldo, el error propone la corrección ("Pagá hasta X"). Origen por
+  defecto: la cuenta del último cobro (`defaultPaymentSourceId`); se cambia, solo entre gastables (`debtPaymentSources`,
+  nunca un `payable`). Fecha: hoy, editable (`InvoiceDateSheet`). Otra moneda: fila de cotización con la sugerida y
+  keypad para editarla. Liquidez: si el pago deja la cuenta bajo 0 se bloquea y ofrece pagar lo que alcanza, elegir
+  otra cuenta o cargar un ingreso (`checkLiabilityPayment`, puro). Optimista por el outbox, con toast y Deshacer
+  (`transactionsRepo.softDelete` del pago). Sin diálogos de confirmación.
+- **Dónde está el botón**: en cada fila de "A pagar" de la lista de facturas (la fila ahora lleva al historial) y en
+  el detalle de la cuenta `payable`. `PayLiabilityButton` no se dibuja sin saldo ni para un viewer.
+- **Historial (M5)** `PayableHistory`: en el detalle de un pasivo, cada cobro sale como "Factura N · cliente" con
+  link a `/invoices?invoice=<id>` y cada pago como "Pago desde {cuenta}". Signo y palabra ("+ suma" / "− resta"),
+  nunca color; el sentido sale de `computeTransactionEffects`. Con el módulo apagado la fila usa la nota "Factura N"
+  del cobro.
+- **Gate (C16)**: el detalle de cuenta carga `PayableHistory` y `PayLiabilityButton` con `next/dynamic`, solo si la
+  cuenta es `payable` y el módulo `invoicing` está prendido. Test que verifica que `pay-debt.ts` y
+  `AccountDetailContent` no importan estáticamente de `features/invoices`.
+- **Invalidaciones**: pagar y deshacer reusan `invoiceInvalidationKeys` (facturas, cuentas y movimientos).
+- **i18n** ES/EN/PT (`invoicing.pay`, `invoicing.history`), con los namespaces nuevos en `segment-messages`.
+- `liabilityKindFor` se extrae de `liabilityRows` para nombrar el pasivo (IVA o socio) desde el botón.
+
+## [0.56.0] — 2026-12-03
+
+### Facturación: "Se cobró", deshacer, anular y rehacer (#070, E7-4)
+
+Conecta la UI de #069 con el repo de #067. Sin cambios de esquema, de dependencias ni de auth. Sin
+`CHANGELOG-PUBLIC`: la entrada de cara al usuario es #072. Sin "Pagar" (#071).
+
+- **Se cobró** (detalle de una pendiente): primaria con fecha (hoy por defecto, editable con `InvoiceDateSheet`),
+  una línea que dice qué suma la cuenta y toast con Deshacer. Llama a `invoicesRepo.collect` con las labels i18n y
+  el usuario real; el rol real del miembro (`useHouseholdMembers`) decide si se ofrece (un viewer no cobra). Editar
+  baja a secundaria (un solo violeta). Sin diálogos de confirmación.
+- **Deshacer cobro**: solo quien cobró o un owner/admin (`undoAccess`, la misma regla que `canUndoCollect`, que el
+  repo vuelve a validar antes de escribir). Para el resto no hay botón: una línea con candado dice quién puede.
+  El toast del deshacer ofrece volver a cobrar con la fecha original.
+- **Anular una cobrada**: no hay botón (el diseño no lo muestra) y `markVoid` tira el nuevo `voidCollected`, que
+  propone la salida: deshacer el cobro primero.
+- **Rehacer cobro**: si `checkLegs` detecta que las patas cambiaron, el detalle muestra el aviso y "Rehacer cobro"
+  como primaria (misma regla de permiso).
+- **Errores tipados → i18n** (`invoice-errors.ts`): `InvoiceError`, `UndoCollectNotAllowedError`,
+  `GeneratedTransactionLockedError` y `InvoicingConflictError` salen por `invoiceErrorKey`. Las clases de error se
+  mudaron a ese archivo y `invoices-repo` las reexporta: las pantallas de movimientos las necesitan con el módulo
+  apagado y no tienen que arrastrar el repo. Test que verifica la clave en ES/EN/PT.
+- **Guarda C10 en la UI**: `useGeneratedLockNotice` cubre el detalle de movimiento (borrar y convertir en ajuste),
+  la edición (`EditTransactionFlow`), el swipe de la lista y del home (`useDeleteTransactionWithUndo`, que ahora
+  devuelve `false` si no borró) y el borrado en lote (saltea las patas y avisa una vez). Con el módulo prendido el
+  aviso lleva el número y un link a la factura; apagado, dice cómo desbloquearlo. `INVOICE_OP` sigue importándose
+  solo desde `invoices-repo`.
+- **Queries**: `invoiceInvalidationKeys` (puro, con test) invalida facturas, patas, sync, movimientos, cuentas y
+  saldos (los pasivos `payable` son cuentas) tras cobrar, deshacer, rehacer, anular y resolver un conflicto.
+- **Sync**: el detalle muestra el estado (`invoiceSyncStatus`): sincronizada, en camino con conteo, o un banner
+  "no se pudo sincronizar" / conflicto con acceso a Más → Sincronización. La lista agrega "falta sincronizar" /
+  "no se pudo sincronizar" por fila con una sola lectura del outbox (`invoiceSyncStates`). La pantalla de Sync
+  muestra los conflictos de factura y de socio con su número, total y estado (`summarizeInvoiceConflictSide`),
+  en vez de un movimiento de "0".
+- **Lista**: en desktop, con el detalle abierto, "Nueva factura" baja a secundaria. Cobradas y A pagar se
+  alimentan de los datos reales tras el cobro (las invalida el mismo conjunto de keys).
+- **i18n** ES/EN/PT, con los namespaces nuevos en `segment-messages`.
+
+## [0.55.0] — 2026-12-03
+
+### Facturación: módulo, lista y alta/edición de facturas (#069, E7-3)
+
+Primera UI del módulo `invoicing`. Sin `CHANGELOG-PUBLIC`: la entrada de cara al usuario es #072. Sin cambios
+de esquema, de dependencias ni de auth.
+
+- **Módulo**: interruptor en Más → Módulos (se saca el `Exclude<EnabledModule, "invoicing">` de #066; la
+  advertencia al apagar cuenta las facturas). Entrada en Más, `desktop-nav` y el buscador solo con el módulo
+  encendido. El buscador arma sus atajos de módulo con `moduleQuickActions` (`lib/search/quick-actions.ts`, puro,
+  con test) en vez de seis `if` inline.
+- **Gate y carga diferida**: `(app)/invoices/layout.tsx` y `src/app/invoices/layout.tsx` (las pantallas completas
+  viven fuera de `(app)`, así que no heredan el primero). Las páginas cargan su contenido con `next/dynamic`.
+- **Lista (M1)** `(app)/invoices`: master-detail con `?invoice=<id>` (receta de `accounts/page.tsx`). Héroe
+  "pendiente de cobro" por C18 (moneda base si tiene pendientes, si no la mayor; sin convertir), IVA de lo emitido
+  sin cobrar, secciones Borradores / Pendientes / A pagar (solo con saldo; sin botón Pagar, es #071) / Cobradas /
+  Anuladas, y los cinco estados.
+- **Detalle**: solo lectura; Editar, Anular (toast + Deshacer) y Borrar borrador (toast + Deshacer). Sin "Se cobró"
+  (#070): queda el lugar marcado, sin botón muerto.
+- **Formulario (M2)** `invoices/new` y `invoices/[id]/edit`: neto como héroe con `Keypad`, `TaxRatePicker`
+  (22 / 10 / Exento / Otro con tasas a medida guardadas), `TaxOverrideRow` (corregido a mano / calculado /
+  volver al calculado), cliente como tag con "crear nuevo", `PartnerPicker` (crear y archivar; el bloqueo propone
+  la salida), % del socio 25 / 50 / 75 / Otro, aviso no bloqueante de número + cliente repetidos, cuenta solo
+  compartida / no archivada / no `payable`, y resumen en vivo en desktop. Una cobrada solo edita número y nota.
+- **Lógica pura con tests**: `invoice-form.ts` (estado, `submitPlan`, reset del impuesto corregido, duplicado,
+  cuentas elegibles), `invoice-format.ts` (texto del keypad <-> bigint / bps), `invoice-list.ts` (agrupación, C18,
+  pasivos, `daysSince`).
+- **Cuenta privada bloqueada**: el formulario de cuenta no deja pasar a privada una cuenta con facturas
+  (`hasInvoicesForAccount`), muestra el motivo y propone la salida. El repo de Facturación se importa de forma
+  diferida para que el formulario de cuentas no lo cargue con el módulo apagado.
+- **i18n** ES / EN / PT: `invoicing.list`, `invoicing.detail`, `invoicing.form`; segmentos `root` (formulario) y
+  `app` (lista y detalle).
+- **Ronda de QA**: el contenedor master-detail pasa a `InvoicesPageContent.tsx` (carga diferida desde un `page.tsx`
+  delgado, así `useInvoice` y el repo no llegan al cliente con el módulo apagado). Formulario a 1440 en dos
+  columnas (form de 560 px + tarjeta Resumen con superficie), header de la lista con flecha atrás, filas del
+  formulario con chevron, Nota como fila con sheet, fecha narrativa ("Hoy · 3 dic"), cuenta sugerida resuelta al
+  cargar las cuentas (`resolveAccountId`), aviso en línea al descartar el neto por cambiar a una cuenta con otros
+  decimales, `toast.error` en los errores y `account-visibility-guard` leyendo Dexie directo.
+
+---
+
+## [0.54.1] — 2026-12-03
+
+### Cuentas a pagar fuera de la captura, el home y las sugerencias (#068, E7-2c)
+
+Las cuentas `payable` (pasivos de Facturación) solo las mueve Facturación: no se ofrecen para cargar a mano.
+Sin pantallas nuevas: sin `CHANGELOG-PUBLIC`.
+
+- **`isSpendableAccount`** (`balances.ts`): `kind !== 'payable'`. `LIABILITY_ACCOUNT_KINDS` suma `payable`
+  (sin saldo mínimo, cuenta como pasivo en el patrimonio); tarjeta y préstamo no cambian.
+- **Fuera de**: `rankAccountsByUsage` / `rankRecentAccountsByUsage`, `lastUsedAccount` (que además ignora los
+  movimientos con `invoiceId`), `AccountPickerSheet`, `DetailsSheet`, el destino de transferencia,
+  `transfer-suggestion` y el carrusel del home (`splitHomeAccounts`).
+- **Otros selectores** que ofrecerían una `payable`: cuenta del recurrente (y la de reserva), de la meta, del
+  import CSV, de liquidación de un trade, la cuenta vinculada de una deuda nueva, el pago "era un pago" de un
+  gasto y la elección de cuenta por voz.
+- Ronda 2: `cardPaymentSources` (pago de tarjeta), la cuenta vinculada de una deuda (alta y edición) y
+  `EditTransactionFlow` también la excluyen; `payDebt` y `addToDebt` la rechazan como cuenta de deuda (la paga
+  `payLiabilityAccount`, #071). Las listas de los selectores viven en `lib/reference/account-pickers.ts`, con tests.
+- Cuentas sigue mostrando la `payable`: ahí se ve el historial y se paga (#071).
+
+---
+
+## [0.54.0] — 2026-12-03
+
+### Facturación: cálculos, cobro, pasivos y guarda de movimientos generados (#067, E7-2b)
+
+Lógica y repos, sin pantallas (E7-3 en adelante): sin `CHANGELOG-PUBLIC`.
+
+- **`invoice-math.ts`** (`features/invoices`, puro, `bigint`): impuesto half-even en bps, `total = neto +
+  impuesto` exacto, impuesto corregido a mano (`tax_overridden`) que se descarta al cambiar neto o tasa
+  (`applyTaxChange` avisa cuándo), parte del socio half-even con `propio + socio = neto` (puede dar 0, C04),
+  presets 22 / 10 / 0 y tasas a medida reutilizables, y completitud (`missingForIssue`): un borrador vale con
+  número, cliente o neto (decisión de Marco).
+- **`liability-accounts.ts`**: ids UUID v5 de los pasivos (`invoice-tax:{hogar}:{moneda}` /
+  `invoice-partner:{socio}:{moneda}`) con el namespace `PERZE_UUID_NAMESPACE` (constante nueva, fija) y
+  `ensureLiabilityAccount`: crea, desarchiva o restaura, nunca un `add` a ciegas (C07).
+  `assertLiabilityRowSameHousehold` cierra el pendiente de seguridad de #065 y `sync-worker` lo aplica tras un
+  23505 de una cuenta `payable`.
+- **`collection.ts`**: `buildCollection` arma las patas (ingreso propio + transferencias desde cada pasivo,
+  `structural` en `classifyCashFlow`), con el mismo rate congelado y `pending` sin cotización; `diffLegs` compara
+  lo esperado con lo vivo.
+- **`invoicesRepo`** (nuevo): alta/edición/borrado/lista con la cuenta compartida y la moneda de la cuenta
+  validadas como la base; `collect` en UNA transacción Dexie con el outbox; `undoCollect` valida ANTES de
+  escribir (autor u owner/admin, C11 opción A) y lanza `UndoCollectNotAllowedError`; anular y deshacer la
+  anulación; `checkLegs` + `redoCollect`; cambiar el número de una cobrada reescribe la nota de las patas (C19);
+  `hasInvoicesForAccount` para que #069 bloquee pasar a privada una cuenta con facturas.
+- **`invoicePartnersRepo`** (nuevo): CRUD sin borrado; archivar con saldo distinto de 0 en algún pasivo
+  se bloquea, con saldo 0 archiva al socio y sus pasivos.
+- **`accountsRepo`**: `create` con `id` opcional, `restore`, y guarda de las cuentas `payable` (no se borran,
+  se archivan solo con saldo 0): `PayableAccountProtectedError`.
+- **`transactionsRepo` (C10)**: guarda única en `update`, `softDelete` y `restore` para filas con `invoiceId`
+  (rechaza monto, cuenta, contracuenta, fecha, tipo, moneda y borrado; permite categoría, nota y tags), con el
+  flag `INVOICE_OP` solo para `invoicesRepo`. Error tipado `GeneratedTransactionLockedError`. No rige para el
+  sync (`adoptServerRow`, `discardLocal`). Los tests de #066 que simulaban el deshacer con `softDelete` pasan
+  `INVOICE_OP`.
+- **`tagsRepo.remove`**: deja `clientTagId = null` en las facturas locales, sin encolar (C08).
+- **`conflictsRepo`**: `keepLocal`/`keepServer` para `invoices` e `invoice_partners`, y
+  `listInvoicingForHousehold`. La pantalla de Sync todavía no los lista (E7-3/4).
+- **`ensureInvoiceIncomeCategory`**: categoría de ingreso "Facturación" al primer cobro (patrón de "Intereses").
+- **Hooks**: `use-invoices.ts` (keys tipadas) e `invoice-sync-status.ts` (C06: estado de sync de la factura, sus
+  patas y sus pasivos, leído del outbox).
+- **i18n** ES/EN/PT: `invoicing.*` (nombres de categoría y pasivos, nota de las patas y un mensaje por código de
+  error).
+
+#### Ronda 2: correcciones de QA y seguridad, migración de endurecimiento
+
+- **Conflictos de facturas**: el fetch del servidor usa `INVOICES_COLUMNS` / `INVOICE_PARTNERS_COLUMNS`
+  (`conflictColumns` en `sync-config`) y el mapper normaliza montos que lleguen como número; antes
+  `keepServer` rompía con `bigint`. `keepLocal` con el servidor ya cobrado se bloquea
+  (`InvoicingConflictError`) y, si los dos están cobrados, estado, `collected_at`, montos, socio, cuenta y
+  moneda salen del servidor. Se valida que el id y el hogar del conflicto coincidan antes de escribir.
+- **Sync**: `LiabilityAccountOwnershipError` es terminal (`outbox.markDead`, sin reintentos) y el chequeo tras
+  un 23505 exige `kind = 'payable'`, mismo hogar y misma moneda.
+- **`redoCollect`**: valida el permiso ANTES de `prepareCollection` (y de nuevo adentro de la transacción),
+  reusa el FX congelado de las patas viejas y deriva el día con `localDayIso` en vez de cortar el timestamp.
+  La categoría "Facturación" se crea dentro de la transacción del cobro: si falla, no queda. Test de
+  atomicidad con una falla a mitad del cobro.
+- **`ensureLiabilityAccount`** restaura con `accountsRepo.restore`.
+- **`invoice-math`**: bps no enteros o fuera de 0..10000 lanzan `InvalidBpsError`; tests de empates con 825 bps
+  y neto grande. Una factura emitida que queda sin cliente sigue emitida.
+- **Socios**: el error de socio archivado propone desarchivarlo, y archivar un socio con facturas emitidas sin
+  cobrar se bloquea (`partnerHasPendingInvoices`).
+- **ESLint**: `INVOICE_OP` solo se importa desde `invoices-repo.ts` y `transactions-repo.ts` (y tests).
+- **Migración `20261204090000_invoicing_hardening.sql`** (solo triggers, OK de Marco; revisada por seguridad y
+  por el crítico antes de aplicarse):
+  - Factura cobrada: no cambia de estado ni se borra con patas vivas, y no cambia montos, tasa, fechas, socio,
+    cuenta ni moneda.
+  - Pasivos `payable`: solo con su id v5 (`perze_uuid_v5`, con `pgcrypto`) en INSERT y UPDATE de
+    kind/id/moneda/hogar; no dejan de ser `payable`; ningún otro tipo de cuenta puede usar un id v5 (I01).
+  - Patas de factura: inmutables en monto, cuentas, tipo, moneda, contramoneda, estado (`status`, I02) y fecha.
+  - Las consultas previas incluyen la verificación del v5 contra Postgres real. Se documentó que un patch de
+    factura rechazado se reintenta 8 veces y queda `dead`, y cómo se recupera.
+  - pgTAP `37_invoicing_hardening.sql` verifica SQLSTATE y mensaje de cada trigger y cubre el patch de fila
+    completa; `36_invoicing.sql` usa el id v5 en sus pasivos.
+- **Sync (más → sincronización)**: resolver un conflicto de factura bloqueado (`keepLocalBlocked`,
+  `conflictMismatch`) muestra el motivo en un aviso en vez de fallar en silencio. `transactionsRepo` también
+  bloquea `status`, `counterCurrencyCode` y `counterFxRate` de las patas (paridad con el servidor).
+
+---
+
+## [0.53.0] — 2026-12-03
+
+### Facturación: tipos, Dexie v14 y sync de facturas y socios (#066, E7-2a)
+
+Solo capa de datos y sync: no hay pantallas ni lógica de cobro (E7-2b/2c/3 en
+adelante), así que sin `CHANGELOG-PUBLIC`.
+
+- **Tipos** (`db/schema.ts`): `EnabledModule` suma `invoicing`, `AccountKind` suma
+  `payable`, filas `InvoiceRow` e `InvoicePartnerRow` (montos `bigint`, nulables
+  en borrador) y `TransactionRow.invoiceId`/`invoiceLeg`. `NewTransactionInput`
+  los deja opcionales (default `null`), igual que `tradeId`.
+- **Dexie v14** (`db/client.ts`): tablas `invoices` e `invoicePartners` y el índice
+  `transactions.invoiceId`. El upgrade backfillea `invoiceId`/`invoiceLeg` a `null`
+  en las transacciones existentes; no se pierde nada.
+- **Sync**: `invoices` e `invoice_partners` en `SYNC_TABLES` con `client_rev` y
+  `conflictSensitive`; `transactions` manda `invoice_id`/`invoice_leg`. Columnas en
+  `sync-columns.ts` (montos como `::text`) y mapeos `invoiceFromRow`/
+  `invoicePartnerFromRow` en `hydrate.ts`.
+- **Pull** (`pull.ts`): refresh completo de las dos tablas filtrando
+  `deleted_at IS NULL` (C01: el SELECT de RLS no lo filtra); lo anulado en otro
+  dispositivo se poda de Dexie. `PullResult` suma `invoices` e `invoicePartners`.
+- **`sync-worker.ts`**: 23505 al insertar una pata de factura (C03, antes de la rama
+  de recurrentes). Misma fila ya subida: éxito. La pata viva del servidor es una que
+  este dispositivo soft-borró y tiene pendiente (deshacer + volver a cobrar): no
+  descarta, reintenta. Si no, otro dispositivo cobró primero: descarta la pata local
+  con sus tags y entradas de outbox, y el patch de la factura cae en el flujo de
+  conflicto existente. Además, un 42501 de una pata cuya factura todavía no está en el
+  servidor es transitorio (reintenta con backoff); con la factura ya en el servidor
+  se propaga el error real.
+- **Endurecido tras QA**: el descarte de la pata solo corre si el 23505 es del índice
+  `transactions_invoice_leg_uniq` (otro constraint reintenta con el error original). El
+  borrado pendiente solo cuenta si es un `update`/`delete` que soft-borra la pata del
+  servidor: `pending`/`failed` reintenta; `dead`/`conflict` nunca va a subir, así que la
+  pata nueva no se descarta y queda en `conflict` (visible, con la pata del servidor como
+  versión remota). El error de espera por factura ausente incluye el `code` y el
+  `message` del 42501.
+- **Purga y demo**: `wipeLocalHouseholdData` y `clearHousehold` vacían las dos tablas
+  (y sus entradas de outbox/conflictos).
+- **Cuenta `payable`**: `accountKindSchema` la acepta (la crea `invoicesRepo`); el
+  formulario de usuario no la ofrece (su lista de tipos es explícita, y el
+  `onboarding-store` tampoco). `ACCOUNT_KIND_MESSAGE_KEY`, `ACCOUNT_KIND_ICON`,
+  `ACCOUNT_KIND_LABEL` y `reference.accountKind.payable` en ES/EN/PT.
+- **Módulos**: `more/modules` y `module-layouts.test` tipan con
+  `Exclude<EnabledModule, "invoicing">` hasta que E7-6 sume la pantalla del módulo.
+- **Tests**: `sync-worker-invoicing.test.ts` (servidor en memoria con el índice único
+  de pata viva y el 42501/23503 de `tx_insert`: convergencia con el pasivo fallando una
+  vez, factura rechazada, doble cobro, deshacer + recobrar, pata antes que factura) y
+  casos nuevos en `sync-config`, `pull`, `client` (v14), `purge-household-local` y
+  `validation/account`.
+
+## [0.52.1] — 2026-12-03
+
+### Tipos de Supabase regenerados tras aplicar E6 y E7
+
+- `database.types.ts` regenerado con `pnpm db:types` después de aplicar `20261202090000` (#018) y `20261203090000` (#065): suma `fx_overrides.scope`/`reason`, `fx_override_rate`, `invoices`, `invoice_partners` y `transactions.invoice_id`/`invoice_leg`.
+- `fx-overrides-repo.ts` y `/api/fx`: fuera la constante `SCOPE_COLUMN` y los casts provisorios de #018; los filtros usan `.eq("scope", ...)` tipado. Queda un solo cast justificado: `rate` viaja como texto para no perder precisión y los tipos generados lo declaran `number`.
+
+## [0.52.0] — 2026-12-03
+
+### Facturación: esquema de datos (#065, E7-1)
+
+Solo base de datos y docs: no hay cambios de código de la app ni nada visible
+para quien usa PERZE (por eso sin `CHANGELOG-PUBLIC`). Los tipos de Supabase y
+el cliente van en #066.
+
+- **Migración `20261203090000_invoicing.sql`** (la aplica Marco, después de
+  `20261202090000` de #018; consultas previas A–G de solo lectura, rollback
+  completo y nota de despliegue en el encabezado):
+  - Tablas `invoice_partners` e `invoices` (Patrón A, `client_rev`, soft delete,
+    `household_id`/`created_by` inmutables por trigger) con CHECKs de montos y
+    de socio que aplican solo fuera de borrador (C04) e `invoices.tax_overridden`.
+  - `transactions.invoice_id` + `invoice_leg` (`own`/`tax`/`partner`, pareados) y
+    el índice único de pata viva `transactions_invoice_leg_uniq`: garantía del
+    servidor contra el doble cobro (C03).
+  - `accounts.kind` suma `'payable'` (el CHECK inline se busca en `pg_constraint`
+    y se recrea como `accounts_kind_check`) y `enabled_modules_valid` suma
+    `'invoicing'` (séptimo módulo).
+  - RLS con `USING` y `WITH CHECK` reales y pertenencia al hogar de las FK; el
+    SELECT no filtra `deleted_at` (C01). `tx_insert` y `tx_update` validan que
+    `invoice_id` sea del mismo hogar, y el trigger `transactions_invoice_immutable`
+    impide cambiar `invoice_id`/`invoice_leg` una vez seteados (solo NULL → valor).
+  - La cuenta de cobro tiene que ser compartida (`visibility = 'household'`,
+    decisión de Marco) y la moneda de la factura la de la cuenta (trigger).
+    Cualquier writer edita y anula facturas ajenas (decisión 9); deshacer un
+    cobro es solo del autor u owner/admin (cliente y `tx_update`).
+  - Índices parciales de FK: `transactions.invoice_id`, `invoices.partner_id`,
+    `account_id` y `client_tag_id`.
+  - El `DO` que reemplaza el CHECK de `accounts.kind` aborta si no encuentra
+    exactamente uno.
+  - Purga: `purge_household_data_step` borra facturas y socios en el paso
+    `'transactions'` (C09). Move: `check_move_accounts_preconditions` rechaza
+    cuentas `payable`, cuentas con cualquier factura (anulada o borrada) y
+    cuentas con cualquier movimiento con `invoice_id` (borrado incluido).
+- **pgTAP `36_invoicing`** (61 aserciones): aislamiento A/B (también socios),
+  viewer contra writer, soft delete de un escritor, CHECKs, pata viva única,
+  `tx_update` entre hogares e inmutabilidad de la pata, cuenta privada, moneda,
+  tag borrado, purga y move.
+- **Docs:** `CLAUDE.md` (siete módulos, `kind = 'payable'`, `invoice_id`/
+  `invoice_leg`, excepción acotada de UUID v5 para los pasivos de Facturación),
+  `README.md` (siete módulos) y `docs/01-arquitectura-datos.md` (§ 2.3, § 2.5,
+  § 2.10 nueva, § 3, § 7).
+- **Desvíos del plan v2:** el move bloquea por cualquier factura y no solo las
+  vivas; el helper de move que se reemplaza es
+  `check_move_accounts_preconditions` (`20260808120000`; `20260812090000` no
+  redefine `move_accounts_to_household`), así preflight y ejecución fallan
+  igual; el `WITH CHECK` de UPDATE no usa la tautología
+  `household_id = (SELECT t.household_id)` sino el criterio real del `USING`.
+
+---
+
 ## [0.51.1] — 2026-12-03
 
 ### Dólar tarjeta del día: una sola regla de tasa y solo para tarjetas (#018)

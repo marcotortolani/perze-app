@@ -12,7 +12,7 @@ Una app de finanzas personales **multi-cuenta / multi-moneda / multi-país**, PW
 
 1. **Registrar un gasto cuesta menos de 5 segundos y 3 taps.** Todo lo demás es secundario. Si la captura falla, la app muere: nadie mantiene una app de gastos que se siente como llenar un formulario.
 2. **La configuración escala con el usuario, no al revés.** El que tiene una cuenta y una moneda no ve nunca la palabra "tipo de cambio". El que tiene cuentas en 3 países con 4 monedas tiene todas las herramientas.
-3. **Los módulos pesados son opcionales.** Son exactamente seis — presupuestos, metas, recurrentes, deudas, inversiones y grupo familiar — y esa lista es canónica: es la que vive en `households.enabled_modules`. Se activan desde ajustes y desaparecen por completo de la navegación si están apagados.
+3. **Los módulos pesados son opcionales.** Son exactamente siete — presupuestos, metas, recurrentes, deudas, inversiones, grupo familiar y facturación — y esa lista es canónica: es la que vive en `households.enabled_modules`. Se activan desde ajustes y desaparecen por completo de la navegación si están apagados.
 4. **La interfaz es física, no burocrática.** Nada de `<input type="number">` + teclado del sistema. Keypads propios, scrubbing, carruseles con snap, springs, haptics.
 
 ### Los tres perfiles que tiene que servir sin fricción
@@ -104,7 +104,7 @@ En un household compartido, "¿quién borró esto?" es una pregunta que se hace 
 ### 3.1 Núcleo (v1, obligatorio)
 
 - **Captura rápida** de gasto / ingreso / transferencia
-- **Cuentas** — nueve tipos, lista canónica: efectivo, caja de ahorro, cuenta corriente, tarjeta de crédito, billetera virtual, broker, préstamo (debo), por cobrar (me deben), otro
+- **Cuentas** — diez tipos, lista canónica: efectivo, caja de ahorro, cuenta corriente, tarjeta de crédito, billetera virtual, broker, préstamo (debo), por cobrar (me deben), otro y **a pagar** (`payable`, el pasivo de Facturación). El décimo no se elige al crear una cuenta, no aparece en la captura ni en el carrusel del home: lo crea el módulo de Facturación al cobrar
 - **Multi-moneda y multi-país** con FX sugerido + editable
 - **Categorías y subcategorías** editables, con plantillas por defecto
 - **Tags** transversales (independientes de la categoría)
@@ -124,8 +124,42 @@ En un household compartido, "¿quién borró esto?" es una pregunta que se hace 
 | **Deudas y cuotas** | Planes de cuotas (tarjeta), préstamos con amortización, calendario de vencimientos, deuda futura comprometida |
 | **Inversiones** | Portfolios, clases de activo definidas por el usuario, operaciones, precios, rendimiento |
 | **Grupo familiar** | Miembros, roles, gastos compartidos, liquidación entre personas |
+| **Facturación** | Facturas con IVA y socio opcional: lo que queda por cobrar, y el IVA y la parte del socio que se acumulan para pagar (ver más abajo) |
 
 Cada módulo apagado **no aparece en ningún lado**: ni en el tab bar, ni en los ajustes de la transacción, ni en analytics. Y su código no llega al bundle.
+
+### Facturación
+
+Para quien factura por su cuenta: llevar las facturas emitidas, saber cuánto falta cobrar y cuánto de lo cobrado **no es suyo** (el IVA y, si hay, la parte del socio), sin mezclarlo con su plata. Es un módulo opcional (`invoicing`), apagado por defecto.
+
+**Estados de una factura**
+
+| Estado | Qué significa |
+|---|---|
+| **Borrador** | Le falta algo para emitirse (número, cliente, fecha, cuenta, neto, tasa o porcentaje del socio). Se guarda igual con lo que haya; no cuenta en nada |
+| **Pendiente** | Completa y emitida, todavía sin cobrar. Suma al "pendiente de cobro" y al IVA de lo emitido |
+| **Cobrada** | Se marcó "Se cobró". Generó sus movimientos |
+| **Anulada** | No cuenta en pendientes, ingresos ni IVA. La anulación se deshace |
+
+Un borrador pasa solo a pendiente cuando se completa. Una factura sin cliente se puede cobrar igual (si se borra el cliente, queda "Sin cliente").
+
+**Qué pasa al cobrar.** Con "Se cobró" la cuenta de cobro suma el **total** de la factura (neto + impuesto) y ese total se reparte en tres patas, una sola vez:
+
+- **Ingreso propio:** la parte del neto que se queda con la persona, en la categoría "Facturación". Es lo único que cuenta como ingreso del período.
+- **IVA a pagar:** el impuesto, que entra a un pasivo (cuenta `payable`) y no es un ingreso.
+- **Parte del socio:** el neto que le corresponde, en otro pasivo propio de ese socio ("A pagar a …"). Tampoco es un ingreso.
+
+Los pasivos se crean en el primer cobro, uno por moneda. El impuesto se puede corregir a mano si no coincide con la factura impresa. Cobrar nunca bloquea por falta de cotización: sin tipo de cambio la pata se guarda sin conversión, como cualquier movimiento (`needs_fx`).
+
+**Deshacer.** Todo se ofrece reversible: cobrar, anular y borrar un borrador dan un aviso con Deshacer, sin diálogos de confirmación. Deshacer un cobro borra sus movimientos y la factura vuelve a pendiente. Lo puede hacer **quien cobró o un administrador/dueño del hogar**; para el resto la pantalla explica quién puede. Un lector (viewer) no puede. Si alguien cambia los movimientos por fuera de la factura, la factura avisa y ofrece "Rehacer cobro", que los deja como la factura dice. Los movimientos que generó una factura no se editan ni se borran desde Movimientos (monto, cuenta, fecha, tipo): el aviso lleva a "Ver factura". Categoría, nota y etiquetas sí se pueden cambiar.
+
+**Pagar el IVA o al socio.** Cada pasivo tiene un botón **Pagar**: es una transferencia desde una cuenta de liquidez hacia el pasivo, y baja lo acumulado. Se puede pagar en partes. El monto propuesto es el saldo pendiente; el origen propuesto es la cuenta donde se acumuló y se puede cambiar (nunca otro pasivo). No se puede pagar más de lo que se debe ni dejar la cuenta de origen en negativo: el error propone la corrección. Entre monedas distintas hace falta una cotización; sin ella no se paga (nunca rate = 1). El pago se puede deshacer, y el detalle de cada pasivo lista sus cobros y pagos.
+
+**Solo cuentas compartidas.** Una factura se cobra únicamente en una cuenta compartida del hogar, de liquidez (no un pasivo), y su moneda es la de esa cuenta. Los pasivos son compartidos también. Una cuenta no se puede volver privada mientras tenga facturas.
+
+**Apagar el módulo oculta, nunca borra.** Con Facturación apagada desaparecen la pantalla, la entrada en Más y los botones de pagar. Las facturas, los socios, los pasivos y todos los movimientos que generaron quedan intactos, siguen sumando a los saldos y vuelven tal cual al reactivarla. Los movimientos generados no se pueden editar desde Movimientos: el aviso explica que hay que prender el módulo para cambiarlos. Al apagarla, la advertencia lleva la cantidad real de facturas.
+
+En el modo demo, al prender el módulo por primera vez se cargan datos de ejemplo (un cliente, una socia y tres facturas: un borrador, una pendiente y una cobrada). Son locales y no se sincronizan.
 
 ### Apagar un módulo que ya se usó
 
@@ -138,6 +172,7 @@ Apagar **oculta, nunca borra**. Es la promesa que hace que activar un módulo no
 | **Cuotas en curso** | **Siguen impactando el saldo.** Ya generaron movimientos reales, y los movimientos no pertenecen al módulo — pertenecen a la cuenta. Apagar "Deudas" oculta el plan de pagos, no hace desaparecer la plata que sale todos los meses |
 | Metas con progreso | Congeladas, sin notificar |
 | Posiciones de inversión | Salen del patrimonio neto, con aviso del monto excluido |
+| Facturas, socios y pasivos | Se ocultan con la pantalla; los movimientos que generaron siguen sumando a las cuentas. Al reactivar, todo vuelve |
 | Movimientos históricos | **Nunca se tocan.** Un gasto es un gasto, exista o no el módulo que lo categorizó |
 
 La advertencia al apagar dice exactamente esto, en una línea por punto afectado y con los números reales del usuario: *"Se van a ocultar 3 presupuestos y 2 metas. Las 8 cuotas pendientes van a seguir descontándose de tus cuentas. Nada se borra."*

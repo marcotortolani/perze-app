@@ -37,6 +37,9 @@ import type {
   HouseholdMemberRow,
   HouseholdRole,
   HouseholdRow,
+  InvoicePartnerRow,
+  InvoiceRow,
+  InvoiceStatus,
   PayeeRow,
   RecurringRuleRow,
   RuleActions,
@@ -414,6 +417,8 @@ export interface RawTransaction {
   client_rev: number;
   source: string;
   trade_id: string | null;
+  invoice_id: string | null;
+  invoice_leg: string | null;
 }
 
 export function transactionFromRow(row: RawTransaction): TransactionRow {
@@ -459,6 +464,8 @@ export function transactionFromRow(row: RawTransaction): TransactionRow {
     clientRev: row.client_rev,
     source: row.source as TransactionSource,
     tradeId: row.trade_id,
+    invoiceId: row.invoice_id ?? null,
+    invoiceLeg: (row.invoice_leg ?? null) as TransactionRow["invoiceLeg"],
     // La fila existe en el servidor, así que su último sync fue exitoso por
     // definición — `sync_state` remoto puede traer un 'conflict' viejo de
     // otro dispositivo, pero para ESTE dispositivo no hay nada pendiente.
@@ -581,6 +588,89 @@ export function recurringRuleFromRow(row: RawRecurringRule): RecurringRuleRow {
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    clientRev: row.client_rev,
+  };
+}
+
+export interface RawInvoicePartner {
+  id: string;
+  household_id: string;
+  name: string;
+  default_share_bps: number;
+  archived_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  client_rev: number;
+}
+
+export function invoicePartnerFromRow(row: RawInvoicePartner): InvoicePartnerRow {
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    name: row.name,
+    defaultShareBps: row.default_share_bps,
+    archivedAt: row.archived_at,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at,
+    clientRev: row.client_rev,
+  };
+}
+
+/** Los montos bigint llegan como `::text` (ver `INVOICES_COLUMNS`). */
+export interface RawInvoice {
+  id: string;
+  household_id: string;
+  status: string;
+  number: string | null;
+  client_tag_id: string | null;
+  issued_on: string | null;
+  account_id: string | null;
+  currency_code: string | null;
+  net_amount: string | null;
+  tax_rate_bps: number | null;
+  tax_amount: string | null;
+  tax_overridden: boolean;
+  total_amount: string | null;
+  partner_id: string | null;
+  partner_share_bps: number | null;
+  partner_amount: string | null;
+  note: string | null;
+  collected_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  client_rev: number;
+}
+
+export function invoiceFromRow(row: RawInvoice): InvoiceRow {
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    status: row.status as InvoiceStatus,
+    number: row.number,
+    clientTagId: row.client_tag_id,
+    issuedOn: row.issued_on,
+    accountId: row.account_id,
+    currencyCode: row.currency_code,
+    netAmount: bigOfN(row.net_amount),
+    taxRateBps: row.tax_rate_bps,
+    taxAmount: bigOfN(row.tax_amount),
+    taxOverridden: row.tax_overridden,
+    totalAmount: bigOfN(row.total_amount),
+    partnerId: row.partner_id,
+    partnerShareBps: row.partner_share_bps,
+    partnerAmount: bigOfN(row.partner_amount),
+    note: row.note,
+    collectedAt: row.collected_at,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at,
     clientRev: row.client_rev,
   };
 }

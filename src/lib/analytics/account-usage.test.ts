@@ -162,3 +162,35 @@ describe("lastCaptureCurrencyFor", () => {
     expect(lastCaptureCurrencyFor("a", txs)).toBe("UYU");
   });
 });
+
+describe("cuentas payable y patas de factura (C02)", () => {
+  const payable = account("pay", 0, { kind: "payable" });
+  const checking = account("chk", 1);
+  const cash = account("cash", 2, { kind: "cash" });
+
+  it("rankAccountsByUsage no incluye payable, ni por uso ni por relleno", () => {
+    const ranked = rankAccountsByUsage([payable, checking, cash], [{ accountId: "pay", count: 9, lastCreatedAt: "2026-03-01T00:00:00Z" }], { limit: 5 });
+    expect(ranked.map((a) => a.id)).toEqual(["chk", "cash"]);
+  });
+
+  it("rankRecentAccountsByUsage no incluye payable", () => {
+    const txs = [tx("pay", "2026-03-01T00:00:00Z"), tx("pay", "2026-03-02T00:00:00Z"), tx("cash", "2026-03-03T00:00:00Z")];
+    const ranked = rankRecentAccountsByUsage([payable, checking, cash], txs, { limit: 5, now: new Date("2026-03-10T00:00:00Z") });
+    expect(ranked.map((a) => a.id)).toEqual(["cash", "chk"]);
+  });
+
+  it("lastUsedAccount no devuelve una payable aunque sea la más reciente", () => {
+    const txs = [tx("chk", "2026-01-01T00:00:00Z"), tx("pay", "2026-03-01T00:00:00Z")];
+    expect(lastUsedAccount([payable, checking], txs)?.id).toBe("chk");
+  });
+
+  it("lastUsedAccount ignora los movimientos con invoiceId (las patas)", () => {
+    const txs = [{ ...tx("cash", "2026-01-01T00:00:00Z") }, { ...tx("chk", "2026-03-01T00:00:00Z"), invoiceId: "inv-1" }];
+    expect(lastUsedAccount([checking, cash], txs)?.id).toBe("cash");
+  });
+
+  it("lastUsedAccount cae a la primera gastable por sortOrder cuando solo hay patas", () => {
+    const txs = [{ ...tx("chk", "2026-03-01T00:00:00Z"), invoiceId: "inv-1" }];
+    expect(lastUsedAccount([payable, checking, cash], txs)?.id).toBe("chk");
+  });
+});

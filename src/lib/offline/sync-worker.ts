@@ -1,3 +1,4 @@
+import { LiabilityAccountOwnershipError, assertLiabilityRowSameHousehold } from "@/features/invoices/liability-accounts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OutboxEntryRow } from "../db/schema";
 import { getDb } from "../db/client";
@@ -105,7 +106,12 @@ async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
           conflictCount++;
           continue;
         }
-        await outbox.markFailed(entry.id!, errorMessage(error));
+        if (error instanceof LiabilityAccountOwnershipError) {
+          // M2 — terminal: reintentar no cambia de quién es esa fila. Queda `dead` con el motivo, visible en Sync.
+          await outbox.markDead(entry.id!, errorMessage(error));
+        } else {
+          await outbox.markFailed(entry.id!, errorMessage(error));
+        }
         failedCount++;
       }
     }
@@ -130,6 +136,103 @@ async function recordConflict(entry: OutboxEntryRow, serverRow: Record<string, u
   if (entry.table === "transactions") {
     await db.transactions.update(entry.entityId, { syncState: "conflict" });
   }
+}
+
+/** 23505 del índice de pata viva y no de otro constraint (PK, recurrentes…): PostgREST lo nombra en `message`/`details`. */
+function isInvoiceLegUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const e = error as Record<string, unknown>;
+  return [e.message, e.details, e.hint, e.constraint].some((v) => typeof v === "string" && v.includes("transactions_invoice_leg_uniq"));
+}
+
+/** ¿Esta entrada del outbox soft-borra la fila? Un `delete`, o un `update` cuyo payload ya trae `deletedAt`. */
+function isSoftDeleteEntry(e: OutboxEntryRow): boolean {
+  if (e.op === "delete") return true;
+  return e.op === "update" && typeof (e.payload as { deletedAt?: unknown } | null)?.deletedAt === "string";
+}
+
+/**
+ * Doble cobro offline (C03, `plan-v2.md` § 3.4) — 23505 al insertar una pata de factura.
+ *  1. Misma fila (`id` duplicado): un intento anterior interrumpido ya la subió. Éxito, sin descarte.
+ *  2. Otro constraint que no es `transactions_invoice_leg_uniq`: no es un doble cobro; se propaga y reintenta.
+ *  3. Sin pata viva visible en el servidor: no hay con qué decidir; se propaga y reintenta.
+ *  4. La pata viva del servidor es una que ESTE dispositivo soft-borró (deshacer + volver a cobrar):
+ *     - su soft delete `pending`/`syncing`/`failed`: lanza y reintenta cuando suba;
+ *     - su soft delete `dead` o `conflict`: nunca va a subir solo, así que la pata nueva no puede
+ *       converger. NO se descarta: queda en `conflict` (visible, con la pata del servidor como
+ *       versión remota) para que el usuario lo resuelva, en vez de reintentar 8 veces y morir.
+ *  5. Otro dispositivo cobró primero: la pata perdió. Se descarta en local con sus tags y entradas
+ *     de outbox; el patch de la factura cae en el flujo de conflicto existente (`conflictSensitive`).
+ */
+async function resolveInvoiceLegDuplicate(
+  supabase: SupabaseClient,
+  entry: OutboxEntryRow,
+  invoiceId: string,
+  invoiceLeg: unknown,
+  insertError: unknown
+): Promise<void> {
+  const { data: sameRow, error: sameRowError } = await supabase.from("transactions").select("id").eq("id", entry.entityId).maybeSingle();
+  if (sameRowError) throw sameRowError;
+  if (sameRow) return;
+
+  if (!isInvoiceLegUniqueViolation(insertError)) throw insertError;
+
+  const { data: liveLeg, error: liveLegError } = await supabase
+    .from("transactions")
+    .select("*")
+    .eq("invoice_id", invoiceId)
+    .eq("invoice_leg", invoiceLeg as string)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (liveLegError) throw liveLegError;
+  if (!liveLeg) throw insertError;
+
+  const serverLeg = liveLeg as Record<string, unknown>;
+  const serverLegId = serverLeg.id as string;
+  const db = getDb();
+  const localServerLeg = await db.transactions.get(serverLegId);
+  if (localServerLeg && localServerLeg.deletedAt !== null) {
+    const deletes = await db.outbox
+      .where("entityId")
+      .equals(serverLegId)
+      .filter((e) => e.table === "transactions" && isSoftDeleteEntry(e))
+      .toArray();
+    if (deletes.some((e) => e.status === "pending" || e.status === "syncing" || e.status === "failed")) {
+      throw new Error(`La pata ${serverLegId} de la factura ${invoiceId} todavía tiene su borrado pendiente: se reintenta cuando suba.`);
+    }
+    if (deletes.length > 0) throw new SyncConflictError(serverLeg);
+  }
+
+  await discardLocalInvoiceLeg(entry);
+}
+
+/** Saca de Dexie la pata perdida, sus tags y sus otras entradas de outbox. La entrada en curso la borra el caller al dar la pata por resuelta. */
+async function discardLocalInvoiceLeg(entry: OutboxEntryRow): Promise<void> {
+  const db = getDb();
+  const txId = entry.entityId;
+  await transactionsRepo.discardLocal(txId);
+  const tagRows = await db.transactionTags.where("transactionId").equals(txId).toArray();
+  if (tagRows.length > 0) await db.transactionTags.bulkDelete(tagRows.map((r) => [r.transactionId, r.tagId] as [string, string]));
+  const stale = await db.outbox
+    .toCollection()
+    .filter((e) => e.id !== entry.id && ((e.table === "transactions" && e.entityId === txId) || (e.table === "transaction_tags" && e.entityId.startsWith(`${txId}:`))))
+    .toArray();
+  if (stale.length > 0) await db.outbox.bulkDelete(stale.map((e) => e.id!));
+}
+
+/**
+ * Una pata que sube antes que su factura la rechaza `tx_insert` con 42501 (el `EXISTS` sobre la
+ * factura no la ve), no con 23503. Si la factura todavía no está en el servidor es transitorio:
+ * se lanza un error de espera para que reintente con backoff. Si ya está, el 42501 es real.
+ */
+async function assertInvoiceLegParentSynced(supabase: SupabaseClient, invoiceId: string, insertError: unknown): Promise<void> {
+  const { data, error } = await supabase.from("invoices").select("id").eq("id", invoiceId).maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    const e = insertError as { code?: unknown; message?: unknown };
+    throw new Error(`La factura ${invoiceId} todavía no está en el servidor: la pata espera y se reintenta (${String(e.code)}: ${String(e.message)}).`);
+  }
+  throw insertError;
 }
 
 async function syncOne(
@@ -167,13 +270,13 @@ async function syncOne(
   if (config.conflictSensitive && entry.op === "update") {
     const { data: serverRow, error: fetchError } = await supabase
       .from(config.supabaseTable)
-      .select("*")
+      .select(config.conflictColumns ?? "*")
       .eq("id", entry.entityId)
       .maybeSingle();
     if (fetchError) throw fetchError;
-    const serverRev = (serverRow as Record<string, unknown> | null)?.client_rev as number | undefined;
+    const serverRev = (serverRow as unknown as Record<string, unknown> | null)?.client_rev as number | undefined;
     if (detectRevisionConflict(entry.clientRev, serverRev ?? null)) {
-      throw new SyncConflictError(serverRow as Record<string, unknown>);
+      throw new SyncConflictError(serverRow as unknown as Record<string, unknown>);
     }
   }
 
@@ -195,6 +298,16 @@ async function syncOne(
     // "ya sincronizada por un intento anterior interrumpido" — el payload
     // de un op insert no cambia entre reintentos, así que es un éxito.
     const { error } = await supabase.from(config.supabaseTable).insert(row);
+    if (error && entry.table === "transactions" && typeof payload.invoiceId === "string") {
+      // Facturación (#066) — antes de la rama de recurrentes: una pata de cobro tiene sus propias reglas.
+      if (error.code === "23505") {
+        await resolveInvoiceLegDuplicate(supabase, entry, payload.invoiceId, payload.invoiceLeg, error);
+        return;
+      }
+      if (error.code === "42501") {
+        await assertInvoiceLegParentSynced(supabase, payload.invoiceId, error);
+      }
+    }
     if (error && error.code === "23505" && entry.table === "transactions" && payload.recurringId) {
       // Recurrentes v3 — esto NO es "ya sincronizada por un intento
       // anterior" (esa es la rama de abajo, `id` duplicado): es una
@@ -215,6 +328,7 @@ async function syncOne(
       await transactionsRepo.discardLocal(entry.entityId);
       return;
     }
+    const isLiabilityInsert = entry.table === "accounts" && payload.kind === "payable";
     if (error && error.code === "23505") {
       // La idempotencia asume que el 23505 es "ya sincronizada por un
       // intento anterior" — pero esa fila tiene que existir de verdad. Sin
@@ -246,13 +360,18 @@ async function syncOne(
               return data;
             })()
           : await (async () => {
-              const { data, error: checkError } = await supabase.from(config.supabaseTable).select("id").eq("id", entry.entityId).maybeSingle();
+              // Un pasivo de Facturación (id v5 predecible) también trae `household_id` para verificar de quién es.
+              const { data, error: checkError } = await supabase.from(config.supabaseTable).select(isLiabilityInsert ? "id, household_id, kind, currency_code" : "id").eq("id", entry.entityId).maybeSingle();
               if (checkError) throw checkError;
               return data;
             })();
       if (!serverRow) {
         console.error(`[sync] 23505 en insert de ${entry.table}/${entry.entityId} pero la fila no existe en el servidor — no se descarta`, error);
         throw error;
+      }
+      // #065/#067 — el id v5 de un pasivo es predecible: el 23505 solo es éxito si la fila existente es de ESTE hogar.
+      if (isLiabilityInsert) {
+        assertLiabilityRowSameHousehold(serverRow as { household_id?: unknown; kind?: unknown; currency_code?: unknown }, { householdId: String(payload.householdId), currencyCode: String(payload.currencyCode) }, entry.entityId);
       }
       return;
     }

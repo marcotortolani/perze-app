@@ -6,7 +6,30 @@ import { newId, nowIso } from "./ids";
 export type NewAccountInput = Omit<
   AccountRow,
   "id" | "currentBalance" | "createdAt" | "updatedAt" | "deletedAt" | "sortOrder" | "clientRev" | "accountGroupId"
-> & { sortOrder?: number; accountGroupId?: string | null };
+> & {
+  sortOrder?: number;
+  accountGroupId?: string | null;
+  /**
+   * Solo los pasivos de Facturación (`payable`) traen un id propio: UUID v5 determinista, para que
+   * dos dispositivos offline creen la misma fila (`liability-accounts.ts`). El resto sigue con v7.
+   */
+  id?: string;
+};
+
+/**
+ * C07 — una cuenta `payable` (pasivo de Facturación) no se borra: solo se archiva, y solo con saldo 0.
+ * Borrarla dejaría patas de cobro apuntando a una cuenta inexistente y, si otro dispositivo cobra
+ * offline, el id determinista chocaría con una fila borrada.
+ */
+export class PayableAccountProtectedError extends Error {
+  constructor(
+    readonly accountId: string,
+    readonly reason: "delete" | "archive_with_balance"
+  ) {
+    super(reason === "delete" ? "Una cuenta de pasivo de Facturación no se borra: se archiva con saldo 0." : "Una cuenta de pasivo de Facturación solo se archiva con saldo 0.");
+    this.name = "PayableAccountProtectedError";
+  }
+}
 
 /**
  * Repositorio de cuentas. Ninguna pantalla toca Dexie directo — esta es la
@@ -28,7 +51,7 @@ export const accountsRepo = {
     const now = nowIso();
     const row: AccountRow = {
       ...input,
-      id: newId(),
+      id: input.id ?? newId(),
       currentBalance: input.openingBalance,
       sortOrder: input.sortOrder ?? 0,
       accountGroupId: input.accountGroupId ?? null,
@@ -61,6 +84,11 @@ export const accountsRepo = {
 
   async softDelete(id: string): Promise<void> {
     await enqueueAccountUpdate(id, { deletedAt: nowIso() });
+  },
+
+  /** Revierte un soft delete (`deletedAt = null`) con su entrada de outbox. Lo usa `ensureLiabilityAccount` (C07). */
+  async restore(id: string): Promise<void> {
+    await enqueueAccountUpdate(id, { deletedAt: null });
   },
 
   /**
@@ -105,9 +133,18 @@ async function enqueueAccountUpdate(id: string, patch: Partial<AccountRow>): Pro
     // de verdad, no un caso esperado. Mismo criterio que
     // `applyBalanceDelta`, que ya lanzaba.
     if (!existing) throw new Error(`Cuenta ${id} no encontrada`);
+    if (existing.kind === "payable") assertPayableEditAllowed(existing, patch);
     const nextRev = existing.clientRev + 1;
     const updated: AccountRow = { ...existing, ...patch, updatedAt: nowIso(), clientRev: nextRev };
     await db.accounts.put(updated);
     await outbox.enqueue({ table: "accounts", op: "update", entityId: id, payload: updated, clientRev: nextRev });
   });
+}
+
+/** C07 — guarda única de las cuentas `payable`: sin borrado, y archivar solo con saldo 0. */
+function assertPayableEditAllowed(existing: AccountRow, patch: Partial<AccountRow>): void {
+  if (patch.deletedAt != null && existing.deletedAt === null) throw new PayableAccountProtectedError(existing.id, "delete");
+  if (patch.archivedAt != null && existing.archivedAt === null && existing.currentBalance !== 0n) {
+    throw new PayableAccountProtectedError(existing.id, "archive_with_balance");
+  }
 }

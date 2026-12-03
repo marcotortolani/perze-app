@@ -25,6 +25,9 @@ describe("wipeLocalHouseholdData", () => {
     await db.categorizationRules.add({ id: "rule-1", householdId: HOUSEHOLD } as never);
     await db.transactions.add({ id: "tx-1", householdId: HOUSEHOLD, occurredAt: "2026-07-01T00:00:00.000Z", deletedAt: null } as never);
     await db.transactionTags.add({ transactionId: "tx-1", tagId: "tag-1" } as never);
+    await db.invoices.add({ id: "inv-1", householdId: HOUSEHOLD, deletedAt: null } as never);
+    await db.invoices.add({ id: "inv-2", householdId: OTHER_HOUSEHOLD, deletedAt: null } as never);
+    await db.invoicePartners.add({ id: "partner-1", householdId: HOUSEHOLD, deletedAt: null } as never);
 
     // Entradas de outbox de CADA tabla que de verdad pasa por ahí — ver el
     // comentario de `wipeOutboxFor`. `transaction_tags` con su entityId
@@ -36,6 +39,8 @@ describe("wipeLocalHouseholdData", () => {
     await db.outbox.add({ table: "payees", op: "delete", entityId: "payee-1", payload: {}, clientRev: 1, createdAt: "", status: "pending", attempts: 0, lastError: null, nextAttemptAt: null });
     await db.outbox.add({ table: "transactions", op: "insert", entityId: "tx-1", payload: {}, clientRev: 1, createdAt: "", status: "pending", attempts: 0, lastError: null, nextAttemptAt: null });
     await db.outbox.add({ table: "transaction_tags", op: "insert", entityId: "tx-1:tag-1", payload: {}, clientRev: 1, createdAt: "", status: "pending", attempts: 0, lastError: null, nextAttemptAt: null });
+    await db.outbox.add({ table: "invoices", op: "update", entityId: "inv-1", payload: {}, clientRev: 2, createdAt: "", status: "pending", attempts: 0, lastError: null, nextAttemptAt: null });
+    await db.outbox.add({ table: "invoice_partners", op: "insert", entityId: "partner-1", payload: {}, clientRev: 1, createdAt: "", status: "pending", attempts: 0, lastError: null, nextAttemptAt: null });
     // Entrada de OTRO household — no puede desaparecer.
     await db.outbox.add({ table: "accounts", op: "insert", entityId: "acc-2", payload: {}, clientRev: 1, createdAt: "", status: "pending", attempts: 0, lastError: null, nextAttemptAt: null });
 
@@ -61,6 +66,9 @@ describe("wipeLocalHouseholdData", () => {
     expect(await db.accounts.where("householdId").equals(OTHER_HOUSEHOLD).count()).toBe(1);
     expect(await db.transactions.count()).toBe(0);
     expect(await db.transactionTags.count()).toBe(0);
+    expect(await db.invoices.where("householdId").equals(HOUSEHOLD).count()).toBe(0);
+    expect(await db.invoices.where("householdId").equals(OTHER_HOUSEHOLD).count()).toBe(1);
+    expect(await db.invoicePartners.count()).toBe(0);
   });
 
   it("borra las entradas de outbox que apuntan a entidades de este household, deja las de otro", async () => {

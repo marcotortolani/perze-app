@@ -9,6 +9,7 @@ import { ACCOUNT_KIND_ICON } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
 import { usePinUnlocked } from "@/components/pin-gate";
 import { rankRecentAccountsByUsage } from "@/lib/analytics/account-usage";
+import { isSpendableAccount } from "@/lib/analytics/balances";
 
 export interface AccountPickerSheetProps {
   open: boolean;
@@ -49,7 +50,7 @@ export function AccountPickerSheet({ open, title, accounts, transactions, baseCu
   // compara por `now.getTime()`).
   const [now] = useState(() => new Date());
 
-  const active = accounts.filter((a) => a.archivedAt === null);
+  const active = accounts.filter((a) => a.archivedAt === null && isSpendableAccount(a));
   const usageCount = new Set((transactions ?? []).map((tx) => tx.accountId).filter((id) => active.some((a) => a.id === id))).size;
   const showFrequent = active.length >= MIN_ACCOUNTS_FOR_FREQUENT_SECTION && usageCount >= 2;
   const frequent = showFrequent ? rankRecentAccountsByUsage(active, transactions ?? [], { limit: FREQUENT_LIMIT, now }) : [];

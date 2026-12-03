@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.0 — 3 de diciembre de 2026
+
+- Nueva sección Facturación (se prende en Más → Módulos): cargá tus facturas con IVA y, si trabajás con alguien, la parte de tu socio, y mirá cuánto te falta cobrar.
+- Al marcar una factura como cobrada, la plata entra a tu cuenta y solo tu parte cuenta como ingreso; el IVA y lo del socio quedan aparte como "A pagar".
+- Podés pagar el IVA o a tu socio de una vez o en partes, y deshacer el cobro o el pago si te equivocaste.
+- Si probás la app con datos de ejemplo, al prender Facturación vas a encontrar facturas de ejemplo para recorrerla.
+
 ## 0.51.1 — 3 de diciembre de 2026
 
 - Si ajustás la cotización de un gasto con tarjeta, esa tasa queda para el resto del día en todos tus dispositivos y solo para tarjetas. Si preferís la cotización normal, tocá "Usar la habitual".

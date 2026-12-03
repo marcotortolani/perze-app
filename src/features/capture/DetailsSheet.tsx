@@ -8,6 +8,7 @@ import { formatDateShort, formatMonthYearHeading, type Locale } from "@/i18n/for
 import { canGoToMonth, isDateAllowed, isFutureDate, shiftMonth, stripDays, toNoonUtcIso } from "@/lib/dates/capture-date";
 import { todayIso as todayIsoLocal } from "@/lib/dates/today";
 import { useWeekStartsOn } from "@/stores/format-preferences-store";
+import { isSpendableAccount } from "@/lib/analytics/balances";
 import type { AccountRow, PayeeRow, TagRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
 import { findExistingTagByName } from "./create-tag";
@@ -248,7 +249,7 @@ export function DetailsSheet({ open, onClose, draft, accounts, onSetField, onSel
   // nada, leer sí. Mismo criterio que `AccountPickerSheet` (C22): el saldo
   // va en privacidad y no se ofrecen cuentas archivadas como destino.
   const pinUnlocked = usePinUnlocked();
-  const activeAccounts = accounts.filter((a) => a.archivedAt === null);
+  const activeAccounts = accounts.filter((a) => a.archivedAt === null && isSpendableAccount(a));
   const todayIso = todayIsoLocal(); // D10 — día calendario local, no UTC
   const dateValue = draft.occurredAt.slice(0, 10);
   const dayLabels = { today: t("capture.details_sheet.today"), yesterday: t("capture.details_sheet.yesterday") };

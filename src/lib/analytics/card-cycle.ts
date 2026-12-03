@@ -1,4 +1,5 @@
 import type { AccountRow, AccountGroupRow, AccountKind, TransactionKind } from "@/lib/db/schema";
+import { isSpendableAccount } from "./balances";
 import type { CardStatement } from "@/lib/repos/card-statements-repo";
 
 /** El único lugar donde se decide "esto es una tarjeta de crédito" — reemplaza los `kind === 'credit_card'` sueltos que había en cada pantalla. */
@@ -48,7 +49,7 @@ export function effectiveCardCycleConfig(account: Pick<AccountRow, "statementDay
  * que la app tenga que habilitar.
  */
 export function cardPaymentSources(accounts: readonly AccountRow[], card: Pick<AccountRow, "id">): AccountRow[] {
-  return accounts.filter((a) => a.id !== card.id && a.archivedAt === null && !isCreditCardAccount(a));
+  return accounts.filter((a) => a.id !== card.id && a.archivedAt === null && !isCreditCardAccount(a) && isSpendableAccount(a));
 }
 
 /**
@@ -61,7 +62,7 @@ export function cardPaymentSources(accounts: readonly AccountRow[], card: Pick<A
  * puede volver a una tarjeta.
  */
 export function tradeSettlementAccounts(accounts: readonly AccountRow[], currentAccountId: string | null): AccountRow[] {
-  return accounts.filter((a) => a.id === currentAccountId || (a.archivedAt === null && !isCreditCardAccount(a)));
+  return accounts.filter((a) => a.id === currentAccountId || (a.archivedAt === null && !isCreditCardAccount(a) && isSpendableAccount(a)));
 }
 
 export interface CardCycle {

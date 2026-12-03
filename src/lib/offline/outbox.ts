@@ -183,21 +183,7 @@ export const outbox = {
     const row = await getDb().outbox.get(id);
     const attempts = (row?.attempts ?? 0) + 1;
     if (attempts >= DEAD_LETTER_THRESHOLD) {
-      await getDb().outbox.update(id, {
-        status: "dead",
-        attempts,
-        lastError: error,
-        nextAttemptAt: null,
-        syncingSince: undefined,
-      });
-      // Una entrada muerta deja de bloquear el saldo (`blockingAccountIds`
-      // solo cuenta estados activos), así que la fila local sigue visible
-      // pero el saldo ya no la incluye — marcarla `rejected` es lo que
-      // permite a la lista señalar ese desfasaje en vez de mostrarlo mudo.
-      // Mismo patrón que `recordConflict` en `sync-worker.ts`.
-      if (row?.table === "transactions") {
-        await getDb().transactions.update(row.entityId, { syncState: "rejected", syncError: error });
-      }
+      await killEntry(id, row, attempts, error);
       return;
     }
     await getDb().outbox.update(id, {
@@ -207,6 +193,15 @@ export const outbox = {
       nextAttemptAt: nextAttemptAtFor(attempts),
       syncingSince: undefined,
     });
+  },
+
+  /**
+   * Error terminal que reintentar no arregla (p. ej. un id determinista ocupado por una fila de otro
+   * hogar): pasa directo a `"dead"` con el motivo, sin gastar los 8 reintentos. Espera descarte manual.
+   */
+  async markDead(id: number, error: string): Promise<void> {
+    const row = await getDb().outbox.get(id);
+    await killEntry(id, row, (row?.attempts ?? 0) + 1, error);
   },
 
   /** Terminal — a diferencia de `markFailed`, `listPending` no vuelve a levantar esta entrada: espera resolución explícita (`conflicts-repo.ts`). */
@@ -283,4 +278,20 @@ export function nextAttemptAtFor(attempts: number): string {
   // Jitter ±20% — evita que muchas entradas atrasadas reintenten todas en el mismo instante.
   const jittered = capped * (0.8 + Math.random() * 0.4);
   return new Date(Date.now() + jittered).toISOString();
+}
+
+async function killEntry(id: number, row: OutboxEntryRow | undefined, attempts: number, error: string): Promise<void> {
+  await getDb().outbox.update(id, {
+    status: "dead",
+    attempts,
+    lastError: error,
+    nextAttemptAt: null,
+    syncingSince: undefined,
+  });
+  // Una entrada muerta deja de bloquear el saldo (`blockingAccountIds` solo cuenta estados activos), así que
+  // la fila local sigue visible pero el saldo ya no la incluye — marcarla `rejected` es lo que permite a la
+  // lista señalar ese desfasaje en vez de mostrarlo mudo. Mismo patrón que `recordConflict` en `sync-worker.ts`.
+  if (row?.table === "transactions") {
+    await getDb().transactions.update(row.entityId, { syncState: "rejected", syncError: error });
+  }
 }

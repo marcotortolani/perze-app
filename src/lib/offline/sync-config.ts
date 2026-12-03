@@ -14,6 +14,7 @@
  */
 
 import { formatRate } from "../fx/rate";
+import { INVOICES_COLUMNS, INVOICE_PARTNERS_COLUMNS } from "./sync-columns";
 
 export type SyncOp = "insert" | "update" | "delete";
 
@@ -36,6 +37,12 @@ export interface SyncTableConfig {
    * segundo miembro puede editar de verdad — por ahora, `transactions`.
    */
   conflictSensitive?: boolean;
+  /**
+   * Columnas del `select` que trae la fila del servidor para detectar un conflicto. Sin esto es `*`, y
+   * los `bigint` llegan como números JSON: los mappers de `hydrate.ts` esperan `::text` y los montos
+   * grandes perderían precisión. Obligatorio en las tablas con montos (Facturación).
+   */
+  conflictColumns?: string;
 }
 
 function bigintToString(value: unknown): string | null {
@@ -284,6 +291,59 @@ export const SYNC_TABLES: Record<string, SyncTableConfig> = {
       client_rev: p.clientRev,
       source: p.source,
       trade_id: p.tradeId,
+      invoice_id: p.invoiceId ?? null,
+      invoice_leg: p.invoiceLeg ?? null,
+    }),
+  },
+
+  invoice_partners: {
+    supabaseTable: "invoice_partners",
+    deletedAtColumn: "deleted_at",
+    conflictSensitive: true,
+    conflictColumns: INVOICE_PARTNERS_COLUMNS,
+    toRow: (p) => ({
+      id: p.id,
+      household_id: p.householdId,
+      name: p.name,
+      default_share_bps: p.defaultShareBps,
+      archived_at: p.archivedAt,
+      created_by: p.createdBy,
+      created_at: p.createdAt,
+      updated_at: p.updatedAt,
+      deleted_at: p.deletedAt,
+      client_rev: p.clientRev,
+    }),
+  },
+
+  invoices: {
+    supabaseTable: "invoices",
+    deletedAtColumn: "deleted_at",
+    conflictSensitive: true,
+    conflictColumns: INVOICES_COLUMNS,
+    toRow: (p) => ({
+      id: p.id,
+      household_id: p.householdId,
+      status: p.status,
+      number: p.number,
+      client_tag_id: p.clientTagId,
+      issued_on: p.issuedOn,
+      account_id: p.accountId,
+      currency_code: p.currencyCode,
+      net_amount: bigintToString(p.netAmount),
+      tax_rate_bps: p.taxRateBps,
+      tax_amount: bigintToString(p.taxAmount),
+      tax_overridden: p.taxOverridden,
+      total_amount: bigintToString(p.totalAmount),
+      partner_id: p.partnerId,
+      partner_share_bps: p.partnerShareBps,
+      partner_amount: bigintToString(p.partnerAmount),
+      note: p.note,
+      collected_at: p.collectedAt,
+      created_by: p.createdBy,
+      created_at: p.createdAt,
+      updated_at: p.updatedAt,
+      deleted_at: p.deletedAt,
+      client_rev: p.clientRev,
     }),
   },
 

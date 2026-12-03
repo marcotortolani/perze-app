@@ -21,6 +21,7 @@ import { useTrade } from "@/hooks/use-investments";
 import { isCreditCardAccount } from "@/lib/analytics/card-cycle";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { resolvePendingFx } from "@/features/movements/resolve-pending-fx";
+import { useGeneratedLockNotice } from "@/features/invoices/use-generated-lock-notice";
 import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-transaction";
 import { fxRepo } from "@/lib/repos/fx-repo";
 import { todayIso } from "@/lib/dates/today";
@@ -93,6 +94,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const { data: linkedTrade } = useTrade(transaction?.tradeId);
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
   const deleteTransaction = useDeleteTransactionWithUndo(household?.id);
+  const noticeIfGenerated = useGeneratedLockNotice();
   const decimalSeparator = decimalSeparatorForLocale(locale);
   // Splits/shares: hasta saberlo no se ofrece "Convertir en ajuste".
   const hasChildren = useHasSplitChildren(
@@ -139,7 +141,8 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const polarity = transaction.kind === "income" ? "positive" : transaction.kind === "transfer" || transaction.kind === "adjustment" || transaction.kind === "investing" ? "neutral" : "negative";
 
   const handleDelete = async () => {
-    await deleteTransaction(transaction.id);
+    // No volver si no se borró (movimiento generado por una factura): la persona tiene que leer el aviso acá.
+    if (!(await deleteTransaction(transaction.id))) return;
     // `back()`, no `replace`/`push` — este detalle se abre con push
     // desde varios lugares (lista, home, calendario, tarjeta, cuenta), que
     // ya está en el historial justo debajo en cualquiera de los casos.
@@ -199,7 +202,13 @@ export function TransactionDetailContent({ id }: { id: string }) {
   // revierte y reaplica los efectos de saldo (en este caso, neto cero).
   const handleConvertToAdjustment = async () => {
     const undoPatch = buildAdjustmentUndoPatch(transaction);
-    await transactionsRepo.update(transaction.id, buildAdjustmentPatch(transaction, t("accountsPage.reconcile.adjustmentNote")));
+    try {
+      await transactionsRepo.update(transaction.id, buildAdjustmentPatch(transaction, t("accountsPage.reconcile.adjustmentNote")));
+    } catch (error) {
+      // C10: cambia el `kind`, así que un movimiento generado por una factura se rechaza.
+      if (await noticeIfGenerated(error)) return;
+      throw error;
+    }
     invalidateTransactions();
     toast(t("transactions.detail.convertedToAdjustment"), {
       duration: 5000,

@@ -26,6 +26,26 @@ describe("buildDesktopNav", () => {
     expect(total).toBe(14);
   });
 
+  it("Facturación suma su entrada a /invoices solo con el módulo encendido, antes de Categorías", () => {
+    const off = buildDesktopNav({ enabledModules: ["budgets"] });
+    expect(off.flatMap((g) => g.items).some((i) => i.id === "invoicing")).toBe(false);
+    const on = buildDesktopNav({ enabledModules: ["invoicing"] });
+    const money = on.find((g) => g.id === "money")!.items;
+    expect(money.map((i) => i.id)).toEqual(["invoicing", "categories", "tags", "rules"]);
+    expect(money[0]).toMatchObject({ route: "/invoices", icon: "receipt", labelKey: "morePage.invoicing" });
+  });
+
+  it("con los siete módulos, el sidebar llega a 15 entradas", () => {
+    const groups = buildDesktopNav({ enabledModules: ["budgets", "goals", "recurring", "debts", "investments", "family", "invoicing"] });
+    expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(15);
+  });
+
+  it("/invoices y sus subrutas encienden 'invoicing'", () => {
+    const groups = buildDesktopNav({ enabledModules: ["invoicing"] });
+    expect(activeNavId("/invoices", groups)).toBe("invoicing");
+    expect(activeNavId("/invoices/new", groups)).toBe("invoicing");
+  });
+
   it("cada módulo habilitado agrega su entrada, en orden", () => {
     const groups = buildDesktopNav({ enabledModules: ["budgets", "investments", "family"] });
     const moneyIds = groups.find((g) => g.id === "money")!.items.map((i) => i.id);

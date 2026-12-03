@@ -76,7 +76,7 @@ La cadena de resolución tiene exactamente cuatro pasos: override manual → cot
 
 **`service_role`** solo en Edge Functions y cron. Jamás en el bundle.
 
-**IDs** generados en el cliente (UUID v7) antes de la mutación, para idempotencia.
+**IDs** generados en el cliente (UUID v7) antes de la mutación, para idempotencia. **Excepción acotada: los pasivos de Facturación** (cuentas `payable`, ver más abajo) usan UUID v5 (`invoice-tax:{householdId}:{currency}` y `invoice-partner:{partnerId}:{currency}`, namespace de PERZE). Se crean en el primer cobro, offline y desde cualquier dispositivo: con un id determinista dos dispositivos crean la misma fila y el `23505` se toma como éxito, en vez de dejar dos pasivos duplicados. Vale solo para esas cuentas; todo lo demás sigue siendo v7.
 
 **Mutaciones** siempre optimistas y siempre por el outbox de Dexie.
 
@@ -88,7 +88,7 @@ La cadena de resolución tiene exactamente cuatro pasos: override manual → cot
 
 **Progresividad por flags ortogonales**, no por perfil. Los flags son: cantidad de monedas en uso, cantidad de miembros, módulos activos. **No existe un campo `perfil` en el modelo de datos** y no hay que crearlo. Si encontrás "perfil Simple" o "perfil Inversor" en `03` o `04`, es lenguaje viejo: traducilo a flags.
 
-**Los módulos opcionales son seis** y esta es la lista que vive en `households.enabled_modules`: `budgets` · `goals` · `recurring` · `debts` · `investments` · `family`. **Análisis no es un módulo**: es un tab fijo cuyo contenido varía.
+**Los módulos opcionales son siete** y esta es la lista que vive en `households.enabled_modules`: `budgets` · `goals` · `recurring` · `debts` · `investments` · `family` · `invoicing` (Facturación). El módulo `invoicing` usa cuentas de `kind = 'payable'` (pasivos: impuesto a pagar y parte del socio), que no se ofrecen en la captura ni en el carrusel del home. Los movimientos que genera el cobro llevan `transactions.invoice_id` + `invoice_leg`: no cambian monto, cuenta, fecha ni tipo fuera de `invoicesRepo`, y hay a lo sumo una pata viva por (factura, pata). **Análisis no es un módulo**: es un tab fijo cuyo contenido varía.
 
 **Apagar un módulo oculta, nunca borra.** Las cuotas en curso **siguen descontando** porque ya son movimientos reales y pertenecen a la cuenta, no al módulo. Las posiciones de inversión salen del patrimonio neto con aviso del monto excluido. Los movimientos históricos no se tocan jamás. La advertencia al apagar lleva los números reales del usuario.
 

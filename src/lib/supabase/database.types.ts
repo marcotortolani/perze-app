@@ -45,6 +45,7 @@ export type Database = {
           as_of: string
           balance: number
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           as_of: string
@@ -82,6 +83,7 @@ export type Database = {
           statement_day: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           client_rev?: number
@@ -169,6 +171,7 @@ export type Database = {
           updated_at: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           account_group_id?: string | null
           archived_at?: string | null
@@ -292,6 +295,7 @@ export type Database = {
           sort_order: number | null
           source_id: string | null
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           default_risk?: string | null
@@ -340,6 +344,7 @@ export type Database = {
           household_id: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -383,6 +388,7 @@ export type Database = {
           benchmark_id: string
           close: number
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           benchmark_id: string
@@ -410,6 +416,7 @@ export type Database = {
           name: string
           symbol: string
         }
+        ComputedFields: never
         Insert: {
           currency_code: string
           id: string
@@ -449,6 +456,7 @@ export type Database = {
           rollover_surplus: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_limit: number
           archived_at?: string | null
@@ -530,6 +538,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           closing_date: string
@@ -609,6 +618,7 @@ export type Database = {
           updated_at: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           client_rev?: number
@@ -687,6 +697,7 @@ export type Database = {
           flag_emoji: string | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           default_currency?: string | null
@@ -718,6 +729,7 @@ export type Database = {
           name: string
           symbol: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           decimals?: number
@@ -747,6 +759,7 @@ export type Database = {
           principal_amount: number
           transaction_id: string | null
         }
+        ComputedFields: never
         Insert: {
           debt_id: string
           due_date: string
@@ -806,6 +819,7 @@ export type Database = {
           term_months: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           amortization_system?: string
@@ -896,9 +910,11 @@ export type Database = {
           quote_currency: string
           rate: number
           reason: string | null
+          scope: string
           valid_from: string
           valid_to: string | null
         }
+        ComputedFields: never
         Insert: {
           base_currency: string
           created_at?: string
@@ -908,6 +924,7 @@ export type Database = {
           quote_currency: string
           rate: number
           reason?: string | null
+          scope?: string
           valid_from: string
           valid_to?: string | null
         }
@@ -920,6 +937,7 @@ export type Database = {
           quote_currency?: string
           rate?: number
           reason?: string | null
+          scope?: string
           valid_from?: string
           valid_to?: string | null
         }
@@ -963,6 +981,7 @@ export type Database = {
           sample_count: number
           year_month: string
         }
+        ComputedFields: never
         Insert: {
           avg_rate: number
           base: string
@@ -1008,6 +1027,7 @@ export type Database = {
           quote_kind: string
           rate: number
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           ask?: number | null
@@ -1064,6 +1084,7 @@ export type Database = {
           target_date: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           archived_at?: string | null
@@ -1136,6 +1157,7 @@ export type Database = {
           preferred_quote_kind: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency_pair: string
@@ -1174,6 +1196,7 @@ export type Database = {
           revoked_at: string | null
           role: string
         }
+        ComputedFields: never
         Insert: {
           accepted_by?: string | null
           code: string
@@ -1226,6 +1249,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           display_name?: string | null
@@ -1280,10 +1304,11 @@ export type Database = {
           name: string
           period_start_day: number
           purged_at: string | null
-          settings: Json
+          settings: NonNullable<Json>
           updated_at: string
           week_start: number
         }
+        ComputedFields: never
         Insert: {
           base_country?: string | null
           base_currency: string
@@ -1296,7 +1321,7 @@ export type Database = {
           name: string
           period_start_day?: number
           purged_at?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           week_start?: number
         }
@@ -1312,7 +1337,7 @@ export type Database = {
           name?: string
           period_start_day?: number
           purged_at?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           updated_at?: string
           week_start?: number
         }
@@ -1352,6 +1377,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1398,18 +1424,19 @@ export type Database = {
           household_id: string
           id: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           period_end: string | null
           period_start: string | null
           severity: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dismissed_at?: string | null
           household_id: string
           id: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           period_end?: string | null
           period_start?: string | null
           severity: string
@@ -1420,7 +1447,7 @@ export type Database = {
           household_id?: string
           id?: string
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           period_end?: string | null
           period_start?: string | null
           severity?: string
@@ -1446,6 +1473,7 @@ export type Database = {
           name: string
           source_id: string | null
         }
+        ComputedFields: never
         Insert: {
           color: string
           country_code?: string | null
@@ -1506,7 +1534,7 @@ export type Database = {
           isin: string | null
           issuer: string | null
           maturity_date: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           name: string
           price_provider: string | null
           provider_symbol: string | null
@@ -1515,6 +1543,7 @@ export type Database = {
           symbol: string
           underlying_symbol: string | null
         }
+        ComputedFields: never
         Insert: {
           amortization_schedule?: Json | null
           asset_class_id?: string | null
@@ -1530,7 +1559,7 @@ export type Database = {
           isin?: string | null
           issuer?: string | null
           maturity_date?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name: string
           price_provider?: string | null
           provider_symbol?: string | null
@@ -1554,7 +1583,7 @@ export type Database = {
           isin?: string | null
           issuer?: string | null
           maturity_date?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           name?: string
           price_provider?: string | null
           provider_symbol?: string | null
@@ -1601,6 +1630,183 @@ export type Database = {
           },
         ]
       }
+      invoice_partners: {
+        Row: {
+          archived_at: string | null
+          client_rev: number
+          created_at: string
+          created_by: string
+          default_share_bps: number
+          deleted_at: string | null
+          household_id: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_rev?: number
+          created_at?: string
+          created_by: string
+          default_share_bps?: number
+          deleted_at?: string | null
+          household_id: string
+          id: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_rev?: number
+          created_at?: string
+          created_by?: string
+          default_share_bps?: number
+          deleted_at?: string | null
+          household_id?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_partners_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_partners_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          account_id: string | null
+          client_rev: number
+          client_tag_id: string | null
+          collected_at: string | null
+          created_at: string
+          created_by: string
+          currency_code: string | null
+          deleted_at: string | null
+          household_id: string
+          id: string
+          issued_on: string | null
+          net_amount: number | null
+          note: string | null
+          number: string | null
+          partner_amount: number | null
+          partner_id: string | null
+          partner_share_bps: number | null
+          status: string
+          tax_amount: number | null
+          tax_overridden: boolean
+          tax_rate_bps: number | null
+          total_amount: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          client_rev?: number
+          client_tag_id?: string | null
+          collected_at?: string | null
+          created_at?: string
+          created_by: string
+          currency_code?: string | null
+          deleted_at?: string | null
+          household_id: string
+          id: string
+          issued_on?: string | null
+          net_amount?: number | null
+          note?: string | null
+          number?: string | null
+          partner_amount?: number | null
+          partner_id?: string | null
+          partner_share_bps?: number | null
+          status?: string
+          tax_amount?: number | null
+          tax_overridden?: boolean
+          tax_rate_bps?: number | null
+          total_amount?: number | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string | null
+          client_rev?: number
+          client_tag_id?: string | null
+          collected_at?: string | null
+          created_at?: string
+          created_by?: string
+          currency_code?: string | null
+          deleted_at?: string | null
+          household_id?: string
+          id?: string
+          issued_on?: string | null
+          net_amount?: number | null
+          note?: string | null
+          number?: string | null
+          partner_amount?: number | null
+          partner_id?: string | null
+          partner_share_bps?: number | null
+          status?: string
+          tax_amount?: number | null
+          tax_overridden?: boolean
+          tax_rate_bps?: number | null
+          total_amount?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_client_tag_id_fkey"
+            columns: ["client_tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_currency_code_fkey"
+            columns: ["currency_code"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "invoices_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_preferences: {
         Row: {
           budget_alerts: boolean
@@ -1617,6 +1823,7 @@ export type Database = {
           updated_at: string
           weekly_summary: boolean
         }
+        ComputedFields: never
         Insert: {
           budget_alerts?: boolean
           card_statement_due?: boolean
@@ -1675,6 +1882,7 @@ export type Database = {
           logo_url: string | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           aliases?: string[] | null
           client_rev?: number
@@ -1727,6 +1935,7 @@ export type Database = {
           market_value: number
           portfolio_id: string
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           cash_flow?: number
@@ -1764,6 +1973,7 @@ export type Database = {
           updated_at: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           base_currency: string
           broker_account_id?: string | null
@@ -1827,6 +2037,7 @@ export type Database = {
           period: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           currency_code: string
           id: string
@@ -1863,6 +2074,7 @@ export type Database = {
           provider: string
           volume: number | null
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           close: number
@@ -1910,6 +2122,7 @@ export type Database = {
           profile_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           app_updates?: boolean
           created_at?: string
@@ -1952,9 +2165,10 @@ export type Database = {
           is_app_admin: boolean
           last_seen_at: string | null
           locale: string
-          settings: Json
+          settings: NonNullable<Json>
           timezone: string | null
         }
+        ComputedFields: never
         Insert: {
           access_requested_at?: string
           access_reviewed_at?: string | null
@@ -1972,7 +2186,7 @@ export type Database = {
           is_app_admin?: boolean
           last_seen_at?: string | null
           locale?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           timezone?: string | null
         }
         Update: {
@@ -1992,7 +2206,7 @@ export type Database = {
           is_app_admin?: boolean
           last_seen_at?: string | null
           locale?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           timezone?: string | null
         }
         Relationships: [
@@ -2021,6 +2235,7 @@ export type Database = {
           p256dh: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           auth_key: string
           created_at?: string
@@ -2071,6 +2286,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           anchor_date: string
@@ -2164,7 +2380,7 @@ export type Database = {
       }
       rules: {
         Row: {
-          actions: Json
+          actions: NonNullable<Json>
           client_rev: number
           created_at: string
           created_by: string
@@ -2173,13 +2389,14 @@ export type Database = {
           household_id: string
           id: string
           is_active: boolean
-          match: Json
+          match: NonNullable<Json>
           name: string
           priority: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          actions: Json
+          actions: NonNullable<Json>
           client_rev?: number
           created_at?: string
           created_by: string
@@ -2188,13 +2405,13 @@ export type Database = {
           household_id: string
           id: string
           is_active?: boolean
-          match: Json
+          match: NonNullable<Json>
           name: string
           priority?: number
           updated_at?: string
         }
         Update: {
-          actions?: Json
+          actions?: NonNullable<Json>
           client_rev?: number
           created_at?: string
           created_by?: string
@@ -2203,7 +2420,7 @@ export type Database = {
           household_id?: string
           id?: string
           is_active?: boolean
-          match?: Json
+          match?: NonNullable<Json>
           name?: string
           priority?: number
           updated_at?: string
@@ -2245,6 +2462,7 @@ export type Database = {
           transaction_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           amount_base?: number | null
@@ -2338,6 +2556,7 @@ export type Database = {
           profile_id: string
           sent_at: string
         }
+        ComputedFields: never
         Insert: {
           household_id: string
           id?: string
@@ -2381,6 +2600,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           client_rev?: number
           color?: string | null
@@ -2414,6 +2634,7 @@ export type Database = {
           portfolio_id: string
           target_pct: number
         }
+        ComputedFields: never
         Insert: {
           band_pct?: number
           dimension: string
@@ -2449,6 +2670,7 @@ export type Database = {
           quantity: number
           sell_trade_id: string
         }
+        ComputedFields: never
         Insert: {
           buy_trade_id: string
           created_at?: string
@@ -2507,6 +2729,7 @@ export type Database = {
           settlement_account_id: string | null
           taxes: number
         }
+        ComputedFields: never
         Insert: {
           amount_base?: number | null
           client_rev?: number
@@ -2607,6 +2830,7 @@ export type Database = {
           split_mode: string | null
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           deleted_at?: string | null
           fx_source?: string
@@ -2668,6 +2892,7 @@ export type Database = {
           note: string | null
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           amount_base?: number | null
@@ -2710,6 +2935,7 @@ export type Database = {
           tag_id: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           tag_id: string
           transaction_id: string
@@ -2740,7 +2966,7 @@ export type Database = {
           account_id: string
           amount: number
           amount_base: number | null
-          attachments: Json
+          attachments: NonNullable<Json>
           category_id: string | null
           client_rev: number
           counter_account_id: string | null
@@ -2761,6 +2987,8 @@ export type Database = {
           installment_group_id: string | null
           installment_number: number | null
           installment_total: number | null
+          invoice_id: string | null
+          invoice_leg: string | null
           kind: string
           location: Json | null
           needs_capture_fx: boolean | null
@@ -2780,11 +3008,12 @@ export type Database = {
           updated_at: string
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           amount: number
           amount_base?: number | null
-          attachments?: Json
+          attachments?: NonNullable<Json>
           category_id?: string | null
           client_rev?: number
           counter_account_id?: string | null
@@ -2805,9 +3034,11 @@ export type Database = {
           installment_group_id?: string | null
           installment_number?: number | null
           installment_total?: number | null
+          invoice_id?: string | null
+          invoice_leg?: string | null
           kind: string
           location?: Json | null
-          needs_capture_fx?: boolean | null
+          needs_capture_fx?: never
           note?: string | null
           occurred_at: string
           original_amount?: number | null
@@ -2828,7 +3059,7 @@ export type Database = {
           account_id?: string
           amount?: number
           amount_base?: number | null
-          attachments?: Json
+          attachments?: NonNullable<Json>
           category_id?: string | null
           client_rev?: number
           counter_account_id?: string | null
@@ -2849,9 +3080,11 @@ export type Database = {
           installment_group_id?: string | null
           installment_number?: number | null
           installment_total?: number | null
+          invoice_id?: string | null
+          invoice_leg?: string | null
           kind?: string
           location?: Json | null
-          needs_capture_fx?: boolean | null
+          needs_capture_fx?: never
           note?: string | null
           occurred_at?: string
           original_amount?: number | null
@@ -2919,6 +3152,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transactions_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "transactions_original_currency_fkey"
             columns: ["original_currency"]
             isOneToOne: false
@@ -2959,6 +3199,7 @@ export type Database = {
           subject_id: string
           subject_type: string
         }
+        ComputedFields: never
         Insert: {
           granted_at?: string
           granted_by: string
@@ -3033,7 +3274,7 @@ export type Database = {
         }
       }
       admin_list_access_requests: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_requested_at: string
           access_status: string
@@ -3045,7 +3286,8 @@ export type Database = {
           profile_id: string
         }[]
       }
-      admin_metrics: { Args: never; Returns: Json }
+      admin_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_purge_user: { Args: { target_id: string }; Returns: undefined }
       admin_set_access_status: {
         Args: { new_status: string; target_id: string }
         Returns: undefined
@@ -3095,8 +3337,14 @@ export type Database = {
         Args: { p_day: number; p_month: number; p_year: number }
         Returns: string
       }
-      close_overdue_card_statements: { Args: never; Returns: undefined }
-      compute_fx_monthly_averages: { Args: never; Returns: undefined }
+      close_overdue_card_statements: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      compute_fx_monthly_averages: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       confirm_card_statement: {
         Args: {
           p_closing_date: string
@@ -3116,8 +3364,24 @@ export type Database = {
         Returns: number
       }
       currency_decimals: { Args: { p_code: string }; Returns: number }
-      current_households: { Args: never; Returns: string[] }
-      dispatch_due_notifications: { Args: never; Returns: undefined }
+      current_households: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      dispatch_due_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      fx_override_rate: {
+        Args: {
+          p_day: string
+          p_from: string
+          p_household_id: string
+          p_scope?: string
+          p_to: string
+        }
+        Returns: string
+      }
       household_created_by_caller: { Args: { h: string }; Returns: boolean }
       household_period_cuts: {
         Args: { p_from: string; p_start_day: number; p_to: string }
@@ -3127,10 +3391,13 @@ export type Database = {
         Args: { p_on: string; p_start_day: number }
         Returns: string
       }
-      is_app_admin: { Args: never; Returns: boolean }
+      is_app_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_household_admin: { Args: { h: string }; Returns: boolean }
       is_household_owner: { Args: { h: string }; Returns: boolean }
-      materialize_recurring_transactions: { Args: never; Returns: undefined }
+      materialize_recurring_transactions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       mirror_accounts: {
         Args: { p_household_id: string; p_target_member: string }
         Returns: {
@@ -3158,7 +3425,10 @@ export type Database = {
         Args: { p_account_ids: string[]; p_target_household_id: string }
         Returns: Json
       }
-      open_card_statements: { Args: never; Returns: undefined }
+      open_card_statements: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       preflight_change_base_currency: {
         Args: { p_household_id: string; p_new_base_currency: string }
         Returns: Json
@@ -3167,8 +3437,15 @@ export type Database = {
         Args: { p_account_ids: string[]; p_target_household_id: string }
         Returns: Json
       }
-      prune_push_subscriptions: { Args: never; Returns: undefined }
-      purge_audit_log: { Args: never; Returns: undefined }
+      prune_push_subscriptions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      purge_audit_log: { Args: Record<PropertyKey, never>; Returns: undefined }
+      purge_household_data_step: {
+        Args: { p_household_id: string; p_step: string }
+        Returns: number
+      }
       purge_household_finish: {
         Args: { p_household_id: string }
         Returns: string
@@ -3221,12 +3498,30 @@ export type Database = {
           occurred_at: string
         }[]
       }
-      trigger_annual_summaries: { Args: never; Returns: undefined }
-      trigger_daily_fx_sync: { Args: never; Returns: undefined }
-      trigger_daily_inflation_sync: { Args: never; Returns: undefined }
-      trigger_daily_price_sync: { Args: never; Returns: undefined }
-      trigger_monthly_summaries: { Args: never; Returns: undefined }
-      trigger_settle_up_reminders: { Args: never; Returns: undefined }
+      trigger_annual_summaries: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_daily_fx_sync: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_daily_inflation_sync: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_daily_price_sync: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_monthly_summaries: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_settle_up_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -3245,12 +3540,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3274,11 +3569,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3299,11 +3594,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3324,11 +3619,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3341,11 +3636,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }

@@ -82,6 +82,8 @@ export async function wipeLocalHouseholdData(householdId: string): Promise<void>
   const goalIds = (await db.goals.where("householdId").equals(householdId).primaryKeys()) as string[];
   const recurringRuleIds = (await db.recurringRules.where("householdId").equals(householdId).primaryKeys()) as string[];
   const categorizationRuleIds = (await db.categorizationRules.where("householdId").equals(householdId).primaryKeys()) as string[];
+  const invoiceIds = (await db.invoices.where("householdId").equals(householdId).primaryKeys()) as string[];
+  const invoicePartnerIds = (await db.invoicePartners.where("householdId").equals(householdId).primaryKeys()) as string[];
 
   await db.transactionShares.where("transactionId").anyOf(txIds).delete();
   await db.transactionSplits.where("transactionId").anyOf(txIds).delete();
@@ -99,6 +101,8 @@ export async function wipeLocalHouseholdData(householdId: string): Promise<void>
     db.goals.where("householdId").equals(householdId).delete(),
     db.recurringRules.where("householdId").equals(householdId).delete(),
     db.categorizationRules.where("householdId").equals(householdId).delete(),
+    db.invoices.where("householdId").equals(householdId).delete(),
+    db.invoicePartners.where("householdId").equals(householdId).delete(),
     db.householdFxPreferences.where("householdId").equals(householdId).delete(),
     // Clones del household únicamente — las filas globales (`householdId: null`)
     // del catálogo compartido no matchean `.equals(householdId)`.
@@ -116,11 +120,13 @@ export async function wipeLocalHouseholdData(householdId: string): Promise<void>
     goals: goalIds,
     recurring_rules: recurringRuleIds,
     rules: categorizationRuleIds,
+    invoices: invoiceIds,
+    invoice_partners: invoicePartnerIds,
   });
 
   await db.meta.delete(watermarkKeyFor(householdId));
 
-  const conflictEntityIds = [...txIds, ...accountIds, ...accountGroupIds, ...categoryIds, ...tagIds, ...payeeIds, ...budgetIds, ...goalIds, ...recurringRuleIds, ...categorizationRuleIds];
+  const conflictEntityIds = [...txIds, ...accountIds, ...accountGroupIds, ...categoryIds, ...tagIds, ...payeeIds, ...budgetIds, ...goalIds, ...recurringRuleIds, ...categorizationRuleIds, ...invoiceIds, ...invoicePartnerIds];
   if (conflictEntityIds.length > 0) {
     await db.conflicts.where("entityId").anyOf(conflictEntityIds).delete();
   }

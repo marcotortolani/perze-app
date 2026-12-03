@@ -10,8 +10,13 @@ import { useTransactions } from "@/hooks/use-transactions";
 import { householdsRepo } from "@/lib/repos/households-repo";
 import { useHouseholdMembers } from "@/hooks/use-household-members";
 import type { EnabledModule } from "@/lib/db/schema";
+import { useInvoiceCount } from "@/features/invoices/account-visibility-guard";
+import { useInvalidateInvoices } from "@/hooks/use-invoices";
+import { ensureDemoDbFlag, isLocalDemoData } from "@/lib/demo/demo-session";
 
-const MODULE_ORDER: EnabledModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
+type ListedModule = EnabledModule;
+
+const MODULE_ORDER: ListedModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family", "invoicing"];
 
 /** A9 — Ajustes → Módulos. Apagar oculta, nunca borra; la advertencia lleva números reales, nunca inventados. */
 export default function ModulesPage() {
@@ -22,7 +27,9 @@ export default function ModulesPage() {
   const { data: accounts } = useAccounts(household?.id);
   const { data: transactions } = useTransactions(household?.id);
   const { data: members } = useHouseholdMembers(household?.id);
-  const [confirmModule, setConfirmModule] = useState<EnabledModule | null>(null);
+  const invoiceCount = useInvoiceCount(household?.id);
+  const invalidateInvoices = useInvalidateInvoices(household?.id);
+  const [confirmModule, setConfirmModule] = useState<ListedModule | null>(null);
   usePageHeader({ title: t("morePage.modules"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
 
   const usage = useMemo(() => {
@@ -38,8 +45,9 @@ export default function ModulesPage() {
       debts: installmentCount + debtAccounts,
       investments: investmentAccounts,
       family: otherMembers,
-    } satisfies Record<EnabledModule, number>;
-  }, [transactions, accounts, members]);
+      invoicing: invoiceCount,
+    } satisfies Record<ListedModule, number>;
+  }, [transactions, accounts, members, invoiceCount]);
 
   if (!household) {
     return (
@@ -53,13 +61,33 @@ export default function ModulesPage() {
 
   const enabled = new Set(household.enabledModules);
 
-  const setModule = async (module: EnabledModule, on: boolean) => {
+  const setModule = async (module: ListedModule, on: boolean) => {
     const next = on ? [...new Set([...household.enabledModules, module])] : household.enabledModules.filter((m) => m !== module);
     await householdsRepo.update(household.id, { enabledModules: next });
     invalidateHousehold();
+    // Solo en la demo local: los datos de ejemplo de Facturación se siembran al prenderla, una única vez.
+    if (on && module === "invoicing") {
+      await ensureDemoDbFlag();
+      if (isLocalDemoData()) {
+        try {
+          const { seedDemoInvoicing } = await import("@/lib/seed/demo-invoicing");
+          const seeded = await seedDemoInvoicing(household, {
+            incomeCategoryName: t("invoicing.incomeCategoryName"),
+            taxLiabilityName: t("invoicing.taxLiabilityName"),
+            partnerLiabilityName: (name) => t("invoicing.partnerLiabilityName", { name }),
+            legNote: (n) => t("invoicing.legNote", { number: n }),
+          });
+          // El cobro de ejemplo tocó movimientos, cuentas y categorías además de las facturas.
+          if (seeded) invalidateInvoices();
+        } catch (error) {
+          // Los datos de ejemplo son un extra: si fallan, el módulo queda prendido y vacío.
+          console.error("[demo] no se pudieron sembrar las facturas de ejemplo", error);
+        }
+      }
+    }
   };
 
-  const handleToggle = (module: EnabledModule, on: boolean) => {
+  const handleToggle = (module: ListedModule, on: boolean) => {
     if (!on && usage[module] > 0) {
       setConfirmModule(module);
       return;

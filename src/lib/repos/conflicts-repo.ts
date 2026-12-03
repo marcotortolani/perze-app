@@ -1,5 +1,7 @@
 import { getDb } from "../db/client";
-import type { ConflictRecordRow, TransactionRow } from "../db/schema";
+import type { ConflictRecordRow, InvoicePartnerRow, InvoiceRow, TransactionRow } from "../db/schema";
+import type { RawInvoicePartner } from "../offline/hydrate";
+import { assertConflictMatches, mergeKeepLocalInvoice, normalizeServerInvoiceRow } from "@/features/invoices/invoice-conflicts";
 import { outbox } from "../offline/outbox";
 import { transactionsRepo } from "./transactions-repo";
 import { nowIso } from "./ids";
@@ -51,6 +53,8 @@ export function fromServerTransaction(server: Record<string, unknown>): Transact
     clientRev: server.client_rev as number,
     source: server.source as TransactionRow["source"],
     tradeId: server.trade_id as string | null,
+    invoiceId: (server.invoice_id as string | null | undefined) ?? null,
+    invoiceLeg: (server.invoice_leg as TransactionRow["invoiceLeg"] | undefined) ?? null,
     syncState: "ok",
     syncError: null,
   };
@@ -65,6 +69,52 @@ function tryServerTransaction(server: Record<string, unknown>): TransactionRow |
   }
 }
 
+/** Tablas de Facturación con `conflictSensitive` (#066): factura y socio. Las patas son `transactions` y ya pasan por el flujo de arriba. */
+const INVOICING_CONFLICT_TABLES = ["invoices", "invoice_partners"] as const;
+
+function isInvoicingConflict(conflict: ConflictRecordRow): boolean {
+  return (INVOICING_CONFLICT_TABLES as readonly string[]).includes(conflict.table);
+}
+
+/**
+ * Facturación (#067): `keepLocal`/`keepServer` para `invoices` e `invoice_partners`. Son filas raíz sin
+ * saldos ni hijos propios, así que alcanza con reemplazar la fila y limpiar el conflicto. El caso típico
+ * es el doble cobro offline: la pata perdedora ya la descartó `sync-worker` y acá el usuario se queda
+ * con la factura del servidor (cobrada por el otro dispositivo) o con la local.
+ */
+async function resolveInvoicingConflict(conflict: ConflictRecordRow, keep: "local" | "server"): Promise<void> {
+  const db = getDb();
+  const isInvoice = conflict.table === "invoices";
+  // B4 — antes de escribir: id y hogar del conflicto tienen que coincidir con la fila local y la del servidor.
+  const localRow = isInvoice ? await db.invoices.get(conflict.entityId) : await db.invoicePartners.get(conflict.entityId);
+  assertConflictMatches(conflict.entityId, conflict.localPayload, conflict.serverPayload, localRow?.householdId);
+  // Import diferido: `hydrate.ts` arrastra el cliente de Supabase (y su validación de env) y este módulo
+  // lo importan pantallas y tests que nunca resuelven facturas.
+  const { invoiceFromRow, invoicePartnerFromRow } = await import("../offline/hydrate");
+  const serverRev = (conflict.serverPayload.client_rev as number | undefined) ?? 0;
+  const nextRev = serverRev + 1;
+  const serverInvoice = isInvoice ? invoiceFromRow(normalizeServerInvoiceRow(conflict.serverPayload)) : null;
+  const serverPartner = isInvoice ? null : invoicePartnerFromRow(conflict.serverPayload as unknown as RawInvoicePartner);
+  // Se calcula antes de abrir la transacción: si `keepLocal` está bloqueado no se escribe nada.
+  const mergedInvoice = isInvoice && keep === "local" ? { ...mergeKeepLocalInvoice(conflict.localPayload as unknown as InvoiceRow, serverInvoice!), clientRev: nextRev, updatedAt: nowIso() } : null;
+
+  await db.transaction("rw", db.invoices, db.invoicePartners, db.outbox, db.conflicts, async () => {
+    await outbox.clearConflict(conflict.table, conflict.entityId);
+    if (keep === "server") {
+      if (serverInvoice) await db.invoices.put(serverInvoice);
+      else await db.invoicePartners.put(serverPartner!);
+    } else if (mergedInvoice) {
+      await db.invoices.put(mergedInvoice);
+      await outbox.enqueue({ table: "invoices", op: "update", entityId: conflict.entityId, payload: mergedInvoice, clientRev: nextRev });
+    } else {
+      const local: InvoicePartnerRow = { ...(conflict.localPayload as unknown as InvoicePartnerRow), clientRev: nextRev, updatedAt: nowIso() };
+      await db.invoicePartners.put(local);
+      await outbox.enqueue({ table: "invoice_partners", op: "update", entityId: conflict.entityId, payload: local, clientRev: nextRev });
+    }
+    await db.conflicts.delete(conflict.id);
+  });
+}
+
 /**
  * CQ — resolución de conflictos de sync. Solo cubre `transactions` (la
  * única tabla marcada `conflictSensitive` en `sync-config.ts` hoy) — ver
@@ -76,8 +126,15 @@ export const conflictsRepo = {
     return all.filter((c) => c.table === "transactions" && (c.localPayload as { householdId?: string }).householdId === householdId);
   },
 
+  /** Conflictos de facturas y socios del hogar (#067). Aparte de `listForHousehold`: la pantalla de Sync todavía no sabe resumirlos (#070). */
+  async listInvoicingForHousehold(householdId: string): Promise<ConflictRecordRow[]> {
+    const all = await getDb().conflicts.toArray();
+    return all.filter((c) => isInvoicingConflict(c) && (c.localPayload as { householdId?: string }).householdId === householdId);
+  },
+
   /** Se queda con la edición local: la vuelve a subir como si acabara de editarse sobre la revisión actual del servidor. */
   async keepLocal(conflict: ConflictRecordRow): Promise<void> {
+    if (isInvoicingConflict(conflict)) return resolveInvoicingConflict(conflict, "local");
     const db = getDb();
     const serverRev = (conflict.serverPayload.client_rev as number | undefined) ?? 0;
     const nextRev = serverRev + 1;
@@ -106,6 +163,7 @@ export const conflictsRepo = {
 
   /** Se queda con la versión del servidor: pisa la fila local con lo que ya ganó del otro lado. */
   async keepServer(conflict: ConflictRecordRow): Promise<void> {
+    if (isInvoicingConflict(conflict)) return resolveInvoicingConflict(conflict, "server");
     const db = getDb();
     const serverRow = fromServerTransaction(conflict.serverPayload);
     await db.transaction("rw", db.transactions, db.accounts, db.outbox, db.conflicts, db.meta, async () => {

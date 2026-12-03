@@ -20,7 +20,8 @@ import { useRecurringRules } from "@/hooks/use-recurring-rules";
 import { useTransactionTagsFor } from "@/hooks/use-transaction-tags";
 import { useInvalidateAfterTransactionWrite, useTransactionYearRange } from "@/hooks/use-transactions";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
-import { transactionsRepo } from "@/lib/repos/transactions-repo";
+import { GeneratedTransactionLockedError, transactionsRepo } from "@/lib/repos/transactions-repo";
+import { useGeneratedLockNotice } from "@/features/invoices/use-generated-lock-notice";
 import { add, money, subtract, zero } from "@/lib/money/money";
 import { classifyCashFlow } from "@/lib/analytics/cash-flow";
 import { formatAmountCompact } from "@/lib/money/format";
@@ -175,6 +176,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   }, [tagIdsByTx, tagById]);
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
   const deleteTransaction = useDeleteTransactionWithUndo(household?.id);
+  const noticeIfGenerated = useGeneratedLockNotice();
   const errorState = useQueryErrorState(transactionsQuery, { what: t("transactions.list.errorWhat") });
   const pending = usePendingMutations();
 
@@ -417,12 +419,27 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // el saldo.
   const handleBulkDelete = async () => {
     if (!selection) return;
-    const ids = [...selection];
-    for (const id of ids) {
-      await transactionsRepo.softDelete(id);
+    const selected = [...selection];
+    // C10: los movimientos que generó una factura no se borran; se saltean y se avisa una vez al final.
+    const ids: string[] = [];
+    let locked: unknown;
+    try {
+      for (const id of selected) {
+        try {
+          await transactionsRepo.softDelete(id);
+          ids.push(id);
+        } catch (error) {
+          if (!(error instanceof GeneratedTransactionLockedError)) throw error;
+          locked = error;
+        }
+      }
+    } finally {
+      // Aunque un error ajeno corte el lote, lo ya borrado se refleja y la selección no queda colgada.
+      invalidateTransactions();
+      setSelection(null);
     }
-    invalidateTransactions();
-    setSelection(null);
+    if (locked !== undefined) await noticeIfGenerated(locked);
+    if (ids.length === 0) return;
     toast(t("transactions.list.deletedBulk", { count: ids.length }), {
       duration: 5000,
       action: {

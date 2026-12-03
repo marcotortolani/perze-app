@@ -3,15 +3,6 @@ import { formatRate, parseRate, type ScaledRate } from "../fx/rate";
 import { dayBefore } from "../dates/day-before";
 import { newId, todayIso } from "./ids";
 
-/**
- * `fx_overrides.scope` (#018) todavía no está en `database.types.ts`: ese
- * archivo se regenera con `pnpm db:types` DESPUÉS de que Marco aplique la
- * migración `20261202090000`, y no se edita a mano. Hasta entonces el filtro
- * por columna va con este cast; al regenerar los tipos, se reemplaza por
- * `.eq("scope", ...)` y se borra la constante.
- */
-const SCOPE_COLUMN = "scope" as never;
-
 export interface FxOverrideRow {
   id: string;
   householdId: string;
@@ -60,7 +51,7 @@ export const fxOverridesRepo = {
       .from("fx_overrides")
       .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, created_by, created_at")
       .eq("household_id", householdId)
-      .eq(SCOPE_COLUMN, "all" as never)
+      .eq("scope", "all")
       .is("valid_to", null)
       .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; created_by: string | null; created_at: string }>>();
     if (error) throw error;
@@ -89,7 +80,7 @@ export const fxOverridesRepo = {
       .eq("household_id", householdId)
       .eq("base_currency", base)
       .eq("quote_currency", quote)
-      .eq(SCOPE_COLUMN, "all" as never)
+      .eq("scope", "all")
       .is("valid_to", null);
     if (closeError) throw closeError;
 
@@ -114,7 +105,7 @@ export const fxOverridesRepo = {
       .eq("household_id", householdId)
       .eq("base_currency", base)
       .eq("quote_currency", quote)
-      .eq(SCOPE_COLUMN, "all" as never)
+      .eq("scope", "all")
       .is("valid_to", null);
     if (error) throw error;
   },
@@ -148,6 +139,7 @@ export const fxOverridesRepo = {
       reason: "capture",
       created_by: row.createdBy,
       created_at: row.createdAt,
+      // `rate` viaja como texto (numeric(24,12) sin perder precisión); los tipos generados lo declaran `number`.
     } as never);
     if (error) throw error;
   },
@@ -157,9 +149,9 @@ export const fxOverridesRepo = {
     const supabase = createClient();
     const { error } = await supabase
       .from("fx_overrides")
-      .update({ valid_to: dayBefore(day) } as never)
+      .update({ valid_to: dayBefore(day) })
       .eq("id", id)
-      .eq(SCOPE_COLUMN, "credit_card" as never);
+      .eq("scope", "credit_card");
     if (error) throw error;
   },
 
@@ -170,7 +162,7 @@ export const fxOverridesRepo = {
       .from("fx_overrides")
       .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, valid_to, created_at")
       .eq("household_id", householdId)
-      .eq(SCOPE_COLUMN, "credit_card" as never)
+      .eq("scope", "credit_card")
       .gte("valid_from", since)
       .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; valid_to: string | null; created_at: string }>>();
     if (error) throw error;

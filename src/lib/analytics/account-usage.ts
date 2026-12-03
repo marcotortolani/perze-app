@@ -1,4 +1,8 @@
 import type { AccountRow, TransactionRow } from "@/lib/db/schema";
+import { isSpendableAccount } from "./balances";
+
+/** `invoiceId` es opcional para que los callers con un `Pick` más chico sigan compilando; ausente = no es una pata. */
+type UsageTransaction = Pick<TransactionRow, "accountId" | "createdAt"> & Partial<Pick<TransactionRow, "invoiceId">>;
 
 const USAGE_WINDOW_DAYS = 90;
 
@@ -45,7 +49,7 @@ export function countAccountUsage(
  * default silencioso.
  */
 export function rankAccountsByUsage(accounts: AccountRow[], usage: AccountUsage[], opts: { limit: number }): AccountRow[] {
-  const active = accounts.filter((a) => a.archivedAt === null);
+  const active = accounts.filter((a) => a.archivedAt === null && isSpendableAccount(a));
   const byId = new Map(active.map((a) => [a.id, a]));
   const ranked: AccountRow[] = [];
   const seen = new Set<string>();
@@ -89,14 +93,16 @@ export function rankRecentAccountsByUsage(
  * La cuenta "última usada" para el default de `/add` — el movimiento no
  * borrado con `createdAt` más reciente, cayendo a la primera cuenta activa
  * por `sortOrder` cuando no hay ninguna (household nuevo o esa cuenta ya
- * no existe). Mismo criterio de `createdAt` que el resto de este archivo:
+ * no existe). Ignora las cuentas `payable` y los movimientos con `invoiceId`. Mismo criterio de `createdAt` que el resto de este archivo:
  * la fecha que el usuario le puso al gasto (`occurredAt`) no cuenta acá.
  */
-export function lastUsedAccount(accounts: AccountRow[], transactions: Pick<TransactionRow, "accountId" | "createdAt">[]): AccountRow | undefined {
-  const active = accounts.filter((a) => a.archivedAt === null);
+export function lastUsedAccount(accounts: AccountRow[], transactions: UsageTransaction[]): AccountRow | undefined {
+  const active = accounts.filter((a) => a.archivedAt === null && isSpendableAccount(a));
   let lastId: string | undefined;
   let lastCreatedAt = "";
   for (const tx of transactions) {
+    // Las patas de una factura las genera Facturación al cobrar: no dicen qué cuenta usa la persona al cargar.
+    if (tx.invoiceId != null) continue;
     if (tx.createdAt > lastCreatedAt) {
       lastCreatedAt = tx.createdAt;
       lastId = tx.accountId;

@@ -1,7 +1,8 @@
 import { lastUsedAccount } from "@/lib/analytics/account-usage";
+import { isSpendableAccount } from "@/lib/analytics/balances";
 import type { AccountRow, TransactionRow } from "@/lib/db/schema";
 
-export type TransferHistoryItem = Pick<TransactionRow, "kind" | "accountId" | "counterAccountId" | "createdAt" | "deletedAt">;
+export type TransferHistoryItem = Pick<TransactionRow, "kind" | "accountId" | "counterAccountId" | "createdAt" | "deletedAt"> & Partial<Pick<TransactionRow, "invoiceId">>;
 
 /**
  * Destino sugerido para una transferencia nueva desde `originId`.
@@ -17,7 +18,7 @@ export type TransferHistoryItem = Pick<TransactionRow, "kind" | "accountId" | "c
  * archivada o inexistente — una sugerencia inválida sería peor que ninguna.
  */
 export function suggestTransferDestination(accounts: AccountRow[], transactions: TransferHistoryItem[], originId: string): AccountRow | undefined {
-  const activeById = new Map(accounts.filter((a) => a.archivedAt === null).map((a) => [a.id, a]));
+  const activeById = new Map(accounts.filter((a) => a.archivedAt === null && isSpendableAccount(a)).map((a) => [a.id, a]));
   const isValidDestination = (id: string | null): id is string => id !== null && id !== originId && activeById.has(id);
 
   const transfers = transactions.filter((tx) => tx.kind === "transfer" && tx.deletedAt === null && isValidDestination(tx.counterAccountId));
@@ -58,7 +59,7 @@ export function suggestTransferDestination(accounts: AccountRow[], transactions:
  */
 export function resolveTransferOrigin(
   accounts: AccountRow[],
-  transactions: Pick<TransferHistoryItem, "accountId" | "createdAt">[],
+  transactions: Pick<TransferHistoryItem, "accountId" | "createdAt" | "invoiceId">[],
   counterAccountId: string | null,
   preloaded: boolean
 ): AccountRow | undefined {
@@ -104,5 +105,11 @@ export function resolveTransferDefaults(args: {
  * desaparecer una cuenta del selector de un gasto o ingreso.
  */
 export function sourcePickerAccounts(accounts: AccountRow[], kind: "expense" | "income" | "transfer", counterAccountId: string | null): AccountRow[] {
-  return kind === "transfer" ? accounts.filter((a) => a.id !== counterAccountId) : accounts;
+  const spendable = accounts.filter(isSpendableAccount);
+  return kind === "transfer" ? spendable.filter((a) => a.id !== counterAccountId) : spendable;
+}
+
+/** Cuentas del selector de destino de una transferencia: sin el origen y sin pasivos de Facturación. */
+export function destinationPickerAccounts(accounts: AccountRow[], originId: string | null): AccountRow[] {
+  return accounts.filter((a) => a.id !== originId && isSpendableAccount(a));
 }

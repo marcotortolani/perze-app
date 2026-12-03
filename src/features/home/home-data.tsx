@@ -43,7 +43,7 @@ import { useRouter } from "next/navigation";
 import { add, compare, money, subtract, toMajorUnitsUnsafe, zero } from "@/lib/money/money";
 import type { Money } from "@/lib/money/money";
 import { ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
-import { compareAccountsForDisplay } from "@/lib/reference/account-order";
+import { splitHomeAccounts } from "@/lib/reference/account-order";
 import type { AccountSummary } from "@/design-system/finance/AccountCarousel";
 import type { AccountRow as AccountRowData, TransactionRow as TransactionRecord, CategoryRow, HouseholdRow } from "@/lib/db/schema";
 import type { BudgetAlert } from "@/lib/analytics/budget-progress";
@@ -336,8 +336,7 @@ export function useHomeDataState(): HomeDataState {
   // solo por código de moneda y nunca leía `sortOrder`, así que en mobile
   // (donde no hay bento que reordene por tamaño, ver más abajo) el
   // carrusel de cuentas salía en un orden que el usuario nunca eligió.
-  const liquidityAccounts = allAccounts.filter((a) => a.kind !== "credit_card").sort(compareAccountsForDisplay(baseCurrency));
-  const creditCardAccounts = allAccounts.filter((a) => a.kind === "credit_card");
+  const { liquidityAccounts, creditCardAccounts } = splitHomeAccounts(allAccounts, baseCurrency);
 
   // Bento en desktop (`AccountCarousel gridOnDesktop`): sin card de total —
   // "Total convertido" mostraba el mismo número que el patrimonio neto del

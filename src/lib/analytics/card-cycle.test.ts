@@ -42,6 +42,12 @@ describe("isCreditCardAccount", () => {
 
 describe("cardPaymentSources", () => {
   const card = account({ id: "card-1", kind: "credit_card" });
+  it("excludes payable accounts", () => {
+    const payable = account({ id: "acc-payable", kind: "payable" });
+    const checking = account({ id: "acc-checking", kind: "checking" });
+    expect(cardPaymentSources([card, payable, checking], card).map((a) => a.id)).toEqual(["acc-checking"]);
+  });
+
   it("excludes the card itself, other credit cards, and archived accounts; includes the rest", () => {
     const checking = account({ id: "acc-checking", kind: "checking" });
     const otherCard = account({ id: "card-2", kind: "credit_card" });
@@ -60,6 +66,12 @@ describe("tradeSettlementAccounts", () => {
     const archived = account({ id: "acc-archived", kind: "savings", archivedAt: "2026-01-01T00:00:00.000Z" });
     const result = tradeSettlementAccounts([checking, card, broker, archived], null);
     expect(result.map((a) => a.id).sort()).toEqual(["acc-broker", "acc-checking"]);
+  });
+
+  it("excludes payable accounts (billing liabilities)", () => {
+    const checking = account({ id: "acc-checking", kind: "checking" });
+    const payable = account({ id: "acc-payable", kind: "payable" });
+    expect(tradeSettlementAccounts([checking, payable], null).map((a) => a.id)).toEqual(["acc-checking"]);
   });
 
   it("keeps a legacy trade's current account visible even if it's a credit card", () => {

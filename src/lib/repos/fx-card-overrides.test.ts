@@ -212,7 +212,7 @@ describe("fxRepo.undoCardDayOverride (#018)", () => {
       originalAmount: 100000n, originalCurrency: "UYU", originalRate: rate,
       fxRate: null, fxSource: "pending", fxProvider: null, fxQuoteKind: null, fxResolvedAt: null, amountBase: null,
       counterAmount: null, counterCurrencyCode: null, counterFxRate: null, categoryId: null, payeeId: null, note: null,
-      attachments: [], location: null, tradeId: null, status: "cleared", visibility: "household", recurringId: null,
+      attachments: [], location: null, tradeId: null, invoiceId: null, invoiceLeg: null, status: "cleared", visibility: "household", recurringId: null,
       recurringOccurrenceDate: null, installmentGroupId: null, installmentNumber: null, installmentTotal: null,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, clientRev: 1, source: "manual",
       syncState: "ok", syncError: null,

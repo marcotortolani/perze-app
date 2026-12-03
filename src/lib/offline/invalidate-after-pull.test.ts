@@ -14,6 +14,8 @@ const EMPTY_RESULT: PullResult = {
   goals: 0,
   recurringRules: 0,
   rules: 0,
+  invoicePartners: 0,
+  invoices: 0,
   members: 1,
   trades: 0,
   prunedTotal: 0,

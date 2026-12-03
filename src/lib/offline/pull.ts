@@ -16,6 +16,8 @@ import {
   GOALS_COLUMNS,
   HOUSEHOLD_MEMBERS_COLUMNS,
   HOUSEHOLDS_COLUMNS,
+  INVOICE_PARTNERS_COLUMNS,
+  INVOICES_COLUMNS,
   PAYEES_COLUMNS,
   RECURRING_RULES_COLUMNS,
   RULES_COLUMNS,
@@ -30,6 +32,8 @@ import {
   categoryFromRow,
   goalFromRow,
   householdFromRow,
+  invoiceFromRow,
+  invoicePartnerFromRow,
   memberFromRow,
   payeeFromRow,
   recurringRuleFromRow,
@@ -43,6 +47,8 @@ import {
   type RawCategory,
   type RawGoal,
   type RawHousehold,
+  type RawInvoice,
+  type RawInvoicePartner,
   type RawMember,
   type RawPayee,
   type RawRecurringRule,
@@ -51,7 +57,19 @@ import {
   type RawTrade,
   type RawTransaction,
 } from "./hydrate";
-import type { AccountGroupRow, BudgetRow, CategorizationRuleRow, CategoryRow, GoalRow, OutboxEntryRow, PayeeRow, RecurringRuleRow, TagRow } from "../db/schema";
+import type {
+  AccountGroupRow,
+  BudgetRow,
+  CategorizationRuleRow,
+  CategoryRow,
+  GoalRow,
+  InvoicePartnerRow,
+  InvoiceRow,
+  OutboxEntryRow,
+  PayeeRow,
+  RecurringRuleRow,
+  TagRow,
+} from "../db/schema";
 
 /**
  * AC-14 (`docs/plan-sync-incremental.md`) — pull incremental: la contracara
@@ -364,6 +382,31 @@ async function refreshRules(householdId: string): Promise<{ count: number; prune
   return commitSimpleTable<CategorizationRuleRow>(db.categorizationRules, "rules", householdId, raw.map(ruleFromRow), startedAt);
 }
 
+/**
+ * Facturación (#066, C01) — el SELECT de RLS NO filtra `deleted_at` (el soft delete es un UPDATE
+ * y Postgres exige que la fila resultante pase el SELECT), así que el filtro vive acá: lo
+ * soft-borrado no entra a Dexie y `commitSimpleTable` poda lo que ya estaba.
+ */
+async function refreshInvoicePartners(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
+  const db = getDb();
+  const supabase = createClient();
+  const startedAt = new Date().toISOString();
+  const raw = await fetchPaged<RawInvoicePartner>((f, t) =>
+    supabase.from("invoice_partners").select(INVOICE_PARTNERS_COLUMNS).eq("household_id", householdId).is("deleted_at", null).order("id").range(f, t)
+  );
+  return commitSimpleTable<InvoicePartnerRow>(db.invoicePartners, "invoice_partners", householdId, raw.map(invoicePartnerFromRow), startedAt);
+}
+
+async function refreshInvoices(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
+  const db = getDb();
+  const supabase = createClient();
+  const startedAt = new Date().toISOString();
+  const raw = await fetchPaged<RawInvoice>((f, t) =>
+    supabase.from("invoices").select(INVOICES_COLUMNS).eq("household_id", householdId).is("deleted_at", null).order("id").range(f, t)
+  );
+  return commitSimpleTable<InvoiceRow>(db.invoices, "invoices", householdId, raw.map(invoiceFromRow), startedAt);
+}
+
 // ---------------------------------------------------------------------------
 // trades — hija de `portfolios` (Patrón B), sin `householdId` propio, así
 // que no puede usar `commitSimpleTable` (que indexa por ese campo). Mismo
@@ -486,6 +529,8 @@ export interface PullResult {
   goals: number;
   recurringRules: number;
   rules: number;
+  invoicePartners: number;
+  invoices: number;
   members: number;
   trades: number;
   prunedTotal: number;
@@ -514,6 +559,8 @@ const PURGE_RECONCILED_RESULT: PullResult = {
   goals: 0,
   recurringRules: 0,
   rules: 0,
+  invoicePartners: 0,
+  invoices: 0,
   members: 0,
   trades: 0,
   prunedTotal: 1,
@@ -576,10 +623,12 @@ async function doPullFromRemote(householdId: string): Promise<PullResult> {
   const goals = await refreshGoals(householdId);
   const recurringRules = await refreshRecurringRules(householdId);
   const rules = await refreshRules(householdId);
+  const invoicePartners = await refreshInvoicePartners(householdId);
+  const invoices = await refreshInvoices(householdId);
   const trades = await refreshTrades(householdId);
 
-  const prunedTotal = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, trades].reduce((sum, r) => sum + r.pruned, 0);
-  const changedTables = [accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules].filter((r) => r.changed).length;
+  const prunedTotal = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices, trades].reduce((sum, r) => sum + r.pruned, 0);
+  const changedTables = [accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices].filter((r) => r.changed).length;
 
   return {
     transactions: tx.count,
@@ -592,6 +641,8 @@ async function doPullFromRemote(householdId: string): Promise<PullResult> {
     goals: goals.count,
     recurringRules: recurringRules.count,
     rules: rules.count,
+    invoicePartners: invoicePartners.count,
+    invoices: invoices.count,
     members: members.count,
     trades: trades.count,
     prunedTotal,
