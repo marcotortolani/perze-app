@@ -67,11 +67,21 @@ export interface CaptureDraft {
 
 interface CaptureDraftState {
   draft: CaptureDraft;
+  /**
+   * #031 — gasto estacionado mientras se carga un ingreso para cubrirlo.
+   * `null` salvo en ese desvío. Es estado de UI como el resto del store: en
+   * memoria, por instancia, sin persistir.
+   */
+  parked: CaptureDraft | null;
   setKind: (kind: CaptureKind) => void;
   appendToAmount: (token: string) => void;
   backspaceAmount: () => void;
   clearAmount: () => void;
   setField: <K extends keyof CaptureDraft>(key: K, value: CaptureDraft[K]) => void;
+  /** Estaciona el borrador actual y activa `next` en su lugar. Si ya hay uno estacionado, no lo pisa. */
+  parkDraft: (next: CaptureDraft) => void;
+  /** Vuelve el borrador estacionado como activo (completo, tal cual estaba). Sin nada estacionado no hace nada. */
+  resumeParked: () => void;
   /** Reinicia todo salvo lo que el modo ráfaga preserva (cuenta, fecha). */
   resetForBurst: () => void;
   reset: () => void;
@@ -101,17 +111,26 @@ function emptyDraft(): CaptureDraft {
 function createCaptureDraftStateStore(initial?: Partial<CaptureDraft>): StoreApi<CaptureDraftState> {
   return createStore<CaptureDraftState>()((set, get) => ({
     draft: { ...emptyDraft(), ...initial },
+    parked: null,
 
     // Salir de transfer limpia el destino y lo que depende de él: un
     // `counterAccountId` colgado (hoy se sugiere solo) no debe sobrevivir a
     // un gasto ni reaparecer como "destino elegido" al volver a transfer.
+    // #031: con un gasto estacionado, cambiar de tipo lo restaura primero —
+    // el ingreso que lo cubría se descarta, pero el gasto nunca se pierde
+    // (antes pasar a Transferencia dejaba `parked` colgado y el siguiente
+    // guardado reseteaba todo).
     setKind: (kind) =>
-      set((s) => ({
-        draft:
-          kind === "transfer"
-            ? { ...s.draft, kind }
-            : { ...s.draft, kind, counterAccountId: null, counterFxRateOverride: null, amountPinnedTo: "account" },
-      })),
+      set((s) => {
+        const base = s.parked ?? s.draft;
+        return {
+          parked: null,
+          draft:
+            kind === "transfer"
+              ? { ...base, kind }
+              : { ...base, kind, counterAccountId: null, counterFxRateOverride: null, amountPinnedTo: "account" },
+        };
+      }),
 
     appendToAmount: (token) =>
       set((s) => ({ draft: { ...s.draft, amountExpression: s.draft.amountExpression + token } })),
@@ -123,9 +142,14 @@ function createCaptureDraftStateStore(initial?: Partial<CaptureDraft>): StoreApi
 
     setField: (key, value) => set((s) => ({ draft: { ...s.draft, [key]: value } })),
 
+    parkDraft: (next) => set((s) => ({ parked: s.parked ?? s.draft, draft: next })),
+
+    resumeParked: () => set((s) => (s.parked ? { draft: s.parked, parked: null } : s)),
+
     resetForBurst: () => {
       const { accountId, currency, occurredAt } = get().draft;
       set((s) => ({
+        parked: null,
         draft: {
           ...emptyDraft(),
           accountId,
@@ -137,7 +161,7 @@ function createCaptureDraftStateStore(initial?: Partial<CaptureDraft>): StoreApi
       }));
     },
 
-    reset: () => set({ draft: emptyDraft() }),
+    reset: () => set({ draft: emptyDraft(), parked: null }),
   }));
 }
 

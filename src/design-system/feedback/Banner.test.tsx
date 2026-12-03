@@ -48,3 +48,32 @@ describe("Banner — layout a prueba de mobile angosto", () => {
     expect(button.style.marginLeft).toBe("auto");
   });
 });
+
+describe("Banner — prop actions (#031)", () => {
+  it("renderiza varias acciones, cada una con target táctil de 44 px, y dispara su onClick", () => {
+    const calls: string[] = [];
+    renderBanner({
+      status: "warning",
+      message: "Falta saldo",
+      actions: [
+        { label: "Cargar ingreso", onClick: () => calls.push("a") },
+        { label: "Ajustar saldo", onClick: () => calls.push("b") },
+      ],
+    });
+    const a = screen.getByRole("button", { name: "Cargar ingreso" });
+    const b = screen.getByRole("button", { name: "Ajustar saldo" });
+    expect(a.style.minHeight).toBe("var(--touch-min)");
+    expect(b.style.minHeight).toBe("var(--touch-min)");
+    a.click();
+    b.click();
+    expect(calls).toEqual(["a", "b"]);
+  });
+
+  it("sin actions ni action no dibuja botones, y `action` sigue funcionando igual", () => {
+    renderBanner({ message: "hola" });
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    cleanup();
+    renderBanner({ message: "hola", action: { label: "Ir", onClick: () => {} } });
+    expect(screen.getByRole("button", { name: "Ir" }).style.minHeight).toBe("32px");
+  });
+});

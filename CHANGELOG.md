@@ -6,6 +6,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.12] — 2026-12-02
+
+### Saldo insuficiente: el aviso propone la salida
+
+- El bloqueo con saldo mínimo 0 se mantiene en cuentas de liquidez; ahora el
+  aviso inline (`FundsShortfallNotice`) muestra disponible y faltante exactos
+  y ofrece: **Cargar ingreso** (estaciona el gasto en el store —`parked`,
+  `parkDraft`, `resumeParked`— y lo restaura al guardar o volver), **Ajustar
+  saldo** (`AdjustBalanceSheet` con Deshacer, vía
+  `create-reconcile-adjustment.ts` extraído de reconcile) y **Usar {cuenta}**
+  si otra de la misma moneda alcanza. Con PIN bloqueado solo "Cargar
+  ingreso", sin cifras.
+- Con `parked` activo, cambiar de tipo o la voz restauran el gasto antes;
+  cualquier guardado con `parked` lo restaura.
+- `Banner`: prop `actions` (44 px) y `message: ReactNode`.
+- Tap en categoría sin saldo: háptico, pulso del aviso y re-anuncio.
+- Con el aviso visible se ocultan Voz/Detalles y se compacta el layout
+  (entra a 375×812).
+- Transferencias y `PayCardSheet` sin cambios.
+
 ## [0.50.11] — 2026-12-02
 
 ### Transferencia entre monedas sin cotización: el destino no acredita 1:1

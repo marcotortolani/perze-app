@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, IconButton } from "@/design-system";
 import { numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
-import { MorphButton } from "@/components/motion";
+import { MorphButton, useHaptics } from "@/components/motion";
 import { ScreenShell } from "@/components/screen-shell";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -25,7 +25,8 @@ import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { draftFromSearchParams, isPreloadedDraft } from "./draft-from-search-params";
 import { AccountPickerSheet } from "./AccountPickerSheet";
 import { CurrencyPickerSheet } from "./CurrencyPickerSheet";
-import { AmountStep } from "./AmountStep";
+import { AmountStep, amountToExpression } from "./AmountStep";
+import { buildIncomeDraftForShortfall } from "./insufficient-funds";
 import { CategoryStep } from "./CategoryStep";
 import { DetailsSheet } from "./DetailsSheet";
 import { VoiceCaptureSheet } from "./VoiceCaptureSheet";
@@ -122,6 +123,12 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   const resetForBurst = useCaptureDraftStore((s) => s.resetForBurst);
   const recordSave = useCaptureRecencyStore((s) => s.recordSave);
   const reset = useCaptureDraftStore((s) => s.reset);
+  const parked = useCaptureDraftStore((s) => s.parked);
+  const parkDraft = useCaptureDraftStore((s) => s.parkDraft);
+  const resumeParked = useCaptureDraftStore((s) => s.resumeParked);
+  const haptic = useHaptics();
+  // #031 — sube con cada chip de categoría rechazado por saldo insuficiente.
+  const [fundsPulse, setFundsPulse] = useState(0);
   const draftStoreApi = useCaptureDraftStoreApi();
 
   const [step, setStep] = useState<Step>("amount");
@@ -394,6 +401,15 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   });
 
   const handleAfterSaveComplete = () => {
+    // #031 — el ingreso que cubría el gasto ya se guardó: vuelve el gasto
+    // estacionado, con todo su borrador, y la captura sigue abierta.
+    // Red de seguridad: cualquier guardado con un gasto estacionado lo
+    // devuelve, nunca se resetea con el gasto adentro.
+    if (parked) {
+      resumeParked();
+      setStep("amount");
+      return;
+    }
     if (draft.burstMode) {
       resetForBurst();
       setStep("amount");
@@ -421,8 +437,13 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
     // recién cuando el monto deje de ser cero.
     if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return false;
     // Mismo gate que el botón "Guardar" — el atajo no puede saltearse el
-    // bloqueo de saldo insuficiente.
-    if (expenseInsufficientFunds()) return false;
+    // bloqueo de saldo insuficiente. #031: el tap no puede quedar mudo —
+    // háptico, pulso del aviso y re-anuncio (la categoría queda elegida).
+    if (expenseInsufficientFunds()) {
+      haptic("warning");
+      setFundsPulse((n) => n + 1);
+      return false;
+    }
     // Sin `await` directo a `doSave`: la guardia evita el doble guardado por
     // doble tap y atrapa la falla (REC-03 / UX-05).
     if (!(await runSave(doSave))) return false;
@@ -433,6 +454,11 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   const handleCancel = () => {
     if (step === "category") {
       setStep("amount");
+      return;
+    }
+    // #031 — cancelar el ingreso estacionado devuelve el gasto, no cierra.
+    if (parked) {
+      resumeParked();
       return;
     }
     reset();
@@ -455,6 +481,20 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   // y ahí caía siempre a "Guardar": elegir una categoría desde "Otras"
   // disparaba el movimiento en el acto, sin que la persona pudiera
   // completar nota/comercio/fecha ni arrepentirse de cargarlo todavía.
+  // #031 — "Cargar ingreso": el gasto queda estacionado y esta misma captura
+  // pasa a ingreso en la cuenta, con el faltante ya cargado.
+  const handleAddIncome = (shortfall: bigint | null) => {
+    if (!account) return;
+    parkDraft(
+      buildIncomeDraftForShortfall({
+        parked: draftStoreApi.getState().draft,
+        accountId: account.id,
+        amountExpression: shortfall === null ? "" : amountToExpression(shortfall, account.currencyCode, locale),
+      })
+    );
+    setStep("amount");
+  };
+
   const nextOrSaveButton = (
     <MorphButton
       disabled={!canSave()}
@@ -493,8 +533,8 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <IconButton
-          icon={step === "category" ? "chevron-left" : "close"}
-          ariaLabel={step === "category" ? t("capture.back") : t("capture.close")}
+          icon={step === "category" || parked ? "chevron-left" : "close"}
+          ariaLabel={step === "category" ? t("capture.back") : parked ? t("capture.funds.backToExpense") : t("capture.close")}
           onClick={handleCancel}
           style={{ margin: -11 }}
         />
@@ -523,6 +563,10 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
           onAmountKey={handleAmountKey}
           onAmountChange={(expression) => setField("amountExpression", expression)}
           onOpenAccountPicker={() => setSheet("account")}
+          onSelectAccount={handleSelectAccount}
+          onAddIncome={handleAddIncome}
+          parkedDraft={parked}
+          fundsPulse={fundsPulse}
           onOpenCounterAccountPicker={() => setSheet("counterAccount")}
           onInvertTransfer={() => {
             const from = draft.accountId;
@@ -629,7 +673,8 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
         onApply={({ amountExpression, payeeName, kind: voiceKind, categoryId, currencyCode, tagIds }) => {
           if (amountExpression) setField("amountExpression", amountExpression);
           if (payeeName) setField("payeeName", payeeName);
-          if (voiceKind) setKind(voiceKind);
+          // Con un gasto estacionado la voz no cambia el tipo: pisaría el desvío.
+          if (voiceKind && !parked) setKind(voiceKind);
           if (categoryId) setField("categoryId", categoryId);
           if (tagIds.length > 0) setField("tagIds", tagIds);
           // D33 — "ingresaron 2500 dólares de sueldo": si hay UNA sola
