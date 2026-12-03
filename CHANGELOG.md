@@ -6,6 +6,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.11] — 2026-12-02
+
+### Transferencia entre monedas sin cotización: el destino no acredita 1:1
+
+- Migración `20260824090000_transfer_pending_fx_no_identity_credit.sql`
+  (**la aplica Marco**; correr antes el SELECT de detección del
+  encabezado): `recompute_account_balance` y `summary_account_balances`
+  acreditan 0 en el destino si la transferencia cruza monedas y
+  `counter_amount` es NULL. Misma moneda sigue 1:1. Recalcula los saldos
+  destino afectados. pgTAP `34_transfer_pending_fx.sql`.
+- Cliente: `save-transaction` / `update-transaction` guardan sin
+  `counter_amount` si no hay tasa; `transferCreditAmount` en
+  `computeTransactionEffects`, `pay-card` y el detalle de cuenta.
+- `isPendingTransfer`: cuenta en `isMissingRate`, en el filtro "sin
+  cotización" y como `needsFx` de magnitud 0 en `classifyCashFlow` (Home y
+  listas dan el mismo conteo).
+- `/accounts/resolve-fx` resuelve transferencias pendientes:
+  `resolvePendingTransferFx` completa `counter_amount` (bigint, half-even) y
+  acredita el destino vía outbox.
+
 ## [0.50.10] — 2026-12-02
 
 ### Transferencia con cuentas sugeridas

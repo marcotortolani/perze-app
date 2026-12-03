@@ -9,8 +9,9 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { useInvalidateAfterTransactionWrite, useTransactions } from "@/hooks/use-transactions";
 import { fxRepo } from "@/lib/repos/fx-repo";
-import { resolvePendingFx } from "@/features/movements/resolve-pending-fx";
+import { resolvePendingFx, resolvePendingTransferFx } from "@/features/movements/resolve-pending-fx";
 import { todayIso } from "@/lib/dates/today";
+import { isPendingTransfer } from "@/lib/fx/missing-rate";
 import { formatRateTrimmed, invertRate, rateFromInteger, roundRateForDisplay, type ScaledRate } from "@/lib/fx/rate";
 import { appendKeypadRateDigit, parseKeypadRate } from "@/lib/fx/rate-keypad";
 import { money } from "@/lib/money/money";
@@ -31,11 +32,17 @@ export default function ResolveFxPage() {
   const userId = useEffectiveUserId();
   const { data: transactions = [], isLoading } = useTransactions(household?.id);
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
-  const [editingCurrency, setEditingCurrency] = useState<string | null>(null);
+  /**
+   * Par que se está editando: `from → to` es siempre la dirección canónica que
+   * se guarda. `transfer` distingue una transferencia entre monedas sin
+   * cotización (#020: `from` = cuenta origen, `to` = cuenta destino) del caso
+   * de siempre (`from` = moneda del movimiento, `to` = moneda base).
+   */
+  const [editing, setEditing] = useState<{ from: string; to: string; transfer: boolean } | null>(null);
   const [resolution, setResolution] = useState<FxResolution>(PENDING_RESOLUTION);
   /** `rate` vive siempre en la dirección mostrada (`displayFrom → displayTo`), no en la canónica — mismo contrato que `/currencies`. */
   const [rate, setRate] = useState<ScaledRate>(rateFromInteger(1));
-  /** `false` = "1 {editingCurrency} = ? {baseCurrency}" (lo que se guarda). `true` = mismo par, tipeado al revés. */
+  /** `false` = "1 {from} = ? {to}" (lo que se guarda). `true` = mismo par, tipeado al revés. */
   const [inverted, setInverted] = useState(false);
   const [applying, setApplying] = useState(false);
   // `FxEditor.onOpenKeypad` no estaba wireado acá — tocar la cifra no hacía
@@ -45,6 +52,7 @@ export default function ResolveFxPage() {
 
   const baseCurrency = household?.baseCurrency ?? "UYU";
   const pending = transactions.filter((t) => t.fxRate === null);
+  const pendingTransfers = transactions.filter((t) => isPendingTransfer(t));
 
   const groups = useMemo(() => {
     const byCurrency = new Map<string, TransactionRow[]>();
@@ -57,18 +65,32 @@ export default function ResolveFxPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transactions]);
 
+  // #020: una transferencia sin `counter_amount` se resuelve contra la moneda
+  // de su cuenta destino, no contra la base — un grupo por par origen → destino.
+  const transferGroups = useMemo(() => {
+    const byPair = new Map<string, TransactionRow[]>();
+    for (const t of pendingTransfers) {
+      const key = `${t.currencyCode}|${t.counterCurrencyCode}`;
+      const list = byPair.get(key) ?? [];
+      list.push(t);
+      byPair.set(key, list);
+    }
+    return [...byPair.entries()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transactions]);
+
   if (isLoading || !household) return <Skeleton height={300} />;
 
-  if (pending.length === 0) {
+  if (pending.length === 0 && pendingTransfers.length === 0) {
     return <EmptyState message={t("accountsPage.resolveFx.empty")} actionLabel={t("accountsPage.resolveFx.emptyAction")} onAction={() => router.push("/accounts")} />;
   }
 
-  const openEditor = async (currency: string) => {
-    const nextResolution = await fxRepo.resolve({ householdId: household.id, base: currency, quote: baseCurrency, date: todayIso() });
+  const openEditor = async (from: string, to: string, transfer: boolean) => {
+    const nextResolution = await fxRepo.resolve({ householdId: household.id, base: from, quote: to, date: todayIso() });
     setResolution(nextResolution);
     setRate(nextResolution.rate ? roundRateForDisplay(nextResolution.rate) : rateFromInteger(1));
     setInverted(false);
-    setEditingCurrency(currency);
+    setEditing({ from, to, transfer });
   };
 
   const openKeypad = () => {
@@ -85,33 +107,37 @@ export default function ResolveFxPage() {
   };
 
   const applyRate = async () => {
-    if (!editingCurrency || applying) return;
+    if (!editing || applying) return;
     setApplying(true);
     try {
       // `rate` vive en la dirección mostrada (`displayFrom → displayTo`); lo
       // que se guarda y se propaga a las transacciones pendientes es siempre
-      // canónico (`editingCurrency → baseCurrency`), igual que `/currencies`.
+      // canónico (`editing.from → editing.to`), igual que `/currencies`.
       const canonicalRate = inverted ? invertRate(rate) : rate;
-      const txs = groups.find(([c]) => c === editingCurrency)?.[1] ?? [];
-      await fxRepo.setManualOverride(household.id, editingCurrency, baseCurrency, canonicalRate, "custom", userId ?? undefined);
-      await Promise.all(txs.map((t) => resolvePendingFx({ transactionId: t.id, baseCurrency, rate: canonicalRate })));
+      const txs = editing.transfer
+        ? (transferGroups.find(([key]) => key === `${editing.from}|${editing.to}`)?.[1] ?? [])
+        : (groups.find(([c]) => c === editing.from)?.[1] ?? []);
+      await fxRepo.setManualOverride(household.id, editing.from, editing.to, canonicalRate, "custom", userId ?? undefined);
+      await Promise.all(
+        txs.map((t) => (editing.transfer ? resolvePendingTransferFx({ transactionId: t.id, rate: canonicalRate }) : resolvePendingFx({ transactionId: t.id, baseCurrency, rate: canonicalRate })))
+      );
       invalidateTransactions();
       toast(t("accountsPage.resolveFx.resolvedCount", { count: txs.length }));
-      setEditingCurrency(null);
+      setEditing(null);
     } finally {
       setApplying(false);
     }
   };
 
-  const displayFrom = inverted ? baseCurrency : (editingCurrency ?? "");
-  const displayTo = inverted ? (editingCurrency ?? "") : baseCurrency;
+  const displayFrom = inverted ? (editing?.to ?? "") : (editing?.from ?? "");
+  const displayTo = inverted ? (editing?.from ?? "") : (editing?.to ?? "");
   const displaySuggested = resolution.rate ? (inverted ? invertRate(resolution.rate) : resolution.rate) : undefined;
 
-  const directionToggle = editingCurrency ? (
+  const directionToggle = editing ? (
     <SegmentedControl
       options={[
-        { id: "normal", label: `1 ${editingCurrency} = ${baseCurrency}` },
-        { id: "inverted", label: `1 ${baseCurrency} = ${editingCurrency}` },
+        { id: "normal", label: `1 ${editing.from} = ${editing.to}` },
+        { id: "inverted", label: `1 ${editing.to} = ${editing.from}` },
       ]}
       value={inverted ? "inverted" : "normal"}
       onChange={(id) => {
@@ -138,16 +164,31 @@ export default function ResolveFxPage() {
             summary={t("accountsPage.resolveFx.count", { count: txs.length, total: formatAmountCompact(money(total, currency), { showSign: false }) })}
             figure={<span style={{ fontFamily: "var(--font-mono)", fontSize: 20, color: "var(--text-primary)" }}>{t("accountsPage.resolveFx.unresolved")}</span>}
             actionLabel={t("accountsPage.resolveFx.resolve")}
-            onAction={() => openEditor(currency)}
+            onAction={() => openEditor(currency, baseCurrency, false)}
+          />
+        );
+      })}
+
+      {transferGroups.map(([key, txs]) => {
+        const [from, to] = key.split("|") as [string, string];
+        const total = txs.reduce((s, t) => s + t.amount, 0n);
+        return (
+          <GroupCard
+            key={key}
+            caption={`${from} → ${to}`}
+            summary={t("accountsPage.resolveFx.count", { count: txs.length, total: formatAmountCompact(money(total, from), { showSign: false }) })}
+            figure={<span style={{ fontFamily: "var(--font-mono)", fontSize: 20, color: "var(--text-primary)" }}>{t("accountsPage.resolveFx.unresolved")}</span>}
+            actionLabel={t("accountsPage.resolveFx.resolve")}
+            onAction={() => openEditor(from, to, true)}
           />
         );
       })}
 
       <Sheet
-        open={editingCurrency !== null}
-        title={editingCurrency ? `${editingCurrency} → ${baseCurrency}` : ""}
+        open={editing !== null}
+        title={editing ? `${editing.from} → ${editing.to}` : ""}
         onClose={() => {
-          setEditingCurrency(null);
+          setEditing(null);
           setKeypadDigits(null);
         }}
         height="auto"

@@ -19,6 +19,7 @@ import { money, zero } from "@/lib/money/money";
 import { ACCOUNT_KIND_ICON, ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
 import { countryDisplayName } from "@/lib/reference/countries-currencies";
+import { isPendingTransfer } from "@/lib/fx/missing-rate";
 import type { AccountRow } from "@/lib/db/schema";
 
 /** CON-E01/LIB-13: reordena `group` y persiste `sortOrder` para las cuentas que cambiaron de posición. */
@@ -54,7 +55,7 @@ export function AccountsListContent({ activeId }: AccountsListContentProps) {
   const scopedAccountIds = useMemo(() => new Set(scopedAccounts.map((a) => a.id)), [scopedAccounts]);
   const netWorth = useNetWorth(household?.id, household?.baseCurrency, scopedAccounts, household?.enabledModules.includes("investments"));
   const invalidateAccounts = useInvalidateAccounts(household?.id);
-  const pendingFxCount = transactions.filter((t) => t.fxRate === null && scopedAccountIds.has(t.accountId)).length;
+  const pendingFxCount = transactions.filter((t) => (t.fxRate === null || isPendingTransfer(t)) && scopedAccountIds.has(t.accountId)).length;
 
   const baseCurrency = household?.baseCurrency ?? "UYU";
   const bySortOrder = (a: AccountRow, b: AccountRow) => a.sortOrder - b.sortOrder;

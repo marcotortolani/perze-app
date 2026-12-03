@@ -1,4 +1,5 @@
 import type { TransactionKind } from "../db/schema";
+import { isPendingTransfer } from "../fx/missing-rate";
 
 export interface BalanceEffect {
   accountId: string;
@@ -12,6 +13,25 @@ export interface TransactionForEffects {
   accountId: string;
   counterAccountId: string | null;
   counterAmount: bigint | null;
+  /** Moneda de la cuenta origen / destino: con las dos se detecta el cruce de monedas (#020). */
+  currencyCode: string;
+  counterCurrencyCode: string | null;
+}
+
+/**
+ * Lo que recibe la cuenta destino de una transferencia, en su moneda. Con
+ * cruce de monedas y sin `counterAmount` (sin cotización) es 0: acreditar
+ * `amount` sería un rate 1 inventado (#020). Misma moneda: 1:1.
+ *
+ * Regla compartida con `recompute_account_balance` y `summary_account_balances`
+ * en Postgres: cruza monedas si `counterCurrencyCode` (en SQL,
+ * `COALESCE(t.counter_currency_code, <moneda de la cuenta destino>)`) difiere de
+ * `currencyCode`. Si el destino no declara moneda (`counterCurrencyCode` null)
+ * se trata como misma moneda (1:1), igual que antes.
+ */
+export function transferCreditAmount(tx: TransactionForEffects): bigint {
+  if (tx.counterAmount !== null) return tx.counterAmount;
+  return isPendingTransfer({ ...tx, amountBase: null }) ? 0n : tx.amount;
 }
 
 /**
@@ -40,7 +60,7 @@ export function computeTransactionEffects(tx: TransactionForEffects): BalanceEff
       }
       return [
         { accountId: tx.accountId, delta: -tx.amount },
-        { accountId: tx.counterAccountId, delta: tx.counterAmount ?? tx.amount },
+        { accountId: tx.counterAccountId, delta: transferCreditAmount(tx) },
       ];
     }
   }

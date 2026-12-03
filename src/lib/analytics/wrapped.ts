@@ -45,6 +45,12 @@ export function computeWrappedSummary(transactions: readonly WrappedTransactionI
   for (const tx of inPeriod) {
     const { bucket, magnitude } = classifyCashFlow(tx);
     if (bucket === "structural") continue; // transfer/adjustment, o el placeholder needs_capture_fx
+    // Transferencia pendiente de cotización (#020): cuenta como excluida del
+    // banner, pero no es un movimiento de consumo ni suma días activos.
+    if (tx.kind === "transfer") {
+      excludedCount += 1;
+      continue;
+    }
     transactionCount += 1;
     activeDays.add(new Date(tx.occurredAt).toDateString());
     if (bucket === "needsFx") {

@@ -5,8 +5,8 @@ describe("computeContributionRate", () => {
   it("averages the net effect on the account over N months", () => {
     const now = new Date(2026, 6, 1);
     const txs = [
-      { kind: "income" as const, amount: 3000n, accountId: "goal-acc", counterAccountId: null, counterAmount: null, occurredAt: new Date(2026, 4, 15).toISOString() },
-      { kind: "income" as const, amount: 3000n, accountId: "goal-acc", counterAccountId: null, counterAmount: null, occurredAt: new Date(2026, 5, 15).toISOString() },
+      { kind: "income" as const, amount: 3000n, accountId: "goal-acc", counterAccountId: null, counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null, occurredAt: new Date(2026, 4, 15).toISOString() },
+      { kind: "income" as const, amount: 3000n, accountId: "goal-acc", counterAccountId: null, counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null, occurredAt: new Date(2026, 5, 15).toISOString() },
     ];
     // 6000 total over 3 months = 2000/month
     expect(computeContributionRate(txs, "goal-acc", now, 3)).toBe(2000n);
@@ -14,13 +14,13 @@ describe("computeContributionRate", () => {
 
   it("ignores transactions on other accounts", () => {
     const now = new Date(2026, 6, 1);
-    const txs = [{ kind: "income" as const, amount: 3000n, accountId: "other-acc", counterAccountId: null, counterAmount: null, occurredAt: new Date(2026, 5, 15).toISOString() }];
+    const txs = [{ kind: "income" as const, amount: 3000n, accountId: "other-acc", counterAccountId: null, counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null, occurredAt: new Date(2026, 5, 15).toISOString() }];
     expect(computeContributionRate(txs, "goal-acc", now, 3)).toBe(0n);
   });
 
   it("counts an expense as a negative contribution", () => {
     const now = new Date(2026, 6, 1);
-    const txs = [{ kind: "expense" as const, amount: 900n, accountId: "goal-acc", counterAccountId: null, counterAmount: null, occurredAt: new Date(2026, 5, 15).toISOString() }];
+    const txs = [{ kind: "expense" as const, amount: 900n, accountId: "goal-acc", counterAccountId: null, counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null, occurredAt: new Date(2026, 5, 15).toISOString() }];
     expect(computeContributionRate(txs, "goal-acc", now, 3)).toBe(-300n);
   });
 });

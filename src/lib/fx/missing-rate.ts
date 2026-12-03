@@ -12,6 +12,11 @@ export interface MissingRateInput {
   originalAmount?: bigint | null;
   originalCurrency?: string | null;
   originalRate?: bigint | null;
+  /** Moneda de la transacción (la de la cuenta origen). Solo la usa la regla de transferencias (#020). */
+  currencyCode?: string | null;
+  counterAmount?: bigint | null;
+  /** Moneda de la cuenta destino de una transferencia. */
+  counterCurrencyCode?: string | null;
 }
 
 /**
@@ -28,12 +33,29 @@ export function hasMissingCaptureRate(tx: MissingRateInput): boolean {
 }
 
 /**
+ * Transferencia que cruza monedas y quedó sin `counter_amount` (#020): no hubo
+ * cotización al guardarla, así que el destino todavía no recibió nada. Sin los
+ * dos códigos de moneda no se puede afirmar el cruce y se devuelve false
+ * (mismo criterio que una transferencia de misma moneda: 1:1).
+ */
+export function isPendingTransfer(tx: MissingRateInput): boolean {
+  if (tx.kind !== "transfer") return false;
+  if ((tx.counterAmount ?? null) !== null) return false;
+  const from = tx.currencyCode ?? null;
+  const to = tx.counterCurrencyCode ?? null;
+  return from !== null && to !== null && from !== to;
+}
+
+/**
  * Único predicado de "sin cotización" (#053): lo comparten la fila, el neto del
- * día y los agregados (`classifyCashFlow`). Transferencias y ajustes quedan
- * afuera: no son `needs_fx`.
+ * día y los agregados (`classifyCashFlow`). Los ajustes quedan afuera. Una
+ * transferencia solo cuenta cuando cruza monedas sin `counter_amount` (#020);
+ * las demás no son `needs_fx`. `classifyCashFlow` la clasifica `needsFx` con
+ * magnitud 0n: la cuentan los banners (Home, lista, períodos) pero nunca suma.
  */
 export function isMissingRate(tx: MissingRateInput): boolean {
-  if (tx.kind === "transfer" || tx.kind === "adjustment") return false;
+  if (tx.kind === "transfer") return isPendingTransfer(tx);
+  if (tx.kind === "adjustment") return false;
   return hasMissingCaptureRate(tx) || tx.fxRate === null || tx.amountBase === null;
 }
 

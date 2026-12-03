@@ -4,7 +4,7 @@ import { accountBalanceAt, investingActivity, periodAccountBalances, type Balanc
 const CASH = { id: "acc-cash", name: "Efectivo", currencyCode: "UYU", openingBalance: 100_000n, openingDate: "2026-06-01", archivedAt: null };
 
 function expense(occurredAt: string, amount: bigint, accountId = CASH.id): BalanceTransaction {
-  return { kind: "expense", amount, accountId, counterAccountId: null, counterAmount: null, occurredAt };
+  return { kind: "expense", amount, accountId, counterAccountId: null, counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null, occurredAt };
 }
 
 describe("accountBalanceAt", () => {

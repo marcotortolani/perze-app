@@ -6,7 +6,8 @@ import type { TransactionRow } from "@/lib/db/schema";
 export type RowRateInput = Pick<
   TransactionRow,
   "kind" | "originalAmount" | "originalCurrency" | "originalRate" | "fxRate" | "amountBase"
->;
+> &
+  Partial<Pick<TransactionRow, "currencyCode" | "counterAmount" | "counterCurrencyCode">>;
 
 export interface RowRateDisplay {
   /** Monto a mostrar en la fila (ya con signo). */
@@ -24,8 +25,9 @@ export interface RowRateDisplay {
  * usuario escribió (`original_*`), y eso es lo que se muestra.
  *
  * Caso base: `amount` es real pero no hay `amount_base`; el valor se deja
- * igual y solo se marca. Transferencias y ajustes quedan afuera, igual que
- * en `classifyCashFlow` (no son `needs_fx`).
+ * igual y solo se marca. Los ajustes y las transferencias normales quedan
+ * afuera, igual que en `classifyCashFlow`; una transferencia entre monedas sin
+ * `counter_amount` (#020) sí se marca.
  */
 export function rowRateDisplay(tx: RowRateInput, value: Money): RowRateDisplay {
   if (!isMissingRate(tx)) return { value, noRate: false };
