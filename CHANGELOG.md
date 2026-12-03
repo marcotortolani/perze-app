@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.5] — 2026-12-02
+
+### Targets táctiles de 44 px en captura, home y onboarding (UX-06)
+
+- `.tap-44` (`globals.css`): pseudo-elemento que amplía el área táctil a
+  `--touch-min` sin agrandar lo visible. Se aplica en `Chip`,
+  `SegmentedControl` (sm), `SectionGroup`, `InsightCard`, `DismissibleNotice`,
+  `ContextualTooltip` y `ReminderBanner`.
+- `/add`: selector de cuenta 24 → 44 px de alto; invertir y el ojo de
+  privacidad del Home pasan a `IconButton` (44×44); voz y Detalles a 44.
+- Onboarding y verify: "Tengo un código de invitación", "Probar con datos de
+  ejemplo", "Reenviar código", "Cambiar email" y "Pegar código" a 44 de alto.
+- Medición antes/después con `elementFromPoint` en demo. Quedan "Ver todos"
+  (42) y USD con el tooltip abierto (41) por solape con controles vecinos.
+
 ## [0.50.4] — 2026-12-02
 
 ### Movimiento sin cotización: monto original y marca en vez de `$U 0` (REC-04)

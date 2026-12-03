@@ -32,6 +32,7 @@ export function SectionGroup({ label, count, onSeeAll, seeAllLabel, children, st
         {onSeeAll ? (
           <button
             type="button"
+            className="tap-44"
             onClick={onSeeAll}
             style={{ background: "none", border: 0, cursor: "pointer", padding: 0, color: "var(--primary-ink)", fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 500 }}
           >

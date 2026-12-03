@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.5 — 2 de diciembre de 2026
+
+- Botones y links más fáciles de tocar al cargar un gasto, en el inicio y al registrarte.
+
 ## 0.50.4 — 2 de diciembre de 2026
 
 - Un gasto en otra moneda sin cotización ya no aparece como $U 0: ves el monto original con la marca "Sin cotización".

@@ -147,11 +147,11 @@ export default function OnboardingVerifyPage() {
           type="button"
           onClick={handleResend}
           disabled={cooldown > 0}
-          style={{ background: "none", border: 0, cursor: cooldown > 0 ? "default" : "pointer", color: cooldown > 0 ? "var(--text-muted)" : "var(--primary-ink)", fontSize: 14 }}
+          style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 12px", background: "none", border: 0, cursor: cooldown > 0 ? "default" : "pointer", color: cooldown > 0 ? "var(--text-muted)" : "var(--primary-ink)", fontSize: 14 }}
         >
           {cooldown > 0 ? t("onboarding.verify.resendCooldown", { seconds: cooldown }) : t("onboarding.verify.resend")}
         </button>
-        <button type="button" onClick={() => router.push("/onboarding")} style={{ background: "none", border: 0, cursor: "pointer", color: "var(--text-muted)", fontSize: 14 }}>
+        <button type="button" onClick={() => router.push("/onboarding")} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 12px", background: "none", border: 0, cursor: "pointer", color: "var(--text-muted)", fontSize: 14 }}>
           {t("onboarding.verify.changeEmail")}
         </button>
       </div>

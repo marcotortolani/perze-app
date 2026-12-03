@@ -28,7 +28,7 @@ export function DismissibleNotice({ message, onDismiss, dismissLabel, style }: D
       }}
     >
       <span style={{ flex: 1, fontSize: 13, lineHeight: "18px", color: "var(--text-secondary)" }}>{message}</span>
-      <button type="button" onClick={onDismiss} aria-label={dismissLabel} style={{ background: "none", border: 0, padding: 4, margin: -4, cursor: "pointer" }}>
+      <button type="button" className="tap-44" onClick={onDismiss} aria-label={dismissLabel} style={{ background: "none", border: 0, padding: 4, margin: -4, cursor: "pointer" }}>
         <Icon name="close" size={15} color="var(--text-muted)" />
       </button>
     </div>

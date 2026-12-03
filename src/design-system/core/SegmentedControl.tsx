@@ -77,6 +77,8 @@ export function SegmentedControl({
             role="radio"
             aria-checked={on}
             type="button"
+            // UX-06: en `sm` la opción mide 36 px; el área táctil llega a 44.
+            className={size === "sm" ? "tap-44" : undefined}
             onClick={() => onChange?.(id)}
             style={{
               height,

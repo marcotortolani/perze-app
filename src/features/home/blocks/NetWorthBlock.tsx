@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Icon, PrivacyBlur, SegmentedControl, Skeleton } from "@/design-system";
+import { IconButton, PrivacyBlur, SegmentedControl, Skeleton } from "@/design-system";
 import { Sparkline } from "@/design-system/charts";
 import { ContextualTooltip } from "@/design-system/systems";
 import { CountUp } from "@/components/motion";
@@ -23,6 +23,19 @@ export function NetWorthBlock() {
   const netWorthDisplayCurrency = useNetWorthCurrencyStore((s) => s.displayCurrency);
   const setNetWorthDisplayCurrency = useNetWorthCurrencyStore((s) => s.setDisplayCurrency);
 
+  // UX-06: 44×44 de target con el layout de antes (ícono 15 + 4 de padding):
+  // el margen negativo devuelve el espacio que el área táctil se come.
+  const privacyToggle = (
+    <IconButton
+      icon={privacy ? "eye-off" : "eye"}
+      iconSize={15}
+      color="var(--text-muted)"
+      ariaLabel={privacy ? t("home.showAmounts") : t("home.hideAmounts")}
+      onClick={togglePrivacy}
+      style={{ margin: -10 }}
+    />
+  );
+
   return (
     <section style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -30,14 +43,10 @@ export function NetWorthBlock() {
           {t("home.netWorth")}
         </span>
         {seenPrivacyTooltip ? (
-          <button type="button" onClick={togglePrivacy} aria-label={privacy ? t("home.showAmounts") : t("home.hideAmounts")} style={{ background: "none", border: 0, padding: 4, cursor: "pointer" }}>
-            <Icon name={privacy ? "eye-off" : "eye"} size={15} color="var(--text-muted)" />
-          </button>
+          privacyToggle
         ) : (
           <ContextualTooltip message={t("home.privacyTooltip")} onDismiss={() => markPrivacyTooltipSeen("home-privacy-toggle")}>
-            <button type="button" onClick={togglePrivacy} aria-label={privacy ? t("home.showAmounts") : t("home.hideAmounts")} style={{ background: "none", border: 0, padding: 4, cursor: "pointer" }}>
-              <Icon name={privacy ? "eye-off" : "eye"} size={15} color="var(--text-muted)" />
-            </button>
+            {privacyToggle}
           </ContextualTooltip>
         )}
         {baseCurrency !== "USD" ? (
