@@ -158,7 +158,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
     return t("invoicing.form.collectHintPlain", { total });
   })();
 
-  const label = (key: string) => <span className="t-caption text-text-muted">{key}</span>;
+  const label = (key: string) => <span className="t-label text-text-muted">{key}</span>;
 
   return (
     <ScreenShell style={{ paddingBottom: "env(safe-area-inset-bottom)", ...(isDesktop ? { maxWidth: 988 } : {}) }}>

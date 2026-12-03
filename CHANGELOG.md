@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.8] — 2026-12-03
+
+### Facturación: 3 niveles tipográficos por pantalla y cifras héroe proporcionales (#079, E10)
+
+Sin cambios de esquema, de dependencias ni de auth. Aplica la decisión de Marco del 2026-12-03: el `caption` cuenta como nivel.
+
+- Lista, detalle, formulario, resumen de 1440, "Tasas usadas", paso principal de Pagar y ficha del pasivo: los `t-caption` pasan a `t-label`. Cada pantalla queda en hero, label y body.
+- **`SectionGroup`**: prop aditiva `headerLevel?: "caption" | "label"` (default `caption`, el resto de la app no cambia). La lista de Facturación usa `label` con `--text-secondary`. Test nuevo y ficha del contrato actualizada.
+- **Pagar, paso de tasa**: la cifra pasa de `t-body font-mono` a `t-hero-xl`, centrada, sin monoespaciada.
+- **Saldo a pagar del pasivo**: sin `tabular` (las cifras héroe usan figuras proporcionales).
+
+---
+
 ## [0.58.7] — 2026-12-03
 
 ### Refactor: layout master-detail compartido (#080, E10)
