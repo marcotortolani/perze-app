@@ -84,7 +84,7 @@ export const SEGMENT_MESSAGES = {
     "dataPage", "debtDetailPage", "debtPayment", "debtsPage", "exportPage",
     "exportReportsPage", "faqPage", "futureIncomePage", "goalsPage", "home",
     "householdSwitcher", "importCsvPage", "inflationPage", "insightsPage",
-    "instrumentDetailPage", "instrumentsListPage", "investmentsPage",
+    "instrumentDetailPage", "instrumentsListPage", "investmentsPage", "invoicing.errors",
     "merchantsAnalyticsPage", "modulesPage", "moneyFlowPage", "morePage",
     "movements", "netWorthAnalyticsPage", "netWorthSources", "newInstrumentPage", "newTradePage",
     "notificationsPage", "performancePage", "permissionsPage",

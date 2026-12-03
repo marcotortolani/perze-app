@@ -10,13 +10,22 @@
  * dependencia de fechas nueva.
  */
 export function todayIso(timeZone?: string): string {
+  return localDayIso(new Date(), timeZone);
+}
+
+/**
+ * El día calendario (YYYY-MM-DD) de un instante en el huso del dispositivo (o uno explícito, para tests).
+ * Para derivar "el día" de un timestamp guardado en UTC: `iso.slice(0, 10)` toma el día en UTC y se
+ * equivoca entre las 21:00 y las 00:00 locales en cualquier huso negativo (mismo bug que explica `todayIso`).
+ */
+export function localDayIso(instant: string | Date, timeZone?: string): string {
   const tz = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date());
+  }).formatToParts(typeof instant === "string" ? new Date(instant) : instant);
   const byType = Object.fromEntries(parts.map((p) => [p.type, p.value])) as Record<string, string>;
   return `${byType.year}-${byType.month}-${byType.day}`;
 }

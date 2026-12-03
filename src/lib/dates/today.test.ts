@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { todayIso } from "./today";
+import { localDayIso, todayIso } from "./today";
 
 /**
  * D10 — `new Date().toISOString().slice(0, 10)` toma el día en UTC: para un
@@ -38,5 +38,14 @@ describe("todayIso (D10)", () => {
     vi.setSystemTime(new Date("2026-08-01T14:00:00.000Z"));
     const envTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     expect(todayIso()).toBe(todayIso(envTz));
+  });
+});
+
+describe("localDayIso", () => {
+  it("toma el día del huso pedido, no el de UTC", () => {
+    // 23:30 en Montevideo (UTC−3) ya es el día siguiente en UTC.
+    expect(localDayIso("2026-12-03T02:30:00.000Z", "America/Montevideo")).toBe("2026-12-02");
+    expect(localDayIso("2026-12-03T02:30:00.000Z", "UTC")).toBe("2026-12-03");
+    expect(localDayIso(new Date("2026-12-03T12:00:00.000Z"), "America/Montevideo")).toBe("2026-12-03");
   });
 });
