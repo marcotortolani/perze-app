@@ -21,6 +21,7 @@ import { usePinUnlocked } from "@/components/pin-gate";
 import { VISUALLY_HIDDEN_STYLE } from "@/design-system/money/KeypadKey";
 import { FundsShortfallNotice } from "./FundsShortfallNotice";
 import { computeFundsShortfall, pickAlternativeAccount } from "./insufficient-funds";
+import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 
 // Carga diferida: el sheet arrastra repos y mutaciones que solo hacen falta
 // al abrirlo (la captura tiene que abrir al toque), y mantiene a `AmountStep`
@@ -242,7 +243,7 @@ export function AmountStep({
   // recalcula igual al confirmar.
   const transferDebit = computeTransferDebitAmount(draft, account, counterAccount, suggestedRate.data?.rate ?? null, numberLocale);
   const pinnedSourcePreview = pinnedToCounter && crossCurrencyTransfer && transferDebit !== null ? money(transferDebit, account!.currencyCode) : null;
-  const insufficientFunds = isTransfer && !!account && transferDebit !== null && transferDebit > account.currentBalance;
+  const insufficientFunds = isTransfer && transferBlockedByBalance(account, transferDebit);
   // Mismo criterio que `CaptureFlow.expenseInsufficientFunds()` — vista
   // previa de solo lectura, la validación real vuelve a calcularse ahí al
   // confirmar. Nunca para cuentas de tipo pasivo (tarjeta/préstamo): esas

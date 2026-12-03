@@ -81,7 +81,7 @@ export const SEGMENT_MESSAGES = {
     "cardCyclePage", "cardInstallmentsPage", "categoriesAnalyticsPage",
     "categorizationRulesPage", "categoryTemplate", "changelogPage",
     "comparePage", "conflictsPage", "currenciesPage", "currencyExposurePage",
-    "dataPage", "debtDetailPage", "debtsPage", "exportPage",
+    "dataPage", "debtDetailPage", "debtPayment", "debtsPage", "exportPage",
     "exportReportsPage", "faqPage", "futureIncomePage", "goalsPage", "home",
     "householdSwitcher", "importCsvPage", "inflationPage", "insightsPage",
     "instrumentDetailPage", "instrumentsListPage", "investmentsPage",

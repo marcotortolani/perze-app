@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.13 — 3 de diciembre de 2026
+
+- Podés pagar una deuda desde una cuenta: el pago baja lo que debés sin
+  contarse como gasto, y si hay intereses los cargás aparte.
+- Podés sumarle monto a una deuda que sigue creciendo, y elegir en qué cuenta
+  entró la plata del préstamo.
+
 ## 0.50.12 — 2 de diciembre de 2026
 
 - Si un gasto no te entra en la cuenta, el aviso ahora te dice cuánto falta y te deja cargar el ingreso, ajustar el saldo o usar otra cuenta, sin perder lo que estabas cargando.

@@ -12,6 +12,7 @@ export interface LinkedAccountForDebt {
 /**
  * Pendiente de una deuda, en SU moneda (`debt.currencyCode`) — la lista y el
  * detalle tienen que mostrar el mismo número. Orden de fuentes:
+ * 0. deuda propia con cuenta de préstamo (`loan`) vinculada en su moneda: el saldo de esa cuenta;
  * 1. con cronograma: Σ de las cuotas sin pagar;
  * 2. sin cronograma y con cuenta pasiva vinculada en la misma moneda:
  *    `-currentBalance` (nunca negativo);
@@ -21,7 +22,15 @@ export interface LinkedAccountForDebt {
  * cotización y este helper es puro; se cae al capital, que sí está en la
  * moneda de la deuda.
  */
-export function debtOutstanding(debt: Pick<Debt, "principal" | "currencyCode">, schedule: readonly DebtScheduleItem[], linkedAccount: LinkedAccountForDebt | null | undefined): bigint {
+export function debtOutstanding(debt: Pick<Debt, "principal" | "currencyCode"> & { kind?: Debt["kind"] }, schedule: readonly DebtScheduleItem[], linkedAccount: LinkedAccountForDebt | null | undefined): bigint {
+  // Una deuda respaldada por su cuenta de préstamo (no un plan de cuotas, cuya
+  // cuenta es la tarjeta) debe lo que dice esa cuenta: incluye lo que se sumó
+  // después con "Sumar a la deuda" y no depende de cuántas cuotas queden.
+  // Solo una cuenta `loan`: una tarjeta (también pasiva) mezcla otras compras en
+  // su saldo, que no son de esta deuda — ahí manda el cronograma.
+  if (debt.kind !== undefined && debt.kind !== "installment_plan" && linkedAccount?.kind === "loan" && linkedAccount.currencyCode === debt.currencyCode) {
+    return linkedAccount.currentBalance < 0n ? -linkedAccount.currentBalance : 0n;
+  }
   if (schedule.length > 0) {
     return schedule.reduce((sum, item) => (item.paidAt === null ? sum + item.principalAmount + item.interestAmount : sum), 0n);
   }

@@ -54,7 +54,11 @@ export default function DebtsPageContent() {
     );
   }
 
-  const debtAccounts = accounts.filter((a) => DEBT_ACCOUNT_KINDS.has(a.kind) && a.archivedAt === null && a.currentBalance < 0n);
+  // La cuenta de préstamo que respalda una deuda ya aparece como esa deuda:
+  // listarla otra vez la mostraría dos veces. Un plan de cuotas sigue
+  // mostrando su tarjeta aparte (la tarjeta tiene su propio saldo).
+  const backedAccountIds = new Set(debts.filter((d) => d.kind !== "installment_plan" && d.accountId).map((d) => d.accountId));
+  const debtAccounts = accounts.filter((a) => DEBT_ACCOUNT_KINDS.has(a.kind) && a.archivedAt === null && a.currentBalance < 0n && !backedAccountIds.has(a.id));
 
   if (debtAccounts.length === 0 && debts.length === 0) {
     return <EmptyState message={t("debtsPage.empty")} actionLabel={t("debtsPage.newDebt")} onAction={() => router.push("/debts/new")} />;
