@@ -1,10 +1,13 @@
 import Dexie from "dexie";
 import { getDb } from "../db/client";
 import { isLocalDemoData } from "../demo/demo-session";
-import type { FxRateRow } from "../db/schema";
+import type { FxCardOverrideRow, FxRateRow } from "../db/schema";
+import { dayBefore } from "../dates/day-before";
+import { pickOverride } from "../fx/override-pick";
 import { type FxRateRecord, type FxResolution, resolveFxRate } from "../fx/resolve";
-import { crossRates, invertRate, parseRate, type ScaledRate } from "../fx/rate";
-import { nowIso, todayIso } from "./ids";
+import { crossRates, parseRate, type ScaledRate } from "../fx/rate";
+import { pickCardOverride, isCardOverrideInUse, type CardOverrideUsage } from "../../features/capture/card-rate-override";
+import { newId, nowIso, todayIso } from "./ids";
 
 // `import()` dinámico, no estático: `fx-overrides-repo.ts`/
 // `fx-preferences-repo.ts` importan `supabase/client.ts`, que valida
@@ -39,6 +42,30 @@ const FX_REFRESH_TTL_MS = 15 * 60_000;
  */
 const liveRefetchAttemptedAt = new Map<string, number>();
 
+/**
+ * #018 — push pendiente de una tasa de tarjeta del día. Clave por fila (el
+ * `id` del override), no por par: puede haber varias el mismo día. Valor:
+ * `createdBy` para el insert y `voided` si se deshizo antes de confirmarse.
+ */
+const cardPushKey = (householdId: string, id: string) => `fxCardOverridePush:${householdId}|${id}`;
+
+interface PendingCardPush {
+  createdBy: string;
+  voided?: boolean;
+}
+
+/** Ventana que sincroniza `syncCardOverrides`: la misma que usa el cron (`current_date - 62`). */
+const CARD_OVERRIDE_WINDOW_DAYS = 62;
+
+/** Última consulta de tasas de tarjeta por `householdId|day` — evita repetir la ida al servidor en una ráfaga de capturas. */
+const CARD_SYNC_TTL_MS = 2 * 60_000;
+const cardSyncAttemptedAt = new Map<string, number>();
+
+/** `true` cuando el error de Supabase dice que la fila ya existía (insert idempotente). */
+const isDuplicateKey = (error: unknown): boolean => (error as { code?: string } | null)?.code === "23505";
+/** `true` cuando la RLS rechazó la escritura (rol sin `can_write`, sin sesión). */
+const isPermissionDenied = (error: unknown): boolean => (error as { code?: string } | null)?.code === "42501";
+
 /** Push de override que falló sin red — `syncFromServer` lo re-empuja y mientras tanto NO pisa ese par con el valor viejo del servidor. */
 const overridePushKey = (householdId: string, base: string, quote: string) => `fxOverridePush:${householdId}|${base}|${quote}`;
 
@@ -55,6 +82,73 @@ interface PendingPreferencePush {
   clear?: boolean;
   preferredProvider?: string | null;
   preferredQuoteKind?: string | null;
+}
+
+/** `YYYY-MM-DD` de hoy menos `days` días, en UTC al mediodía (D10: nunca sobre una hora local que cruce el día). */
+function todayIsoMinusDays(days: number): string {
+  const d = new Date(`${todayIso()}T12:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Insert idempotente de una tasa de tarjeta; borra la clave `meta` solo cuando el servidor ya la tiene (o la rechazó por permisos). */
+async function pushCardOverride(row: FxCardOverrideRow, createdBy: string): Promise<void> {
+  const key = cardPushKey(row.householdId, row.id);
+  try {
+    const repo = await fxOverridesRepoAsync();
+    try {
+      await repo.insertCardDayOverride({ ...row, createdBy });
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+    }
+  } catch (error) {
+    // Sin red: la clave sigue y `syncCardOverrides` reintenta. Sin permiso: no
+    // se reintenta y la fila local se BORRA, igual que en `syncCardOverrides`:
+    // no se muestra una tasa que el hogar no tiene.
+    if (isPermissionDenied(error)) {
+      await getDb().meta.delete(key);
+      await getDb().fxCardOverrides.delete(row.id);
+    }
+    return;
+  }
+  // El usuario pudo deshacer mientras el insert viajaba: subir la anulación.
+  const pending = await getDb().meta.get(key);
+  if ((pending?.value as PendingCardPush | undefined)?.voided) {
+    try {
+      await (await fxOverridesRepoAsync()).voidCardDayOverride(row.id, row.day);
+    } catch {
+      await getDb().meta.put({ key, value: { createdBy: "", voided: true } satisfies PendingCardPush });
+      return;
+    }
+  }
+  await getDb().meta.delete(key);
+}
+
+/** ¿Otro movimiento vivo de tarjeta del mismo día ya congeló esta tasa? (ver `isCardOverrideInUse`). */
+async function cardOverrideInUse(row: FxCardOverrideRow, txId: string): Promise<boolean> {
+  const txs = await getDb()
+    .transactions.where("[householdId+occurredAt]")
+    .between([row.householdId, row.day], [row.householdId, `${row.day}\uffff`], true, true)
+    .toArray();
+  const candidates = txs.filter((t) => t.originalRate !== null && t.originalCurrency !== null);
+  const accounts = await getDb().accounts.bulkGet([...new Set(candidates.map((t) => t.accountId))]);
+  const byId = new Map(accounts.filter((a): a is NonNullable<typeof a> => !!a).map((a) => [a.id, a]));
+  const usage: CardOverrideUsage[] = candidates.flatMap((t) => {
+    const account = byId.get(t.accountId);
+    if (!account) return [];
+    return [
+      {
+        id: t.id,
+        deletedAt: t.deletedAt,
+        day: t.occurredAt.slice(0, 10),
+        accountKind: account.kind,
+        originalCurrency: t.originalCurrency,
+        accountCurrency: t.currencyCode,
+        originalRate: t.originalRate,
+      },
+    ];
+  });
+  return isCardOverrideInUse(row, usage, txId);
 }
 
 function toRecord(row: FxRateRow): FxRateRecord {
@@ -87,19 +181,27 @@ function bestByQuoteKind(records: readonly FxRateRecord[], date: string): FxRate
   return [...best.values()];
 }
 
-/** Solo Dexie, sin pushear al servidor — usado por `setManualOverride` (después de pushear) y por `syncFromServer` (el valor YA vino del servidor). */
-async function putManualOverrideLocal(householdId: string, base: string, quote: string, rate: ScaledRate, quoteKind: string): Promise<void> {
-  const row: FxRateRow = { base, quote, asOf: todayIso(), provider: MANUAL_PROVIDER, quoteKind, rate, bid: null, ask: null, fetchedAt: nowIso(), householdId };
+/**
+ * Solo Dexie, sin pushear al servidor — usado por `setManualOverride`
+ * (después de pushear, con `asOf = hoy` igual que el `valid_from` que escribe
+ * el servidor) y por `syncFromServer` (el valor YA vino del servidor: ahí
+ * `asOf = valid_from` y `fetchedAt = created_at`, así local y servidor
+ * desempatan con los mismos datos — #018).
+ */
+async function putManualOverrideLocal(
+  householdId: string,
+  base: string,
+  quote: string,
+  rate: ScaledRate,
+  quoteKind: string,
+  asOf: string = todayIso(),
+  fetchedAt: string = nowIso(),
+): Promise<void> {
+  const row: FxRateRow = { base, quote, asOf, provider: MANUAL_PROVIDER, quoteKind, rate, bid: null, ask: null, fetchedAt, householdId };
   await getDb().fxRates.put(row);
 }
 
-async function getManualOverrideExact(householdId: string, base: string, quote: string): Promise<{ rate: ScaledRate; quoteKind: string } | null> {
-  const rows = await ratesForPair(base, quote);
-  const manual = rows
-    .filter((r) => r.provider === MANUAL_PROVIDER && r.householdId === householdId)
-    .sort((a, b) => (a.fetchedAt < b.fetchedAt ? 1 : -1))[0];
-  return manual ? { rate: manual.rate, quoteKind: manual.quoteKind } : null;
-}
+const manualRowId = (r: FxRateRow) => `${r.base}|${r.quote}|${r.asOf}|${r.quoteKind}`;
 
 export const fxRepo = {
   async getPreference(
@@ -177,22 +279,40 @@ export const fxRepo = {
    * el servidor) — el modelo local sigue siendo "el último que se
    * escribió gana", ver nota de alcance en `lib/db/client.ts` versión 6.
    */
-  async getManualOverride(householdId: string, base: string, quote: string): Promise<{ rate: ScaledRate; quoteKind: string } | null> {
-    const direct = await getManualOverrideExact(householdId, base, quote);
-    if (direct) return direct;
+  async getManualOverride(
+    householdId: string,
+    base: string,
+    quote: string,
+    date: string = todayIso(),
+  ): Promise<{ rate: ScaledRate; quoteKind: string } | null> {
     // `/currencies` guarda el override SIEMPRE en una única dirección
     // canónica (`moneda → household.baseCurrency`, ver esa página) —
     // nunca en la dirección que a este caller le toque pedir. "Pagar
     // tarjeta" con una cuenta de origen en la moneda BASE hacia una
     // tarjeta en otra moneda pide exactamente el par inverso al
-    // guardado (`base → moneda`, no `moneda → base`) y antes de esto no
-    // lo encontraba — caía silenciosamente a la cotización del día de la
-    // API, mostrando un número que no coincidía con nada configurado en
-    // Ajustes. Buscar también el par invertido, e invertir el rate de
-    // vuelta, hace que un override sirva sin importar qué lado de la
-    // operación lo esté pidiendo.
-    const inverse = await getManualOverrideExact(householdId, quote, base);
-    return inverse ? { rate: invertRate(inverse.rate), quoteKind: inverse.quoteKind } : null;
+    // guardado y antes de esto no lo encontraba. #018: las dos
+    // direcciones compiten con la MISMA regla que el servidor
+    // (`pickOverride` = `fx_override_rate`): vigentes a `date`
+    // (`asOf <= date`), la más nueva gana, la inversa vuelve como 1/rate.
+    const [direct, inverse] = await Promise.all([ratesForPair(base, quote), ratesForPair(quote, base)]);
+    const manual = [...direct, ...inverse].filter((r) => r.provider === MANUAL_PROVIDER && r.householdId === householdId);
+    if (manual.length === 0) return null;
+    const picked = pickOverride(
+      manual.map((r) => ({
+        id: manualRowId(r),
+        base: r.base,
+        quote: r.quote,
+        rate: r.rate,
+        validFrom: r.asOf,
+        validTo: null,
+        scope: "all" as const,
+        createdAt: r.fetchedAt,
+      })),
+      { from: base, to: quote, day: date, scope: "all" },
+    );
+    if (!picked) return null;
+    const row = manual.find((r) => manualRowId(r) === picked.id);
+    return row ? { rate: picked.rate, quoteKind: row.quoteKind } : null;
   },
 
   /**
@@ -330,20 +450,150 @@ export const fxRepo = {
 
     const [overrides, preferences] = await Promise.all([overridesRepo.listActive(householdId), preferencesRepo.listForHousehold(householdId)]);
     await Promise.all([
-      ...overrides.filter((o) => !stillPending.has(`${o.baseCurrency}|${o.quoteCurrency}`)).map((o) => putManualOverrideLocal(householdId, o.baseCurrency, o.quoteCurrency, o.rate, "custom")),
+      ...overrides.filter((o) => !stillPending.has(`${o.baseCurrency}|${o.quoteCurrency}`)).map((o) => putManualOverrideLocal(householdId, o.baseCurrency, o.quoteCurrency, o.rate, "custom", o.validFrom, o.createdAt)),
       ...preferences.filter((p) => !prefsStillPending.has(p.currencyPair)).map((p) => getDb().householdFxPreferences.put({ householdId, currencyPair: p.currencyPair, preferredProvider: p.preferredProvider, preferredQuoteKind: p.preferredQuoteKind })),
     ]);
 
     // TEC-03 — el `put` de arriba solo suma. Un override que otro
     // dispositivo/miembro quitó o reemplazó seguiría vivo acá (paso 1 de la
     // cadena FX) y su rate se congelaría en cada movimiento nuevo. Se borran
-    // las filas manuales del household cuyo par ya no está activo en el
-    // servidor, salvo las que siguen pendientes de subir (más nuevas que el
-    // servidor). Filtro estricto a `provider === "manual"`: no tocar otros
-    // proveedores ni futuros overrides de otro tipo (p. ej. "manual-day").
-    const keep = new Set([...stillPending, ...overrides.map((o) => `${o.baseCurrency}|${o.quoteCurrency}`)]);
-    const staleRows = (await getDb().fxRates.toArray()).filter((r) => r.provider === MANUAL_PROVIDER && r.householdId === householdId && !keep.has(`${r.base}|${r.quote}`));
+    // las filas manuales del household que no coinciden con un override
+    // activo del servidor, salvo las de pares que siguen pendientes de subir
+    // (más nuevas que el servidor). Filtro estricto a `provider === "manual"`.
+    //
+    // #018 (C06) — la comparación es por la terna `(base, quote, asOf)`, no
+    // solo por par: antes cada sync escribía `asOf = hoy`, así que cada
+    // dispositivo acumuló una fila por par y por día sincronizado. Con la
+    // regla `asOf DESC`, una de esas filas heredadas le ganaría a la real
+    // (`asOf = valid_from`) y el celular y la PC verían tasas distintas.
+    const activeTriples = new Set(overrides.map((o) => `${o.baseCurrency}|${o.quoteCurrency}|${o.validFrom}`));
+    const staleRows = (await getDb().fxRates.toArray()).filter(
+      (r) =>
+        r.provider === MANUAL_PROVIDER &&
+        r.householdId === householdId &&
+        !stillPending.has(`${r.base}|${r.quote}`) &&
+        !activeTriples.has(`${r.base}|${r.quote}|${r.asOf}`),
+    );
     await getDb().fxRates.bulkDelete(staleRows.map((r) => [r.base, r.quote, r.asOf, r.provider, r.quoteKind]));
+
+    // #018 — tasas de tarjeta del día. Falla aparte: sin red o sin la columna
+    // `scope` todavía, los overrides generales ya quedaron sincronizados.
+    try {
+      await fxRepo.syncCardOverrides(householdId);
+    } catch (error) {
+      if (typeof console !== "undefined") console.warn("[fx] syncCardOverrides falló:", error);
+    }
+  },
+
+  /**
+   * #018 — guarda la tasa de tarjeta de un día (`scope = 'credit_card'`) y la
+   * sube al servidor sin bloquear: la fila local y la clave `meta` se escriben
+   * ANTES del push, así un pull concurrente nunca la pisa mientras viaja.
+   * Devuelve el `id` para que "Deshacer" pueda anularla. En modo demo no hay
+   * red (ni clave `meta`): la fila vive solo en Dexie.
+   */
+  async setCardDayOverride(params: {
+    householdId: string;
+    base: string;
+    quote: string;
+    rate: ScaledRate;
+    day: string;
+    createdBy?: string | undefined;
+  }): Promise<string> {
+    const { householdId, base, quote, rate, day, createdBy } = params;
+    const row: FxCardOverrideRow = { id: newId(), householdId, base, quote, day, rate, createdAt: nowIso(), voided: false };
+    await getDb().fxCardOverrides.put(row);
+    if (isLocalDemoData() || !createdBy) return row.id;
+
+    const key = cardPushKey(householdId, row.id);
+    const pending: PendingCardPush = { createdBy };
+    await getDb().meta.put({ key, value: pending });
+    void pushCardOverride(row, createdBy);
+    return row.id;
+  },
+
+  /**
+   * #018 — "Deshacer" el guardado que creó el override. Lo anula salvo que
+   * otro movimiento vivo del mismo día ya lo esté usando (devuelve `false`).
+   * Si había otro override de tarjeta anterior ese día, vuelve a regir ese.
+   */
+  async undoCardDayOverride(householdId: string, id: string, txId: string): Promise<boolean> {
+    const row = await getDb().fxCardOverrides.get(id);
+    if (!row || row.voided) return false;
+    if (await cardOverrideInUse(row, txId)) return false;
+
+    await getDb().fxCardOverrides.update(id, { voided: true });
+    if (isLocalDemoData()) return true;
+
+    const key = cardPushKey(householdId, id);
+    const pending = await getDb().meta.get(key);
+    if (pending) {
+      // El insert todavía no se confirmó: se sube anulado (o ya anulado).
+      await getDb().meta.put({ key, value: { ...(pending.value as PendingCardPush), voided: true } satisfies PendingCardPush });
+      return true;
+    }
+    try {
+      await (await fxOverridesRepoAsync()).voidCardDayOverride(id, row.day);
+    } catch {
+      // Sin red: queda anotado para que `syncCardOverrides` lo anule después.
+      // `createdBy` no se usa para anular, pero el valor lo exige el tipo.
+      await getDb().meta.put({ key, value: { createdBy: "", voided: true } satisfies PendingCardPush });
+    }
+    return true;
+  },
+
+  /**
+   * #018 — re-empuja las tasas de tarjeta pendientes y reemplaza las locales
+   * de la ventana de 62 días por las del servidor. Corta TODO el I/O en modo
+   * demo (no lee ni escribe la base real). Con `day`, deduplica por
+   * `householdId|day` con TTL de 2 minutos (la ráfaga no repite consultas).
+   */
+  async syncCardOverrides(householdId: string, opts: { day?: string } = {}): Promise<void> {
+    if (isLocalDemoData()) return;
+    const ttlKey = opts.day ? `${householdId}|${opts.day}` : null;
+    if (ttlKey && Date.now() - (cardSyncAttemptedAt.get(ttlKey) ?? 0) < CARD_SYNC_TTL_MS) return;
+    const repo = await fxOverridesRepoAsync();
+
+    const pendingKeys = await getDb().meta.where("key").startsWith(`fxCardOverridePush:${householdId}|`).toArray();
+    const stillPending = new Set<string>();
+    for (const entry of pendingKeys) {
+      const id = entry.key.slice(`fxCardOverridePush:${householdId}|`.length);
+      const value = entry.value as PendingCardPush;
+      const row = await getDb().fxCardOverrides.get(id);
+      if (!row) {
+        await getDb().meta.delete(entry.key);
+        continue;
+      }
+      try {
+        if (value.createdBy) {
+          try {
+            await repo.insertCardDayOverride({ ...row, createdBy: value.createdBy });
+          } catch (error) {
+            if (!isDuplicateKey(error)) throw error;
+          }
+        }
+        if (value.voided || row.voided) await repo.voidCardDayOverride(id, row.day);
+        await getDb().meta.delete(entry.key);
+      } catch (error) {
+        if (isPermissionDenied(error)) {
+          // Rol sin permiso de escritura: no se reintenta y la fila local se
+          // borra (no se muestra una tasa que el hogar no tiene).
+          await getDb().meta.delete(entry.key);
+          await getDb().fxCardOverrides.delete(id);
+        } else {
+          stillPending.add(id);
+        }
+      }
+    }
+
+    const since = dayBefore(todayIsoMinusDays(CARD_OVERRIDE_WINDOW_DAYS));
+    const server = await repo.listCardDayOverrides(householdId, since);
+    // El TTL se marca recién con la consulta lograda: un fallo de red no bloquea el reintento.
+    if (ttlKey) cardSyncAttemptedAt.set(ttlKey, Date.now());
+    const local = await getDb().fxCardOverrides.where("householdId").equals(householdId).toArray();
+    const staleIds = local.filter((r) => r.day >= since && !stillPending.has(r.id)).map((r) => r.id);
+    await getDb().fxCardOverrides.bulkDelete(staleIds);
+    await getDb().fxCardOverrides.bulkPut(server.filter((r) => !stillPending.has(r.id)));
   },
 
   /**
@@ -374,15 +624,31 @@ export const fxRepo = {
      * `true` para que nunca intenten triangular a su vez.
      */
     crossDisabled?: boolean;
+    /**
+     * #018 — alcance de la tasa: con `"credit_card"` la tasa de tarjeta del
+     * hogar para ese día (si la hay) gana sobre todo lo demás; si no hay, la
+     * cadena sigue como siempre. Solo para la primera conversión de la captura
+     * (moneda tipeada → cuenta tarjeta): las patas de la resolución cruzada
+     * NUNCA propagan el alcance, y patrimonio/inversiones no lo piden.
+     */
+    scope?: "credit_card";
   }): Promise<FxResolution> {
-    const { householdId, base, quote, date, forceRefresh = false, liveRecalc = false, crossDisabled = false } = params;
+    const { householdId, base, quote, date, forceRefresh = false, liveRecalc = false, crossDisabled = false, scope } = params;
     if (base === quote) {
       return resolveFxRate({ base, quote, date, ratesForPair: [] });
     }
 
+    if (scope === "credit_card") {
+      const dayRows = await getDb().fxCardOverrides.where("[householdId+day]").equals([householdId, date]).toArray();
+      const card = pickCardOverride(dayRows, base, quote, date);
+      if (card) {
+        return { source: "manual", rate: card.rate, provider: null, quoteKind: "card", asOf: date, isStale: false, overrideScope: "credit_card" };
+      }
+    }
+
     const pair = `${base}/${quote}`;
     const [manualOverride, preference, cachedRows] = await Promise.all([
-      fxRepo.getManualOverride(householdId, base, quote),
+      fxRepo.getManualOverride(householdId, base, quote, date),
       fxRepo.getPreference(householdId, pair),
       ratesForPair(base, quote),
     ]);

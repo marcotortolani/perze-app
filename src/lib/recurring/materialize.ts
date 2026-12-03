@@ -102,6 +102,9 @@ export interface ResolvedChargeAccount {
   fallbackSkippedNoRate: boolean;
 }
 
+/** `scope: "credit_card"` solo para una cuenta tarjeta (#018); `exactOptionalPropertyTypes` no deja pasar `scope: undefined`. */
+const cardScope = (account: Pick<AccountRow, "kind">) => (account.kind === "credit_card" ? { scope: "credit_card" as const } : {});
+
 /**
  * Primera conversión de un recurrente: `rule.currencyCode` (lo pactado,
  * "el alquiler vale $U 25.000") → la moneda de la cuenta donde termina
@@ -135,7 +138,8 @@ export async function convertRuleAmountToAccount(
   const ruleAmount = money(amountOverride ?? rule.expectedAmount, rule.currencyCode);
   if (rule.currencyCode === account.currencyCode) return { amount: ruleAmount, original: null };
 
-  const rate = rateOverride ?? (await fxRepo.resolve({ householdId, base: rule.currencyCode, quote: account.currencyCode, date: effectiveDate })).rate;
+  // #018 — la primera conversión (regla → cuenta) de una cuenta tarjeta usa la tasa de tarjeta de ese día.
+  const rate = rateOverride ?? (await fxRepo.resolve({ householdId, base: rule.currencyCode, quote: account.currencyCode, date: effectiveDate, ...cardScope(account) })).rate;
   if (rate === null) {
     return {
       amount: money(0n, account.currencyCode),
@@ -237,7 +241,7 @@ export async function resolveChargeAccount(
     return { account: fallbackAccount, amount: ruleAmount, original: null, usedFallback: true, fallbackSkippedNoRate: false };
   }
 
-  const rate = rateOverride ?? (await fxRepo.resolve({ householdId, base: rule.currencyCode, quote: fallbackAccount.currencyCode, date: effectiveDate })).rate;
+  const rate = rateOverride ?? (await fxRepo.resolve({ householdId, base: rule.currencyCode, quote: fallbackAccount.currencyCode, date: effectiveDate, ...cardScope(fallbackAccount) })).rate;
   if (rate === null) return chargeToPrimary(true);
 
   return {

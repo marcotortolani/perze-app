@@ -6,6 +6,35 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.51.1] — 2026-12-03
+
+### Dólar tarjeta del día: una sola regla de tasa y solo para tarjetas (#018)
+
+- **Migración `20261202090000_fx_overrides_scope_tiebreak.sql`** (la aplica
+  Marco; consultas previas A–D de solo lectura en el encabezado):
+  `fx_overrides.scope` (`'all'` | `'credit_card'`), CHECK `rate > 0` y de rango
+  `1e-9..1e9` (`NOT VALID`, validados si no hay filas fuera), tarjeta = override
+  de un día, trigger de inmutabilidad extendido, `created_at` acotado a `now()`,
+  policy de UPDATE con `USING` y `WITH CHECK` reales, y `fx_override_rate()` en
+  SQL como **único desempate** (scope específico → `valid_from` → `created_at` →
+  `id`). El cron de recurrentes usa esa regla y aísla cada regla con
+  `EXCEPTION` (una rota ya no frena a las demás). pgTAP `35_fx_overrides_scope`.
+- **Cliente:** `pickOverride` (`src/lib/fx/override-pick.ts`) replica la regla,
+  probado con el mismo fixture F01–F09 que el pgTAP. `fxRepo.resolve({ scope })`;
+  la tasa de tarjeta solo entra si la cuenta es `credit_card`
+  (`captureScopeFor`): nunca otras cuentas, patrimonio ni inversiones.
+- **Captura y edición:** ajustar la tasa en una tarjeta guarda el override del
+  día para el hogar (`setCardDayOverride`, Dexie v13 `fxCardOverrides`); el
+  aviso `CardRateNotice` ofrece **"Usar la habitual"**. En cuentas que no son
+  tarjeta, el ajuste sigue siendo solo de ese movimiento (#054).
+- **Cambios de comportamiento:** un override local de hoy ya no rige en fechas
+  pasadas; entre las dos direcciones gana la más reciente. `/api/fx` lee el
+  override por la RPC.
+- Con la migración sin aplicar el cliente degrada (los overrides no
+  sincronizan) sin bloquear la captura: **aplicar la migración antes de
+  desplegar**. Después: `pnpm db:types` y quitar los casts `SCOPE_COLUMN`.
+- Fuera: #059 (recurrentes con tarjeta sin override del día), #054.
+
 ## [0.51.0] — 2026-12-03
 
 ### Modo demo sin ningún pedido a Supabase (#052)

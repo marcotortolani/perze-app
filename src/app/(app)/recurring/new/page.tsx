@@ -162,6 +162,8 @@ export default function NewRecurringRulePage() {
     household?.id,
     crossCurrencyRule ? ruleCurrency : undefined,
     crossCurrencyRule ? account.currencyCode : undefined,
+    // #018 — con una cuenta tarjeta, la vista previa usa la tasa de tarjeta del día (la misma que el cron).
+    { scope: account?.kind === 'credit_card' ? 'credit_card' : undefined },
   )
 
   if (!household || !userId) return null

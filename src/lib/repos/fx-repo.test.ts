@@ -18,6 +18,7 @@ function fakeQueryBuilder(): PromiseLike<{ data: null; error: null }> & Record<s
   const builder: Record<string, unknown> = {
     select: () => builder,
     eq: () => builder,
+    gte: () => builder,
     is: () => builder,
     order: () => builder,
     update: () => builder,
@@ -71,7 +72,7 @@ describe("fxRepo — overrides manuales scoped por household (A8)", () => {
     await fxRepo.setManualOverride("household-a", "USD", "ARS", rateFromInteger(1000));
     await fxRepo.setManualOverride("household-b", "USD", "UYU", rateFromInteger(9999));
 
-    const resolution = await fxRepo.resolve({ householdId: "household-a", base: "USD", quote: "ARS", date: "2026-07-27" });
+    const resolution = await fxRepo.resolve({ householdId: "household-a", base: "USD", quote: "ARS", date: todayIso() });
 
     expect(resolution.source).toBe("manual");
     expect(resolution.rate).toBe(rateFromInteger(1000));
@@ -204,7 +205,7 @@ describe("fxRepo — overrides manuales scoped por household (A8)", () => {
       expect(inverse?.rate).toBe(invertRate(rateFromInteger(1000)));
     });
 
-    it("prefiere el override directo por sobre el invertido cuando existen los dos", async () => {
+    it("con las dos direcciones, gana la más reciente (acá la directa, escrita después)", async () => {
       await fxRepo.setManualOverride("household-a", "ARS", "USD", rateFromInteger(1000));
       await fxRepo.setManualOverride("household-a", "USD", "ARS", rateFromInteger(2000));
 
@@ -216,7 +217,7 @@ describe("fxRepo — overrides manuales scoped por household (A8)", () => {
     it("resolve() también encuentra el override invertido, con source 'manual'", async () => {
       await fxRepo.setManualOverride("household-a", "ARS", "USD", rateFromInteger(1000));
 
-      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "USD", quote: "ARS", date: "2026-07-27" });
+      const resolution = await fxRepo.resolve({ householdId: "household-a", base: "USD", quote: "ARS", date: todayIso() });
 
       expect(resolution.source).toBe("manual");
       expect(resolution.rate).toBe(invertRate(rateFromInteger(1000)));
@@ -329,7 +330,7 @@ describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-0
   });
 
   function serverOverride(base: string, quote: string, rate: string): FxOverrideRow {
-    return { id: crypto.randomUUID(), householdId: HOUSEHOLD, baseCurrency: base, quoteCurrency: quote, rate: parseRate(rate), validFrom: todayIso(), createdBy: null };
+    return { id: crypto.randomUUID(), householdId: HOUSEHOLD, baseCurrency: base, quoteCurrency: quote, rate: parseRate(rate), validFrom: todayIso(), createdBy: null, createdAt: new Date().toISOString() };
   }
 
   it("un override quitado en el servidor se borra del dispositivo", async () => {

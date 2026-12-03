@@ -105,6 +105,7 @@ export async function payCard(params: PayCardParams): Promise<PayCardResult> {
     counterAccountId: card.id,
     counterFxRateOverride: rateOverride ?? null,
     captureFxRateOverride: null,
+    captureRateScope: "card",
     amountPinnedTo: "counterAccount",
     categoryId: null,
     occurredAt: new Date().toISOString(),

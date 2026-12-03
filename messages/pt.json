@@ -441,6 +441,8 @@
   "currencySheetSearchPlaceholder": "Buscar outra moeda…",
   "changeCurrency": "Mudar a moeda do valor",
   "captureRatePending": "Sem cotação: salva assim mesmo e fica pendente",
+  "cardRateForDay": "Cotação do cartão para este dia",
+  "useMarketRate": "Usar a habitual",
   "captureRateSetManually": "Sem cotação — toque para informar a taxa de câmbio",
   "editDebit": "Quanto sai da conta",
   "savedOffline": "Salvo no telefone. Sai assim que reconectar.",

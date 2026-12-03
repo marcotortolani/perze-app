@@ -37,6 +37,7 @@ const draft: CaptureDraft = {
   counterAccountId: null,
   counterFxRateOverride: null,
   captureFxRateOverride: null,
+  captureRateScope: "card",
   amountPinnedTo: "account",
   categoryId: null,
   occurredAt: "2026-12-02T12:00:00.000Z",

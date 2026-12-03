@@ -87,6 +87,7 @@ export function buildIncomeDraftForShortfall(input: { parked: CaptureDraft; acco
     counterAccountId: null,
     counterFxRateOverride: null,
     captureFxRateOverride: null,
+    captureRateScope: "card",
     amountPinnedTo: "account",
     categoryId: null,
     payeeName: "",

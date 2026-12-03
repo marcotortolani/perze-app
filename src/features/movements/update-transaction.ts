@@ -7,6 +7,7 @@ import { fxRepo } from "@/lib/repos/fx-repo";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { transactionTagsRepo } from "@/lib/repos/transaction-tags-repo";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
+import { captureScopeFor } from "@/features/capture/card-rate-override";
 import { resolvePayeeId } from "@/features/capture/resolve-payee";
 
 export interface UpdateDraftParams {
@@ -77,6 +78,9 @@ export async function updateTransactionFromDraft({ transactionId, draft, househo
         base: capturedCurrency,
         quote: account.currencyCode,
         date,
+        // #018 (C13) — sin escribir override: editar un movimiento de tarjeta
+        // solo LEE la tasa de tarjeta del día, y solo si el borrador no pidió "la habitual".
+        ...(captureScopeFor(account, draft) ? { scope: "credit_card" as const } : {}),
       });
       // Mismo criterio que `saveDraftAsTransaction`: una tasa tocada a mano
       // gana sobre la resuelta, y vale incluso sin cotización del día —

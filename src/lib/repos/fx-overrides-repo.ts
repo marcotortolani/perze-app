@@ -1,6 +1,16 @@
 import { createClient } from "../supabase/client";
 import { formatRate, parseRate, type ScaledRate } from "../fx/rate";
+import { dayBefore } from "../dates/day-before";
 import { newId, todayIso } from "./ids";
+
+/**
+ * `fx_overrides.scope` (#018) todavía no está en `database.types.ts`: ese
+ * archivo se regenera con `pnpm db:types` DESPUÉS de que Marco aplique la
+ * migración `20261202090000`, y no se edita a mano. Hasta entonces el filtro
+ * por columna va con este cast; al regenerar los tipos, se reemplaza por
+ * `.eq("scope", ...)` y se borra la constante.
+ */
+const SCOPE_COLUMN = "scope" as never;
 
 export interface FxOverrideRow {
   id: string;
@@ -10,13 +20,20 @@ export interface FxOverrideRow {
   rate: ScaledRate;
   validFrom: string;
   createdBy: string | null;
+  /** ISO tal cual lo devuelve el servidor (`…+00:00`): comparar siempre con `Date.parse`. */
+  createdAt: string;
 }
 
-/** Un día calendario antes de `iso`, en UTC — mismo criterio D10 que `todayIso()`: nunca resta sobre una hora local que pueda cruzar el día. */
-function dayBefore(iso: string): string {
-  const d = new Date(`${iso}T12:00:00.000Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
+/** Fila de tarjeta del servidor (`scope = 'credit_card'`), ya en la forma local. */
+export interface FxCardOverrideServerRow {
+  id: string;
+  householdId: string;
+  base: string;
+  quote: string;
+  day: string;
+  rate: ScaledRate;
+  createdAt: string;
+  voided: boolean;
 }
 
 /**
@@ -31,15 +48,21 @@ function dayBefore(iso: string): string {
  * existente, se cierra su vigencia (`valid_to`) y se abre una nueva.
  */
 export const fxOverridesRepo = {
-  /** Overrides vigentes (`valid_to IS NULL`) del household — para hidratar el cache local de otros dispositivos/miembros. */
+  /**
+   * Overrides GENERALES vigentes (`valid_to IS NULL`, `scope = 'all'`) del
+   * household — para hidratar el cache local de otros dispositivos/miembros.
+   * Los de tarjeta (#018) tienen siempre `valid_to` y van por
+   * `listCardDayOverrides`.
+   */
   async listActive(householdId: string): Promise<FxOverrideRow[]> {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("fx_overrides")
-      .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, created_by")
+      .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, created_by, created_at")
       .eq("household_id", householdId)
+      .eq(SCOPE_COLUMN, "all" as never)
       .is("valid_to", null)
-      .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; created_by: string | null }>>();
+      .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; created_by: string | null; created_at: string }>>();
     if (error) throw error;
     return (data ?? []).map((r) => ({
       id: r.id,
@@ -49,6 +72,7 @@ export const fxOverridesRepo = {
       rate: parseRate(r.rate),
       validFrom: r.valid_from,
       createdBy: r.created_by,
+      createdAt: r.created_at,
     }));
   },
 
@@ -65,6 +89,7 @@ export const fxOverridesRepo = {
       .eq("household_id", householdId)
       .eq("base_currency", base)
       .eq("quote_currency", quote)
+      .eq(SCOPE_COLUMN, "all" as never)
       .is("valid_to", null);
     if (closeError) throw closeError;
 
@@ -89,7 +114,76 @@ export const fxOverridesRepo = {
       .eq("household_id", householdId)
       .eq("base_currency", base)
       .eq("quote_currency", quote)
+      .eq(SCOPE_COLUMN, "all" as never)
       .is("valid_to", null);
     if (error) throw error;
+  },
+
+  /**
+   * #018 — tasa de tarjeta del día. Inserta una fila `scope = 'credit_card'`
+   * con `valid_from = valid_to = day`; `created_at` lo manda el cliente para
+   * que local y servidor desempaten igual. Lanza el error de Supabase tal cual
+   * (el caller trata `23505` = ya estaba como éxito: insert idempotente).
+   */
+  async insertCardDayOverride(row: {
+    id: string;
+    householdId: string;
+    base: string;
+    quote: string;
+    rate: ScaledRate;
+    day: string;
+    createdBy: string;
+    createdAt: string;
+  }): Promise<void> {
+    const supabase = createClient();
+    const { error } = await supabase.from("fx_overrides").insert({
+      id: row.id,
+      household_id: row.householdId,
+      base_currency: row.base,
+      quote_currency: row.quote,
+      rate: formatRate(row.rate),
+      valid_from: row.day,
+      valid_to: row.day,
+      scope: "credit_card",
+      reason: "capture",
+      created_by: row.createdBy,
+      created_at: row.createdAt,
+    } as never);
+    if (error) throw error;
+  },
+
+  /** Anula (deshacer): `valid_to = valid_from - 1`. Solo toca filas de tarjeta. */
+  async voidCardDayOverride(id: string, day: string): Promise<void> {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("fx_overrides")
+      .update({ valid_to: dayBefore(day) } as never)
+      .eq("id", id)
+      .eq(SCOPE_COLUMN, "credit_card" as never);
+    if (error) throw error;
+  },
+
+  /** Tasas de tarjeta desde `since` (`YYYY-MM-DD`), incluidas las anuladas (la regla las ignora, pero así se sincroniza el deshacer). */
+  async listCardDayOverrides(householdId: string, since: string): Promise<FxCardOverrideServerRow[]> {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("fx_overrides")
+      .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, valid_to, created_at")
+      .eq("household_id", householdId)
+      .eq(SCOPE_COLUMN, "credit_card" as never)
+      .gte("valid_from", since)
+      .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; valid_to: string | null; created_at: string }>>();
+    if (error) throw error;
+    return (data ?? []).map((r) => ({
+      id: r.id,
+      householdId: r.household_id,
+      base: r.base_currency,
+      quote: r.quote_currency,
+      day: r.valid_from,
+      rate: parseRate(r.rate),
+      createdAt: r.created_at,
+      // Se calcula en JS, no en la query: `valid_to < valid_from` = anulada.
+      voided: r.valid_to !== null && r.valid_to < r.valid_from,
+    }));
   },
 };

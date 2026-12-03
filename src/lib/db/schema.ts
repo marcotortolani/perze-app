@@ -401,6 +401,26 @@ export interface FxRateRow {
   householdId: string;
 }
 
+/**
+ * #018 — tasa de tarjeta del día (`fx_overrides.scope = 'credit_card'`). Tabla
+ * aparte de `fxRates` a propósito: así nunca contamina `resolveFxRate` ni
+ * `bestByQuoteKind`, que son para overrides generales y cotizaciones.
+ */
+export interface FxCardOverrideRow {
+  id: string;
+  householdId: string;
+  /** Dirección canónica (la tasa es >= 1) — ver `canonicalCardOverride`. */
+  base: string;
+  quote: string;
+  /** YYYY-MM-DD: el override vale solo ese día. */
+  day: string;
+  rate: bigint; // ScaledRate
+  /** ISO; lo decide el dispositivo que lo crea (desempata igual que en el servidor). */
+  createdAt: string;
+  /** Anulado (deshacer): `valid_to < valid_from` en el servidor. */
+  voided: boolean;
+}
+
 export interface HouseholdFxPreferenceRow {
   householdId: string;
   currencyPair: string; // 'ARS/USD'

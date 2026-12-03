@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
@@ -30,11 +31,13 @@ import { buildIncomeDraftForShortfall } from "./insufficient-funds";
 import { CategoryStep } from "./CategoryStep";
 import { DetailsSheet } from "./DetailsSheet";
 import { VoiceCaptureSheet } from "./VoiceCaptureSheet";
-import { computeExpenseDebitAmount, computeTransferDebitAmount, hasNonZeroAmount, resolveAmountCurrency, saveDraftAsTransaction } from "./save-transaction";
+import { computeExpenseDebitAmount, computeTransferDebitAmount, hasNonZeroAmount, resolveAmountCurrency, saveDraftWithDetails } from "./save-transaction";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { buildNewCategoryInput } from "./create-category";
+import { captureScopeFor } from "./card-rate-override";
+import { recordCardOverrideAfterSave, undoCardOverrideAfterSave } from "./card-override-save";
 import { useFrequentCategories } from "./use-frequent-categories";
 import { dedupeCategoriesByIdentity } from "@/lib/analytics/category-usage";
 import { lastUsedAccount } from "@/lib/analytics/account-usage";
@@ -105,6 +108,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   const { data: tags = [] } = useTags(household?.id);
   const { data: payees = [] } = usePayees(household?.id);
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
+  const queryClient = useQueryClient();
   const invalidateCategories = useInvalidateCategories(household?.id);
   const invalidateTags = useInvalidateTags(household?.id);
   const invalidateTransactionTags = useInvalidateTransactionTags();
@@ -183,7 +187,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   // TanStack Query lo cachea entre los dos, no duplica el pedido de red.
   // Se necesita acá para el gate de saldo insuficiente, independiente de
   // que `AmountStep` lo use para su propia vista previa.
-  const suggestedRate = useSuggestedFxRate(household?.id, account?.currencyCode, counterAccount?.currencyCode);
+  const suggestedRate = useSuggestedFxRate(household?.id, account?.currencyCode, counterAccount?.currencyCode, { date: draft.occurredAt.slice(0, 10) });
 
   // Moneda por defecto: la última con la que se cargó un gasto/ingreso en
   // ESTA cuenta (`currencyForAccount`, por `createdAt`), no el `[0]` global
@@ -255,6 +259,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
     // Cambiar de cuenta cambia el par de la conversión de captura, así que
     // un rate tocado a mano deja de aplicar.
     setField("captureFxRateOverride", null);
+    setField("captureRateScope", "card");
     // Un origen recién elegido en una transferencia precargada (p. ej.
     // "pagar tarjeta") vuelve a interpretar el monto en SU moneda, no
     // en la que traía el prefill — evita una doble conversión que
@@ -275,7 +280,10 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   // con la tarjeta en USD. Mismo `queryKey` que el de `AmountStep`, así que
   // TanStack Query no duplica el pedido.
   const capturedCurrency = resolveAmountCurrency(draft, account, counterAccount);
-  const captureRate = useSuggestedFxRate(household?.id, capturedCurrency, account?.currencyCode);
+  const captureRate = useSuggestedFxRate(household?.id, capturedCurrency, account?.currencyCode, {
+    date: draft.occurredAt.slice(0, 10),
+    scope: captureScopeFor(account, draft),
+  });
 
   const categoryKind = draft.kind === "income" ? "income" : "expense";
   const sameKindCategories = dedupeCategoriesByIdentity(categories.filter((c) => c.kind === categoryKind), transactions ?? []);
@@ -344,7 +352,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
     const latestAccount = accounts.find((a) => a.id === latestDraft.accountId) ?? account;
     const latestCounterAccount = accounts.find((a) => a.id === latestDraft.counterAccountId);
 
-    const tx = await saveDraftAsTransaction({
+    const { transaction: tx, resolvedCaptureRate } = await saveDraftWithDetails({
       draft: latestDraft,
       household,
       userId,
@@ -352,6 +360,9 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
       counterAccount: latestCounterAccount,
       numberLocale: numberLocaleForUiLocale(locale),
     });
+    // #018 — la tasa ajustada con una tarjeta queda para el hogar ese día.
+    const cardOverrideId = await recordCardOverrideAfterSave({ draft: latestDraft, account: latestAccount, householdId: household.id, userId, resolvedCaptureRate });
+    if (cardOverrideId) void queryClient.invalidateQueries({ queryKey: ["fx-suggested-rate"] });
     invalidateTransactions();
     if (latestDraft.tagIds.length > 0) invalidateTransactionTags();
     // B14 — habilita los 60s de edición sin PIN sobre este movimiento puntual.
@@ -388,6 +399,9 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
         label: t("capture.undo"),
         onClick: async () => {
           await transactionsRepo.softDelete(tx.id);
+          // #018 — deshacer el gasto deshace el ajuste del día que creó.
+          await undoCardOverrideAfterSave(household.id, cardOverrideId, tx.id);
+          void queryClient.invalidateQueries({ queryKey: ["fx-suggested-rate"] });
           invalidateTransactions();
         },
       },
@@ -558,6 +572,10 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
           transactions={transactions}
           onCounterFxRateChange={(rate) => setField("counterFxRateOverride", rate)}
           onCaptureFxRateChange={(rate) => setField("captureFxRateOverride", rate)}
+          onUseMarketRate={() => {
+            setField("captureRateScope", "market");
+            setField("captureFxRateOverride", null);
+          }}
           onOpenCurrencyPicker={() => setSheet("currency")}
           onKindChange={setKind}
           onAmountKey={handleAmountKey}
@@ -625,7 +643,10 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
           // anterior: dejarlo puesto aplicaría la tasa de USD/UYU a un par
           // que ya no es ese, en silencio.
           setField("captureFxRateOverride", null);
+          setField("captureRateScope", "card");
         }}
+        rateDate={draft.occurredAt.slice(0, 10)}
+        rateScope={captureScopeFor(account, draft)}
       />
 
       <AccountPickerSheet
