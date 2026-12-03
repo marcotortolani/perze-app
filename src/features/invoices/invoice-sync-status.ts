@@ -47,3 +47,20 @@ export async function invoiceOutboxEntries(invoiceId: string): Promise<OutboxEnt
 export async function invoiceSyncStatus(invoiceId: string): Promise<InvoiceSyncStatus> {
   return summarizeInvoiceSync(await invoiceOutboxEntries(invoiceId));
 }
+
+/**
+ * Estado de sync de TODAS las facturas con algo en el outbox, de una pasada (la lista pinta "falta
+ * sincronizar" por fila). Solo cuenta la factura y sus patas: los pasivos que se crean en el primer cobro
+ * se ven en el detalle (`invoiceOutboxEntries`), que es donde se explica. Una factura ausente = sincronizada.
+ */
+export async function invoiceSyncStates(): Promise<Record<string, InvoiceSyncState>> {
+  const all = await getDb().outbox.toCollection().toArray();
+  const byInvoice = new Map<string, OutboxEntryRow[]>();
+  for (const e of all) {
+    const id = e.table === "invoices" ? e.entityId : e.table === "transactions" ? (e.payload as { invoiceId?: unknown } | null)?.invoiceId : undefined;
+    if (typeof id === "string") byInvoice.set(id, [...(byInvoice.get(id) ?? []), e]);
+  }
+  const states: Record<string, InvoiceSyncState> = {};
+  for (const [id, entries] of byInvoice) states[id] = summarizeInvoiceSync(entries).state;
+  return states;
+}

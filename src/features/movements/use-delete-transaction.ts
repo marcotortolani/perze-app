@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useInvalidateAfterTransactionWrite } from "@/hooks/use-transactions";
+import { useGeneratedLockNotice } from "@/features/invoices/use-generated-lock-notice";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 
 /**
@@ -12,9 +13,18 @@ import { transactionsRepo } from "@/lib/repos/transactions-repo";
 export function useDeleteTransactionWithUndo(householdId: string | undefined) {
   const t = useTranslations();
   const invalidateTransactions = useInvalidateAfterTransactionWrite(householdId);
+  const noticeIfGenerated = useGeneratedLockNotice();
 
-  return async (id: string) => {
-    await transactionsRepo.softDelete(id);
+  /** `false` si no se borró: un movimiento que generó una factura no se borra desde acá (C10), se avisa por qué. */
+  return async (id: string): Promise<boolean> => {
+    try {
+      await transactionsRepo.softDelete(id);
+    } catch (error) {
+      if (!(await noticeIfGenerated(error))) throw error;
+      // El swipe ya sacó la fila de la vista: se vuelve a leer para que reaparezca.
+      invalidateTransactions();
+      return false;
+    }
     invalidateTransactions();
     toast(t("transactions.list.deleted"), {
       duration: 5000,
@@ -26,5 +36,6 @@ export function useDeleteTransactionWithUndo(householdId: string | undefined) {
         },
       },
     });
+    return true;
   };
 }

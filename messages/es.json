@@ -477,6 +477,7 @@
    "next": "Siguiente",
    "saveChanges": "Guardar cambios",
    "updated": "Movimiento actualizado",
+   "saveFailed": "No pudimos guardar los cambios. Probá de nuevo; lo que editaste sigue acá.",
    "voiceUnavailable": "La captura por voz no está disponible al editar."
   }
  },
@@ -2163,7 +2164,11 @@
    "invalidShare": "El porcentaje del socio va entre 0,01 % y 100 %.",
    "partnerHasPendingInvoices": "{name} tiene facturas emitidas sin cobrar: cobralas o anulalas antes de archivar al socio.",
    "keepLocalBlocked": "Otro dispositivo ya cobró esta factura: quedate con la versión del servidor.",
-   "conflictMismatch": "El conflicto no coincide con la factura: descartalo y volvé a sincronizar."
+   "conflictMismatch": "El conflicto no coincide con la factura: descartalo y volvé a sincronizar.",
+   "voidCollected": "Una factura cobrada no se anula: deshacé el cobro primero y después anulala.",
+   "generatedLockedEdit": "Este movimiento lo generó la factura {number}: se cambia desde la factura.",
+   "generatedLockedOff": "Este movimiento lo generó una factura. Prendé Facturación en Más → Módulos para cambiarlo desde la factura.",
+   "openInvoice": "Ver factura"
   },
   "list": {
    "title": "Facturación",
@@ -2199,7 +2204,9 @@
    "liabilityTaxMeta": "Se suma con cada cobro",
    "liabilityPartner": "A pagar a {name}",
    "liabilityPartnerMeta": "Parte del socio de lo cobrado",
-   "liabilityOther": "{name}"
+   "liabilityOther": "{name}",
+   "syncPending": "falta sincronizar",
+   "syncAttention": "no se pudo sincronizar"
   },
   "detail": {
    "back": "Volver",
@@ -2217,6 +2224,7 @@
    "badgeDraft": "Borrador · falta {fields}",
    "subtitleIssued": "{client} · emitida el {date}",
    "subtitleClient": "{client}",
+   "subtitleCollected": "{client} · {account}",
    "voidNote": "No cuenta en pendientes, ingresos ni IVA.",
    "draftNote": "Completala y pasa a Pendiente sola.",
    "invoiceCaption": "Factura",
@@ -2237,7 +2245,36 @@
    "voided": "Factura {number} anulada.",
    "unvoided": "Anulación deshecha.",
    "draftDeleted": "Borrador borrado.",
-   "actionFailed": "No pudimos hacerlo. Probá de nuevo."
+   "actionFailed": "No pudimos hacerlo. Probá de nuevo.",
+   "collectDate": "Fecha de cobro",
+   "collect": "Se cobró",
+   "collectedToast": "Factura {number} cobrada: {account} suma {amount}.",
+   "collectUndone": "Cobro de la factura {number} deshecho.",
+   "collectRedone": "Cobro rehecho: los movimientos quedaron como dice la factura.",
+   "undoCollect": "Deshacer cobro",
+   "redoCollect": "Rehacer cobro",
+   "undoBlockedNames": "Solo {names} o un admin pueden deshacer este cobro. Pedíselo a alguno de ellos.",
+   "undoBlockedAdmin": "Solo quien cobró o un admin pueden deshacer este cobro. Pedíselo a alguno de los dos.",
+   "legsChangedBadge": "Los movimientos de esta factura cambiaron",
+   "legsChangedHint": "Alguien cambió el cobro por fuera de la factura. Rehacerlo lo deja como esta factura dice.",
+   "badgeCollectedBy": "Cobrada el {date} por {name}",
+   "syncDone": "Sincronizada",
+   "syncPending": "{count, plural, one {Falta sincronizar # cambio} other {Falta sincronizar # cambios}} · sale al volver la señal",
+   "syncFailed": "No se pudo sincronizar la factura. Está a salvo en el teléfono.",
+   "syncFailedCollect": "No se pudo sincronizar el cobro. Está a salvo en el teléfono.",
+   "syncConflict": "Otro dispositivo cambió esta factura al mismo tiempo. Elegí con cuál te quedás.",
+   "syncOpen": "Ver sincronización"
+  },
+  "conflict": {
+   "explainer": "Vos y otro dispositivo cambiaron esta factura mientras alguno estaba sin conexión. Elegí cuál se queda: la otra versión se descarta.",
+   "partnerTitle": "Socio {name}",
+   "partnerNoName": "Socio sin nombre",
+   "status": {
+    "draft": "Borrador",
+    "issued": "Pendiente",
+    "collected": "Cobrada",
+    "void": "Anulada"
+   }
   },
   "form": {
    "titleNew": "Nueva factura",

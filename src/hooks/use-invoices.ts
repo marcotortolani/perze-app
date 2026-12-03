@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InvoiceStatus } from "@/lib/db/schema";
 import { invoicesRepo } from "@/lib/repos/invoices-repo";
 import { invoicePartnersRepo } from "@/lib/repos/invoice-partners-repo";
-import { invoiceSyncStatus } from "@/features/invoices/invoice-sync-status";
+import { invoiceInvalidationKeys } from "@/features/invoices/invoice-invalidation";
+import { invoiceSyncStates, invoiceSyncStatus } from "@/features/invoices/invoice-sync-status";
 
 export function invoicesKey(householdId: string, status?: InvoiceStatus) {
   return status === undefined ? (["invoices", householdId] as const) : (["invoices", householdId, status] as const);
@@ -78,6 +79,15 @@ export function useInvoiceSyncStatus(invoiceId: string | undefined) {
   });
 }
 
+/** Estado de sync por factura para la lista: una sola lectura del outbox, no una por fila. */
+export function useInvoiceSyncMap() {
+  return useQuery({
+    queryKey: ["invoice-sync-map"] as const,
+    queryFn: invoiceSyncStates,
+    refetchInterval: (query) => (query.state.data && Object.keys(query.state.data).length > 0 ? 5_000 : false),
+  });
+}
+
 export function useInvoicePartners(householdId: string | undefined, includeArchived = false) {
   return useQuery({
     queryKey: invoicePartnersKey(householdId ?? "", includeArchived),
@@ -94,13 +104,13 @@ export function useInvoicePartner(id: string | undefined) {
   });
 }
 
-/** Cobrar, deshacer y rehacer tocan facturas, patas, cuentas y movimientos: se invalida todo lo de Facturación. */
+/** Cobrar, deshacer, rehacer y anular tocan facturas, movimientos, cuentas y pasivos: se invalida todo junto. */
 export function useInvalidateInvoices(householdId: string | undefined) {
   const queryClient = useQueryClient();
   return () => {
     if (!householdId) return;
-    for (const key of [["invoices", householdId], ["invoice"], ["invoice-legs"], ["invoice-legs-check"], ["invoice-sync"], ["invoice-partners", householdId], ["invoice-partner"]]) {
-      queryClient.invalidateQueries({ queryKey: key, refetchType: "all" });
+    for (const queryKey of invoiceInvalidationKeys(householdId)) {
+      queryClient.invalidateQueries({ queryKey, refetchType: "all" });
     }
   };
 }

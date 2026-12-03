@@ -477,6 +477,7 @@
    "next": "Avançar",
    "saveChanges": "Salvar alterações",
    "updated": "Movimentação atualizada",
+   "saveFailed": "Não foi possível salvar as alterações. Tente de novo; o que você editou continua aqui.",
    "voiceUnavailable": "A captura por voz não está disponível ao editar."
   }
  },
@@ -2163,7 +2164,11 @@
    "invalidShare": "A porcentagem do sócio vai de 0,01% a 100%.",
    "partnerHasPendingInvoices": "{name} tem faturas emitidas ainda não recebidas: receba-as ou anule-as antes de arquivar o sócio.",
    "keepLocalBlocked": "Outro dispositivo já recebeu esta fatura: fique com a versão do servidor.",
-   "conflictMismatch": "O conflito não corresponde à fatura: descarte-o e sincronize de novo."
+   "conflictMismatch": "O conflito não corresponde à fatura: descarte-o e sincronize de novo.",
+   "voidCollected": "Uma fatura recebida não pode ser anulada: desfaça o recebimento primeiro e depois anule.",
+   "generatedLockedEdit": "Este lançamento foi gerado pela fatura {number}: altere pela fatura.",
+   "generatedLockedOff": "Este lançamento foi gerado por uma fatura. Ative Faturamento em Mais → Módulos para alterá-lo pela fatura.",
+   "openInvoice": "Ver fatura"
   },
   "list": {
    "title": "Faturamento",
@@ -2199,7 +2204,9 @@
    "liabilityTaxMeta": "Soma a cada recebimento",
    "liabilityPartner": "A pagar a {name}",
    "liabilityPartnerMeta": "Parte do sócio do que foi recebido",
-   "liabilityOther": "{name}"
+   "liabilityOther": "{name}",
+   "syncPending": "falta sincronizar",
+   "syncAttention": "não foi possível sincronizar"
   },
   "detail": {
    "back": "Voltar",
@@ -2217,6 +2224,7 @@
    "badgeDraft": "Rascunho · falta {fields}",
    "subtitleIssued": "{client} · emitida em {date}",
    "subtitleClient": "{client}",
+   "subtitleCollected": "{client} · {account}",
    "voidNote": "Não conta em pendentes, receitas nem imposto.",
    "draftNote": "Complete e ela passa a Pendente sozinha.",
    "invoiceCaption": "Fatura",
@@ -2237,7 +2245,36 @@
    "voided": "Fatura {number} anulada.",
    "unvoided": "Anulação desfeita.",
    "draftDeleted": "Rascunho apagado.",
-   "actionFailed": "Não conseguimos fazer isso. Tente de novo."
+   "actionFailed": "Não conseguimos fazer isso. Tente de novo.",
+   "collectDate": "Data do recebimento",
+   "collect": "Recebi",
+   "collectedToast": "Fatura {number} recebida: {account} soma {amount}.",
+   "collectUndone": "Recebimento da fatura {number} desfeito.",
+   "collectRedone": "Recebimento refeito: os lançamentos agora seguem a fatura.",
+   "undoCollect": "Desfazer recebimento",
+   "redoCollect": "Refazer recebimento",
+   "undoBlockedNames": "Somente {names} ou um admin podem desfazer este recebimento. Peça a um deles.",
+   "undoBlockedAdmin": "Somente quem recebeu ou um admin podem desfazer este recebimento. Peça a um dos dois.",
+   "legsChangedBadge": "Os lançamentos desta fatura mudaram",
+   "legsChangedHint": "Alguém mudou o recebimento fora da fatura. Refazê-lo o deixa como a fatura diz.",
+   "badgeCollectedBy": "Recebida em {date} por {name}",
+   "syncDone": "Sincronizada",
+   "syncPending": "{count, plural, one {Falta sincronizar # alteração} other {Faltam sincronizar # alterações}} · sai quando o sinal voltar",
+   "syncFailed": "Não foi possível sincronizar a fatura. Ela está salva no celular.",
+   "syncFailedCollect": "Não foi possível sincronizar o recebimento. Ele está salvo no celular.",
+   "syncConflict": "Outro dispositivo alterou esta fatura ao mesmo tempo. Escolha com qual ficar.",
+   "syncOpen": "Ver sincronização"
+  },
+  "conflict": {
+   "explainer": "Você e outro dispositivo alteraram esta fatura enquanto um estava sem conexão. Escolha qual fica: a outra versão é descartada.",
+   "partnerTitle": "Sócio {name}",
+   "partnerNoName": "Sócio sem nome",
+   "status": {
+    "draft": "Rascunho",
+    "issued": "Pendente",
+    "collected": "Recebida",
+    "void": "Anulada"
+   }
   },
   "form": {
    "titleNew": "Nova fatura",

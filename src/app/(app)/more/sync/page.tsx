@@ -14,8 +14,11 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useConflicts } from "@/hooks/use-conflicts";
 import { useCategories } from "@/hooks/use-categories";
 import { useCategoryLabel } from "@/hooks/use-category-label";
+import { useQueryClient } from "@tanstack/react-query";
+import { invoiceInvalidationKeys } from "@/features/invoices/invoice-invalidation";
 import { useInvalidateAfterTransactionWrite } from "@/hooks/use-transactions";
-import { InvoicingConflictError } from "@/features/invoices/invoice-conflicts";
+import { InvoicingConflictError, summarizeInvoiceConflictSide } from "@/features/invoices/invoice-conflicts";
+import { invoiceErrorKey } from "@/features/invoices/invoice-errors";
 import { conflictsRepo } from "@/lib/repos/conflicts-repo";
 import type { ConflictRecordRow } from "@/lib/db/schema";
 import { formatAmountCompact } from "@/lib/money/format";
@@ -57,11 +60,26 @@ export default function SyncPage() {
   const { data: categories = [] } = useCategories(household?.id);
   const categoryLabel = useCategoryLabel();
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
+  const queryClient = useQueryClient();
+  // Directo con las keys puras: `useInvalidateInvoices` vive en `use-invoices`, que arrastra el repo de Facturación con el módulo apagado.
+  const invalidateInvoices = () => {
+    if (!household) return;
+    for (const queryKey of invoiceInvalidationKeys(household.id)) queryClient.invalidateQueries({ queryKey, refetchType: "all" });
+  };
   const [resolving, setResolving] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<number | null>(null);
   const [retryingAll, setRetryingAll] = useState(false);
   const [discarding, setDiscarding] = useState<number | null>(null);
   usePageHeader({ title: t("syncDiagnosticsPage.title"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
+
+  /** Una versión de un conflicto de Facturación: título y monto/estado en vez del "movimiento de 0" que `summarize` armaría. */
+  const summarizeInvoiceSide = (table: "invoices" | "invoice_partners", payload: Record<string, unknown>) => {
+    const side = summarizeInvoiceConflictSide(table, payload);
+    const title = table === "invoice_partners" ? (side.title ? t("invoicing.conflict.partnerTitle", { name: side.title }) : t("invoicing.conflict.partnerNoName")) : side.title ? t("invoicing.list.invoiceTitle", { number: side.title }) : t("invoicing.list.noNumber");
+    const amount = side.total !== null && side.currency !== null ? formatAmountCompact(money(side.total, side.currency), { showSign: false }) : "";
+    const status = side.status === "draft" || side.status === "issued" || side.status === "collected" || side.status === "void" ? t(`invoicing.conflict.status.${side.status}`) : "";
+    return { title, amount, status };
+  };
 
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const labelFor = (id: string | null) => (id && categoryById.has(id) ? categoryLabel(categoryById.get(id)!) : t("conflictsPage.noCategory"));
@@ -76,11 +94,14 @@ export default function SyncPage() {
       if (keep === "local") await conflictsRepo.keepLocal(conflict);
       else await conflictsRepo.keepServer(conflict);
       invalidateTransactions();
+      // Un conflicto de factura cambia la fila de la factura y el detalle que la muestra.
+      invalidateInvoices();
       await refresh();
       toast(t("conflictsPage.resolved"));
     } catch (e) {
       // M1/B4 de Facturación: el conflicto se bloquea con un motivo que la persona puede leer.
-      if (e instanceof InvoicingConflictError) toast(t(`invoicing.errors.${e.code}`));
+      const key = e instanceof InvoicingConflictError ? invoiceErrorKey(e) : null;
+      if (key !== null) toast(t(`invoicing.errors.${key}`));
       else throw e;
     } finally {
       setResolving(null);
@@ -150,25 +171,30 @@ export default function SyncPage() {
           <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="t-caption" style={{ color: "var(--text-muted)", padding: "0 4px" }}>{t("conflictsPage.title")}</div>
             {conflicts.map((conflict) => {
-              const mine = summarize(conflict.localPayload, labelFor);
-              const theirs = summarize(conflict.serverPayload, labelFor);
+              const invoiceTable = conflict.table === "invoices" || conflict.table === "invoice_partners" ? conflict.table : null;
+              const mine = invoiceTable ? summarizeInvoiceSide(invoiceTable, conflict.localPayload) : summarize(conflict.localPayload, labelFor);
+              const theirs = invoiceTable ? summarizeInvoiceSide(invoiceTable, conflict.serverPayload) : summarize(conflict.serverPayload, labelFor);
+              // Las dos formas comparten `amount`; las de factura suman título y estado en vez de categoría y nota.
+              const lines = (side: typeof mine) =>
+                "title" in side
+                  ? [side.title, side.amount, side.status]
+                  : [side.amount, side.category, side.note];
               return (
                 <div key={conflict.id} style={{ background: "var(--surface-1)", borderRadius: "var(--radius-card)", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <p className="t-body" style={{ margin: 0, color: "var(--text-primary)" }}>{t("conflictsPage.explainer")}</p>
+                  <p className="t-body" style={{ margin: 0, color: "var(--text-primary)" }}>{invoiceTable ? t("invoicing.conflict.explainer") : t("conflictsPage.explainer")}</p>
 
                   <div style={{ display: "flex", gap: 12 }}>
-                    <div style={{ flex: 1, background: "var(--surface-2)", borderRadius: "var(--radius-input)", padding: 12 }}>
-                      <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("conflictsPage.yours")}</div>
-                      <div style={{ marginTop: 4, fontSize: 15, color: "var(--text-primary)" }}>{mine.amount}</div>
-                      <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>{mine.category}</div>
-                      {mine.note ? <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{mine.note}</div> : null}
-                    </div>
-                    <div style={{ flex: 1, background: "var(--surface-2)", borderRadius: "var(--radius-input)", padding: 12 }}>
-                      <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("conflictsPage.theirs")}</div>
-                      <div style={{ marginTop: 4, fontSize: 15, color: "var(--text-primary)" }}>{theirs.amount}</div>
-                      <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>{theirs.category}</div>
-                      {theirs.note ? <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{theirs.note}</div> : null}
-                    </div>
+                    {([["conflictsPage.yours", mine], ["conflictsPage.theirs", theirs]] as const).map(([label, side]) => {
+                      const [first, second, third] = lines(side);
+                      return (
+                        <div key={label} style={{ flex: 1, background: "var(--surface-2)", borderRadius: "var(--radius-input)", padding: 12 }}>
+                          <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t(label)}</div>
+                          <div style={{ marginTop: 4, fontSize: 15, color: "var(--text-primary)" }}>{first}</div>
+                          {second ? <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>{second}</div> : null}
+                          {third ? <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{third}</div> : null}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   <div style={{ display: "flex", gap: 8 }}>
