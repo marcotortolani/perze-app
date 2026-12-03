@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.3] — 2026-12-03
+
+### Toasts: botón de acción con área táctil de 44×44 (#076, E9)
+
+Sin cambios de esquema, de dependencias ni de auth.
+
+- **`Toaster`** (`components/ui/sonner.tsx`): sonner dibuja sus botones de 24 px de alto (71×24 a 375 px). `actionButton` y `cancelButton` llevan `TOAST_BUTTON_HIT_AREA`, un `::before` transparente que extiende el área táctil 10 px arriba y abajo y 8 px a los lados (44×87 medido). Se ve igual; cabe dentro del padding de 16 px del toast. Aplica a todos los toasts de la app ("Deshacer", "Ver factura"…).
+- **e2e**: `invoicing.spec.ts` mide con `elementFromPoint` que el botón "Deshacer" se ve de menos de 44 px pero responde en ≥44×44. Corrido a 375 (iPhone 13) y a 1440×900.
+
+---
+
 ## [0.58.2] — 2026-12-03
 
 ### Facturación: hoja "Se cobró" con vista previa y montos en "Rehacer cobro" (#074, E8)
