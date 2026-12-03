@@ -6,6 +6,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.4] — 2026-12-02
+
+### Movimiento sin cotización: monto original y marca en vez de `$U 0` (REC-04)
+
+- Un gasto en otra moneda sin cotización se veía `Restaurants $U 0.00` en la
+  lista y "Unresolved — needs_fx" en el detalle. `rowRateDisplay` /
+  `transactionRowRate` (`src/lib/fx/row-rate.ts`) deciden el monto a mostrar:
+  si `amount` es el placeholder 0, la fila muestra el original con signo
+  (`-AR$ 180,00`) y la marca "Sin cotización" (prop `noRate` de
+  `TransactionRow`) en Movimientos, Home, Cuenta y ciclo de tarjeta.
+- Detalle: hero con el monto original (`TransactionHeroAmount`) y copy i18n
+  "Sin cotización ARS → UYU" en vez de `needs_fx`.
+- Encabezado del día: si todas las filas del día quedan excluidas por falta de
+  cotización, "—" en lugar de `+$U 0,00` (`dayNetSummary`).
+- Pendiente (#053): un gasto recién capturado sin tasa se clasifica como
+  incluido en `classifyCashFlow` y su día sigue mostrando `+$U 0,00`.
+
 ## [0.50.3] — 2026-12-02
 
 ### Deshacer al archivar o borrar (UX-10)
