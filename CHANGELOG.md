@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.6] — 2026-12-03
+
+### Docs: contrato de los componentes de Facturación y el caption como nivel tipográfico (#078, E10)
+
+Solo documentación. Sin cambios de código, de esquema, de dependencias ni de auth.
+
+- **`docs/contrato-componentes.md` § 4.2 (nueva) — composiciones de feature de Facturación**: fichas de `KeypadSheet`, `PartnerShareControl`, `InvoiceDateSheet`, `PayLiabilitySheet` y `PayableHistory`, sacadas del código. No son primitivos ni habilitan nuevos. `Keypad` no tiene modo porcentaje: el porcentaje se dibuja con `t-hero-xl` y sin `font-mono`.
+- **§ 0, regla 6**: la dirección de una deuda (sube o baja lo que se debe, en `PayableHistory`) no es polaridad de dinero. Alcanza con signo y palabra.
+- **§ 7.3 y `docs/02-design-system.md`**: el `caption` cuenta como uno de los 3 niveles tipográficos visibles (decisión de Marco del 2026-12-03).
+
+---
+
 ## [0.58.5] — 2026-12-03
 
 ### Facturación: ajustes menores de design-qa de E7 (#077, E9)

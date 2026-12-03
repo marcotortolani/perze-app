@@ -34,6 +34,11 @@ Estas seis reglas se verifican en revisión de código, no en revisión de dise�
    polaridad va con signo y flecha; todo miembro va con inicial o nombre. Aqua es
    ingreso o progreso, naranja es gasto en gráficos o negativo enfatizado, y nunca se usa
    verde/rojo como polaridad de dinero.
+   *Aclaración (decisión de Marco, 2026-12-03): la dirección de una deuda no es polaridad
+   de dinero.* Que un movimiento suba o baje lo que se debe en un pasivo (`PayableHistory`,
+   § 4.2) es un cambio de estado de la deuda, no un ingreso ni un gasto: ahí alcanza con
+   signo + palabra ("+ suma", "− resta"), sin flecha. La flecha obligatoria de esta regla
+   es para montos que entran o salen del bolsillo del usuario.
 
 **Dinero y cantidades son dos dominios distintos, con dos funciones distintas.** La v2 de este
 contrato los confundió en una sola `formatNumber(value: number, decimals)` — y esa firma recibe
@@ -680,6 +685,87 @@ ficha de ese componente en § 2/§ 2.5, no acá dos veces.
 
 ---
 
+## 4.2 · Composiciones de feature — Facturación
+
+Cinco piezas del módulo `invoicing` (`src/features/invoices/`) que **no son primitivos del
+sistema de diseño**: no viven en `src/design-system/` y ninguna se reutiliza fuera de
+Facturación. Son composiciones de componentes ya fichados (`Sheet`, `Keypad`, `Button`,
+`SegmentedControl`, `DateStrip`, `MonthCalendar`, `ListRow`, `Amount`…) que resuelven un
+patrón de la feature (decisión de Marco, 2026-12-03: se documentan acá en vez de declararse
+fuera del contrato). Su ficha existe para que la próxima pantalla las reutilice en vez de
+reescribirlas; **no abren la puerta a nuevos primitivos** — si hace falta algo que no sale de
+componer lo que ya está fichado, se para y se pregunta.
+
+Tres cosas que valen para las cinco:
+
+- **`Keypad` no tiene modo porcentaje.** Solo conoce dígitos, separador decimal y borrar
+  (`operators={false}` en todos estos usos). El porcentaje se arma afuera, con
+  `appendPercentKey` y `percentTextToBps` (`invoice-format.ts`), y la cifra se dibuja a mano
+  con la escala héroe (`t-hero-xl`) **sin `font-mono`**: las cifras héroe usan figuras
+  proporcionales (`docs/02-design-system.md`). Es una decisión implícita de `TaxRatePicker` y
+  `PartnerShareControl`, no un componente `PercentKeypad`. Lo mismo vale para el monto: lo
+  que se está construyendo con el keypad es el único caso de `hero-xl` (CON-28), y las cifras
+  ya resueltas van en `hero`.
+- **Nunca `<input type="number">`** para un monto, un porcentaje o una tasa.
+- **Los textos son claves i18n** `invoicing.*` en las tres lenguas; ninguna pieza hardcodea
+  copy.
+
+### KeypadSheet
+
+- **Existe para:** la superficie de teclado numérico de Facturación — neto, tasa a medida, impuesto corregido y % del socio comparten este sheet. Solo pone la superficie; cómo se arma el texto con cada tecla lo decide quien la llama.
+- **Props:** `open: boolean` · `title: string` · `onClose: () => void` · `hero: ReactNode` (la cifra en edición: un `<Amount>` o un porcentaje) · `caption?: string` (línea de apoyo bajo la cifra) · `error?: string | null` (propone la corrección; no reemplaza a `caption`) · `above?: ReactNode` (arriba de la cifra, p. ej. las tasas ya usadas) · `announceValue?: string` · `onKey: (key: string) => void` · `onClear: () => void` · `confirmLabel: string` · `confirmDisabled?: boolean` · `onConfirm: () => void` · `secondaryLabel?: string` + `onSecondary?: () => void` (el secundario solo se dibuja si vienen los dos).
+- **Estados:** abierto · cerrado (el `Sheet` no renderiza) · con `caption` · con `error` · confirmar deshabilitado.
+- **Tokens:** los de `Sheet` (`height="auto"`), `Keypad` y `Button`; texto `t-label` en `--text-muted` (caption) y `--text-secondary` (error).
+- **A11y:** `caption` va en `role="status"` y `error` en `role="alert"`; `announceValue` se pasa al `Keypad` para anunciar la cifra en cada tecla. El error nunca va solo en color.
+- **Compone:** `Sheet` + `Keypad operators={false}` + `Button` (primario `size="lg"` y secundario `ghost`). Un solo primario por sheet.
+- **Quién la usa:** `InvoiceForm` (neto), `TaxOverrideRow` (impuesto corregido), `TaxRatePicker` (tasa a medida), `PartnerShareControl` (% del socio).
+
+### PartnerShareControl
+
+- **Existe para:** elegir el porcentaje que le toca a un socio en una factura: tres atajos y "Otro" con keypad.
+- **Props:** `value: number | null` (basis points; `null` = sin elegir) · `onChange: (bps: number) => void`.
+- **Estados:** sin valor (ningún segmento seleccionado) · atajo seleccionado (25 · 50 · 75 %, `2500/5000/7500` bps) · valor propio (el segmento "Otro" pasa a mostrar el porcentaje elegido) · keypad abierto con error (`shareTooHigh` sobre 100 %, `shareTooLow` bajo 0,01 %) · confirmar habilitado solo con un valor válido (`isValidShareBps`, el mismo rango que el `CHECK` de la base).
+- **Tokens:** los de `SegmentedControl` y `KeypadSheet`; la cifra del keypad en `t-hero-xl` `--text-primary`.
+- **A11y:** hereda la de `SegmentedControl` (radiogrupo, foco visible) y la de `KeypadSheet`; el botón de confirmar dice el porcentaje que se va a usar ("Usar 33,5 %"). El separador decimal sale del idioma (`decimalSeparatorForLocale`).
+- **Compone:** `SegmentedControl` (sin `emphasis="brand"`: es una selección por superficie, no identidad de dato) + `KeypadSheet`. El keypad de porcentaje dibuja la cifra con la escala héroe, sin `font-mono` (ver arriba).
+- **Quién la usa:** `InvoiceForm`, en la fila del socio.
+
+### InvoiceDateSheet
+
+- **Existe para:** la fecha de la factura (y del cobro y del pago): la tira de días de la captura y, con "Otra fecha", el calendario del mes en el mismo sheet.
+- **Props:** `open: boolean` · `onClose: () => void` · `value: string` (`YYYY-MM-DD`) · `onSelect: (date: string) => void` · `startInCalendar?: boolean` (default `false`; abre directo en el calendario, para cuando viene de un "Otra fecha" de otra hoja) · `style?: CSSProperties` (se funde con el tope de ancho propio).
+- **Estados:** tira de días (alto `auto`) · calendario (alto 520) · mes siguiente deshabilitado al llegar al tope · días fuera de rango deshabilitados. Al elegir una fecha llama a `onSelect` y se cierra, volviendo al modo inicial.
+- **Rango:** el mismo de la captura — pasado sin límite, futuro hasta hoy + 31 días (`isDateAllowed`, `canGoToMonth`). Trabaja con día calendario, no con instante: "hoy" sale de `todayIso()` y la fecha se guarda sin hora.
+- **Tokens:** los de `Sheet`, `DateStrip` y `MonthCalendar` (`--selection-ring`, `--text-muted`); `--content-max-width` como tope de ancho del sheet en desktop (si no, ocupa el 90 % del viewport).
+- **A11y:** las flechas de mes son `button` de 44×44 con `aria-label` (`prevMonth` / `nextMonth`); el encabezado del mes lleva `aria-live="polite"`; el botón "Otra fecha" mide al menos 44 de alto. Las fechas narrativas salen de `formatDateShort` (la excepción declarada de CLAUDE.md); el inicio de semana, de Ajustes → Formato (`useWeekStartsOn`).
+- **Compone:** `Sheet` + `DateStrip` + `MonthCalendar` + `Icon`, más dos `<button>` crudos para cambiar de mes y uno para "Otra fecha" (el mismo recurso que `DetailsSheet` de la captura).
+- **Quién la usa:** `InvoiceForm`, `CollectSheet` (con `startInCalendar`) y `PayLiabilitySheet`.
+
+### PayLiabilitySheet
+
+- **Existe para:** pagar el impuesto o la parte de un socio (un pasivo `payable`) con un solo sheet de varios pasos. El pago se registra como transferencia (no es gasto) con `payLiabilityAccount`; es optimista por el outbox y ofrece Deshacer en vez de pedir confirmación.
+- **Props:** `liabilityAccount: AccountRow` (el pasivo; se monta solo mientras está abierta, así el estado se reinicia en cada apertura) · `label: string` ("IVA a pagar" o "Parte de {socio}", ya localizado) · `sources: readonly AccountRow[]` (cuentas gastables ofrecidas como origen; nunca un pasivo) · `defaultSourceId: string | null` (la cuenta del último cobro) · `household: HouseholdRow` · `userId: string` · `locale: Locale` · `onClose: () => void`.
+- **Pasos** (estado interno, no son rutas): `main` (monto, cuenta de origen, tasa si hay otra moneda, fecha y el botón de pagar) · `amount` (keypad para bajar el monto: pago parcial) · `source` (lista de cuentas de origen) · `rate` (keypad de la tasa; solo con origen en otra moneda) · `date` (delega en `InvoiceDateSheet`).
+- **Estados:** sin cuentas de origen (`EmptyState` con salida a crear una cuenta) · pago normal · pago parcial ("Quedan X") · pago de más (permitido, #073: avisa cuánto queda a favor y el próximo cobro lo descuenta) · error de validación (`zero`, `insufficient`, o falta de cotización) · guardando · offline (aviso de que se sincroniza al volver la señal) · error al guardar (toast).
+- **Un solo primario por paso.** Con un error el primario no se ofrece: la salida va como `secondary` ("Pagar hasta X") o `ghost` ("Otra cuenta"). Se rechaza pagar de una cuenta que no alcanza.
+- **Tokens:** los de `Sheet`, `Amount` (`hero` en el paso principal, `hero-xl` solo en el paso `amount`, donde el usuario construye la cifra), `Keypad`, `ListRow`, `AccountRow`; `--content-max-width` como tope de ancho.
+- **A11y:** el botón del monto es un `button` de al menos 44 de alto cuyo `aria-label` incluye la cifra ("Editar monto: $ 1.200"); los avisos de error van en `role="alert"` con ícono y texto, y los informativos en `role="status"`; los `Keypad` anuncian la cifra con `announceValue`. Nada se comunica solo por color.
+- **Compone:** `Sheet` + `AccountRow` + `Keypad` + `ListRow` + `Amount` + `EmptyState` + `Button` + `Icon`, más `InvoiceDateSheet`.
+- **Quién la usa:** solo `PayLiabilityButton` (la monta cuando el botón se abre). Ese botón se carga diferido (`next/dynamic`, C16) y solo con el módulo prendido, desde `AccountDetailContent` (primario) y `InvoicesListContent` (secundario). No se dibuja si no hay nada que pagar o si quien mira es `viewer`.
+
+### PayableHistory
+
+- **Existe para:** el historial de un pasivo de Facturación: cada cobro que subió lo que se debe ("Factura N · cliente", con link a la factura) y cada pago que lo bajó ("Pago desde …").
+- **Props:** `liabilityId: string` (el pasivo, `kind = 'payable'`) · `currency: string` (la del pasivo; todos los montos se muestran en ella) · `householdId: string` · `transactions: readonly TransactionRow[]` (movimientos de la cuenta, del más nuevo al más viejo).
+- **Estados:** con filas (hasta 20, `HISTORY_LIMIT`) · vacío (texto `accountsPage.detail.noTransactions`) · fila de factura (navega a `/invoices?invoice=<id>`) · fila de pago u otro movimiento (navega a `/transactions?tx=<id>`). La clasificación (`invoice` / `payment` / `other`) y la dirección (`add` / `sub`) salen de `payableEntry` (`payable-history.ts`), que usa `computeTransactionEffects`: el signo nunca se calcula a mano.
+- **Tokens:** los de `ListRow` y `Amount` (`size="label"`, `polarity="neutral"`, `tabular`: son filas de una columna que alinea).
+- **A11y:** la dirección se dice con **signo + palabra**, nunca con color: el signo (`+` / `−`) es un glifo de texto y la palabra ("suma" / "resta") va en el `meta` junto a la fecha y el tipo, así un lector de pantalla la lee aunque el signo sea `aria-hidden`. Las fechas salen de `formatNumericDate` con el formato de Ajustes.
+- **Regla 6:** sube/baja es la dirección de una deuda, no polaridad de dinero: sin flecha y sin verde/rojo (aclaración en § 0, regla 6).
+- **Compone:** `ListRow variant="value" chevron` + `Amount`.
+- **Quién la usa:** `AccountDetailContent`, para cuentas `payable`; se carga diferido y solo con el módulo prendido.
+
+---
+
 ## 5 · Lo que no incorporé, y por qué
 
 - **ScopeSwitcher: eliminado, no migrado a otro nombre.** Dejar un alias garantiza que
@@ -724,8 +810,8 @@ ficha de ese componente en § 2/§ 2.5, no acá dos veces.
    agrega `px` a un string. Cualquier prop de tamaño tiene que normalizarse dentro del
    componente (`typeof v === 'number' ? v : parseFloat(v)`), no confiar en el consumidor.
 3. **El presupuesto de ruido.** No es un componente, es una invariante entre
-   componentes: un solo violeta por pantalla, tres niveles tipográficos, cinco
-   interactivos. Ningún componente puede verificarlo solo, y la primera pantalla que se
+   componentes: un solo violeta por pantalla, tres niveles tipográficos (el `caption` de
+   sección cuenta como uno, ver `docs/02-design-system.md`), cinco interactivos. Ningún componente puede verificarlo solo, y la primera pantalla que se
    programe con `Switch` + botón primario + `Chip selected` lo va a violar sin que nadie
    lo note. Mitigación: una regla de lint que cuente usos de `--primary-fill` por archivo
    de pantalla, y `StatTile size="compact"` disponible antes de que se escriba H1.
