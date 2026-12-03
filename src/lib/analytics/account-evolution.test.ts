@@ -43,9 +43,37 @@ function tx(overrides: Partial<EvolutionTransaction> & { occurredAt: string }): 
     accountId: "acc-1",
     counterAccountId: null,
     counterAmount: null,
+    currencyCode: "UYU",
+    counterCurrencyCode: null,
     ...overrides,
   };
 }
+
+describe("#020 — transferencia entre monedas pendiente en la evolución", () => {
+  it("la cuenta destino no recibe el 1:1: queda en 0 hasta que haya counterAmount", () => {
+    const usd = account({ id: "acc-2", currencyCode: "USD", openingBalance: 0n });
+    const transactions: EvolutionTransaction[] = [
+      tx({ kind: "transfer", amount: 700n, accountId: "acc-1", counterAccountId: "acc-2", counterAmount: null, currencyCode: "UYU", counterCurrencyCode: "USD", occurredAt: "2026-08-02T12:00:00.000Z" }),
+    ];
+    const now = new Date("2026-08-05T20:00:00.000Z");
+
+    const points = computeAccountEvolution({ account: usd, transactions, windowDays: 30, now });
+
+    for (const p of points) expect(p.value).toBe(0);
+  });
+
+  it("con counterAmount el destino sube por ese valor", () => {
+    const usd = account({ id: "acc-2", currencyCode: "USD", openingBalance: 0n });
+    const transactions: EvolutionTransaction[] = [
+      tx({ kind: "transfer", amount: 700n, accountId: "acc-1", counterAccountId: "acc-2", counterAmount: 17n, currencyCode: "UYU", counterCurrencyCode: "USD", occurredAt: "2026-08-02T12:00:00.000Z" }),
+    ];
+    const now = new Date("2026-08-05T20:00:00.000Z");
+
+    const points = computeAccountEvolution({ account: usd, transactions, windowDays: 30, now });
+
+    expect(points[points.length - 1]!.value).toBeCloseTo(0.17, 6);
+  });
+});
 
 describe("D66 — computeAccountEvolution no depende de currentBalance", () => {
   it("muestra 0 en todos los días anteriores a la primera transacción real, incluso si currentBalance está stale/desincronizado", () => {

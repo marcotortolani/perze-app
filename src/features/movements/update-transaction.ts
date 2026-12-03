@@ -172,7 +172,8 @@ export async function updateTransactionFromDraft({ transactionId, draft, househo
   };
 
   if (draft.kind === "transfer" && counterAccount) {
-    let counterAmount: bigint;
+    // `null` = cruce de monedas sin cotización (#020): queda pendiente, sin 1:1.
+    let counterAmount: bigint | null;
     let counterFxRate: bigint | null;
     if (pinnedToCounter) {
       counterAmount = pinnedCounterAmount!;
@@ -189,6 +190,8 @@ export async function updateTransactionFromDraft({ transactionId, draft, househo
           if (resolution.rate !== null) {
             counterAmount = convert(amount, counterAccount.currencyCode, resolution.rate).amount;
             counterFxRate = resolution.rate;
+          } else {
+            counterAmount = null;
           }
         }
       }

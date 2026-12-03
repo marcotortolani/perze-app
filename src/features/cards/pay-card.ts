@@ -11,6 +11,7 @@ import { saveDraftAsTransaction, resolveFxForAccountCurrency } from "@/features/
 import { effectiveCardCycleConfig, isCreditCardAccount } from "@/lib/analytics/card-cycle";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
 import { todayIso } from "@/lib/dates/today";
+import { transferCreditAmount } from "@/lib/repos/balance-effects";
 
 export class PayCardError extends Error {}
 
@@ -116,7 +117,8 @@ export async function payCard(params: PayCardParams): Promise<PayCardResult> {
   };
 
   const transaction = await saveDraftAsTransaction({ draft, household, userId, account: source, counterAccount: card, numberLocale });
-  const appliedToCard = transaction.counterAmount ?? transaction.amount;
+  // Sin cotización el destino no recibió nada todavía (#020): 0, no `amount`.
+  const appliedToCard = transferCreditAmount(transaction);
 
   let adjustment: TransactionRow | null = null;
   let linkPending = false;

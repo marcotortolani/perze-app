@@ -10,6 +10,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: null,
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([{ accountId: "a1", delta: -1000n }]);
   });
@@ -22,6 +24,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: null,
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([{ accountId: "a1", delta: 1000n }]);
   });
@@ -34,6 +38,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: "a2",
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([
       { accountId: "a1", delta: -500n },
@@ -48,11 +54,64 @@ describe("computeTransactionEffects", () => {
         amount: 1000n, // sale en UYU
         accountId: "a1",
         counterAccountId: "a2",
-        counterAmount: 25n, // entra en USD
+        counterAmount: 25n, // entra en USD,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([
       { accountId: "a1", delta: -1000n },
       { accountId: "a2", delta: 25n },
+    ]);
+  });
+
+  it("transfer entre monedas SIN cotización (counterAmount null): el destino suma 0, nunca amount (#020)", () => {
+    expect(
+      computeTransactionEffects({
+        kind: "transfer",
+        amount: 700n, // UYU 7,00 que salen
+        currencyCode: "UYU",
+        accountId: "a1",
+        counterAccountId: "a2",
+        counterAmount: null,
+        counterCurrencyCode: "USD",
+      })
+    ).toEqual([
+      { accountId: "a1", delta: -700n },
+      { accountId: "a2", delta: 0n },
+    ]);
+  });
+
+  it("transfer misma moneda con monedas declaradas y counterAmount null: sigue 1:1", () => {
+    expect(
+      computeTransactionEffects({
+        kind: "transfer",
+        amount: 700n,
+        currencyCode: "UYU",
+        accountId: "a1",
+        counterAccountId: "a2",
+        counterAmount: null,
+        counterCurrencyCode: "UYU",
+      })
+    ).toEqual([
+      { accountId: "a1", delta: -700n },
+      { accountId: "a2", delta: 700n },
+    ]);
+  });
+
+  it("transfer entre monedas CON cotización: el destino usa counterAmount", () => {
+    expect(
+      computeTransactionEffects({
+        kind: "transfer",
+        amount: 40_000n,
+        currencyCode: "UYU",
+        accountId: "a1",
+        counterAccountId: "a2",
+        counterAmount: 1_000n,
+        counterCurrencyCode: "USD",
+      })
+    ).toEqual([
+      { accountId: "a1", delta: -40_000n },
+      { accountId: "a2", delta: 1_000n },
     ]);
   });
 
@@ -64,6 +123,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: null,
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toThrow();
   });
@@ -76,6 +137,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: null,
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([{ accountId: "a1", delta: -300n }]);
   });
@@ -88,6 +151,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: null,
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([{ accountId: "a1", delta: -50000n }]);
 
@@ -98,6 +163,8 @@ describe("computeTransactionEffects", () => {
         accountId: "a1",
         counterAccountId: null,
         counterAmount: null,
+        currencyCode: "UYU",
+        counterCurrencyCode: null
       })
     ).toEqual([{ accountId: "a1", delta: 20000n }]);
   });
