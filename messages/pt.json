@@ -29,6 +29,7 @@
  },
  "common": {
   "loading": "Carregando…",
+  "undoFailed": "Não conseguimos desfazer. Tente de novo.",
   "retry": "Tentar de novo",
   "undo": "Desfazer",
   "save": "Salvar",
@@ -1182,7 +1183,10 @@
   "addPayee": "Novo comerciante",
   "editTitle": "Editar",
   "newTitle": "Novo",
-  "name": "Nome"
+  "name": "Nome",
+  "undo": "Desfazer",
+  "tagDeleted": "Tag \"{name}\" apagada",
+  "payeeDeleted": "Comerciante \"{name}\" apagado"
  },
  "profilePage": {
   "title": "Perfil",
@@ -1918,7 +1922,8 @@
    "overBody": "Passou em",
    "action": "Ver orçamento",
    "dismiss": "Fechar aviso"
-  }
+  },
+  "undo": "Desfazer"
  },
  "goalsPage": {
   "loadError": "Não conseguimos carregar suas metas.",
@@ -1948,7 +1953,8 @@
   "needsFxHint": "Não dá para calcular o progresso até ter a cotação de hoje.",
   "needsFxResolve": "Informar cotação",
   "convertedFrom": "{amount} em {account}, pela cotação de hoje",
-  "convertsAtToday": "Convertido para {currency} pela cotação do dia"
+  "convertsAtToday": "Convertido para {currency} pela cotação do dia",
+  "undo": "Desfazer"
  },
  "recurringPage": {
   "loadError": "Não conseguimos carregar suas recorrências.",
@@ -2292,7 +2298,8 @@
   "viewBaseCurrency": "{currency}",
   "pendingFx": "Sem cotação",
   "lastRefreshed": "Valores de mercado, última atualização: {date} às {time}",
-  "excludedNoPrice": "{count, plural, one {# posição sem preço de mercado, não incluída no total} other {# posições sem preço de mercado, não incluídas no total}}"
+  "excludedNoPrice": "{count, plural, one {# posição sem preço de mercado, não incluída no total} other {# posições sem preço de mercado, não incluídas no total}}",
+  "undo": "Desfazer"
  },
  "positionsTablePage": {
   "columnPrice": "Preço",

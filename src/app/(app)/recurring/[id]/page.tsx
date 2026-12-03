@@ -28,6 +28,7 @@ import {
 } from '@/hooks/use-recurring-rules'
 import { useInvalidateTransactions } from '@/hooks/use-transactions'
 import { useRecurringRuleHistory } from '@/hooks/use-recurring-rule-history'
+import { showUndoToast } from '@/lib/undo-toast'
 import { recurringRulesRepo } from '@/lib/repos/recurring-rules-repo'
 import { money } from '@/lib/money/money'
 import { formatAmountCompact } from '@/lib/money/format'
@@ -226,7 +227,10 @@ export default function RecurringRuleDetailPage({
   const handleArchive = async () => {
     await recurringRulesRepo.archive(rule.id)
     invalidateRules()
-    toast(t('recurringPage.archived'))
+    showUndoToast(t('recurringPage.archived'), t('recurringPage.undo'), async () => {
+      await recurringRulesRepo.unarchive(rule.id)
+      invalidateRules()
+    }, t('common.undoFailed'))
     router.push('/recurring')
   }
 

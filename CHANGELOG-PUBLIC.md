@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.3 — 2 de diciembre de 2026
+
+- Archivar una meta, un presupuesto, un recurrente o un portafolio, o borrar una etiqueta, ahora se puede deshacer desde el aviso.
+
 ## 0.50.2 — 2 de diciembre de 2026
 
 - Las metas vinculadas a una cuenta en otra moneda muestran el progreso real, convertido con la cotización del día.

@@ -7,6 +7,7 @@ import { Button, Input, ListRow, Sheet, Skeleton, usePageHeader } from "@/design
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useInvalidatePayees, usePayees } from "@/hooks/use-payees";
 import { useInvalidateTags, useTags } from "@/hooks/use-tags";
+import { showUndoToast } from "@/lib/undo-toast";
 import { payeesRepo } from "@/lib/repos/payees-repo";
 import { tagsRepo } from "@/lib/repos/tags-repo";
 
@@ -51,12 +52,28 @@ export default function TagsAndPayeesPage() {
     if (!editing?.id || saving) return;
     setSaving(true);
     try {
+      // #050 — tags y comercios no tienen `archived_at`: se borran de verdad
+      // y Deshacer vuelve a insertar la misma fila (mismo id).
       if (editing.kind === "tag") {
+        const tag = tags.find((x) => x.id === editing.id);
         await tagsRepo.remove(editing.id);
         invalidateTags();
+        if (tag) {
+          showUndoToast(t("tagsPayeesPage.tagDeleted", { name: tag.name }), t("tagsPayeesPage.undo"), async () => {
+            await tagsRepo.restore(tag);
+            invalidateTags();
+          }, t("common.undoFailed"));
+        }
       } else {
+        const payee = payees.find((x) => x.id === editing.id);
         await payeesRepo.remove(editing.id);
         invalidatePayees();
+        if (payee) {
+          showUndoToast(t("tagsPayeesPage.payeeDeleted", { name: payee.name }), t("tagsPayeesPage.undo"), async () => {
+            await payeesRepo.restore(payee);
+            invalidatePayees();
+          }, t("common.undoFailed"));
+        }
       }
       setEditing(null);
     } finally {

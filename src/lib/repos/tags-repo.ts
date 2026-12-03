@@ -42,4 +42,17 @@ export const tagsRepo = {
       await outbox.enqueue({ table: "tags", op: "delete", entityId: id, payload: {}, clientRev: (existing?.clientRev ?? 0) + 1 });
     });
   },
+
+  /**
+   * #050 — Deshacer del `remove`: no hay `archived_at`, así que se vuelve a
+   * insertar la fila tal cual (mismo id) con `clientRev` por encima del delete.
+   */
+  async restore(row: TagRow): Promise<void> {
+    const db = getDb();
+    const restored: TagRow = { ...row, clientRev: row.clientRev + 2 };
+    await db.transaction("rw", db.tags, db.outbox, async () => {
+      await db.tags.put(restored);
+      await outbox.enqueue({ table: "tags", op: "insert", entityId: restored.id, payload: restored, clientRev: restored.clientRev });
+    });
+  },
 };

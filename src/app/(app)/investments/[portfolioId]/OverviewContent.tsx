@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Amount, Button, DeltaPct, EmptyState, Icon, IconButton, Input, ListRow, NeedsFxBanner, PositionRow, SegmentedControl, Sheet, Skeleton, StatTile, usePageHeader } from "@/design-system";
 import { Donut } from "@/design-system/charts";
@@ -22,6 +21,7 @@ import { fxRepo } from "@/lib/repos/fx-repo";
 import { convert } from "@/lib/fx/rate";
 import { todayIso } from "@/lib/repos/ids";
 import type { FxResolution } from "@/lib/fx/resolve";
+import { showUndoToast } from "@/lib/undo-toast";
 import { portfoliosRepo } from "@/lib/repos/portfolios-repo";
 import { priceSnapshotsRepo, type LatestPrice } from "@/lib/repos/price-snapshots-repo";
 import { FOREGROUND_REFRESH_MS } from "@/lib/prices/refresh-cadence";
@@ -99,7 +99,11 @@ export default function OverviewContent({ portfolioId, initialExpandedInstrument
     try {
       await portfoliosRepo.softDelete(portfolio.id);
       invalidatePortfolios();
-      toast(t("investmentsPage.portfolioDeleted", { name: portfolio.name }));
+      const portfolioToRestore = portfolio;
+      showUndoToast(t("investmentsPage.portfolioDeleted", { name: portfolioToRestore.name }), t("investmentsPage.undo"), async () => {
+        await portfoliosRepo.restore(portfolioToRestore.id);
+        invalidatePortfolios();
+      }, t("common.undoFailed"));
       // `back()`, no `replace`/`push` — la lista ya está en el historial
       // justo debajo (mismo criterio que `goals/[id]/page.tsx`).
       router.back();

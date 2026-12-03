@@ -44,4 +44,9 @@ export const budgetsRepo = {
   async archive(id: string): Promise<void> {
     await this.update(id, { archivedAt: nowIso() });
   },
+
+  /** #050 — Deshacer del archivado: misma vía (outbox) que `archive`. */
+  async unarchive(id: string): Promise<void> {
+    await this.update(id, { archivedAt: null });
+  },
 };
