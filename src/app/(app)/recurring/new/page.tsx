@@ -20,6 +20,7 @@ import {
 import { useCurrentHousehold } from '@/hooks/use-current-household'
 import { useEffectiveUserId } from '@/hooks/use-current-user'
 import { useAccounts } from '@/hooks/use-accounts'
+import { recurringAccountOptions, recurringFallbackOptions } from '@/lib/reference/account-pickers'
 import { useCategories } from '@/hooks/use-categories'
 import { useCategoryLabel } from '@/hooks/use-category-label'
 import { useInvalidateRecurringRules } from '@/hooks/use-recurring-rules'
@@ -504,7 +505,7 @@ export default function NewRecurringRulePage() {
         onClose={() => setSheet('none')}
       >
         <div className="flex flex-col">
-          {accounts.map((a) => (
+          {recurringAccountOptions(accounts).map((a) => (
             <ListRow
               key={a.id}
               label={a.name}
@@ -531,8 +532,7 @@ export default function NewRecurringRulePage() {
               setSheet('none')
             }}
           />
-          {accounts
-            .filter((a) => a.id !== accountId)
+          {recurringFallbackOptions(accounts, accountId)
             .map((a) => (
               <ListRow
                 key={a.id}

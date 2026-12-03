@@ -160,6 +160,17 @@ describe("payDebt guards", () => {
   const pay = (over: Partial<Parameters<typeof payDebt>[0]> = {}) =>
     payDebt({ household, userId: "u", debt, debtAccount: loan, source: savings, principal: 800_000n, interest: 0n, rate: null, scheduleIds: ["s1"], note: "", interestCategoryLabel: "Intereses", locale: "es", ...over });
 
+  it("rejects a payable account as the debt account (it is paid through payLiabilityAccount, #071)", async () => {
+    const payable = account({ id: "pay", kind: "payable", currentBalance: -500_000n });
+    await expect(pay({ debtAccount: payable })).rejects.toBeInstanceOf(PayDebtError);
+    expect(saveDraftAsTransaction).not.toHaveBeenCalled();
+  });
+
+  it("addToDebt rejects a payable account as the debt account", async () => {
+    const payable = account({ id: "pay", kind: "payable", currentBalance: -500_000n });
+    await expect(addToDebt({ household, userId: "u", debtAccount: payable, target: savings, amount: 1n, rate: null, occurredAt: NOW, note: "", locale: "es" })).rejects.toBeInstanceOf(PayDebtError);
+  });
+
   it("does not pay an installment that already has a pending link", async () => {
     pendingIds = new Set(["s1"]);
     await expect(pay()).rejects.toBeInstanceOf(PayDebtError);

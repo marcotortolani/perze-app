@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { money } from "../money/money";
 import { convert, rateFromInteger } from "../fx/rate";
-import { computeNetWorth, sumBalancesByCurrency } from "./balances";
+import { computeNetWorth, isSpendableAccount, LIABILITY_ACCOUNT_KINDS, sumBalancesByCurrency } from "./balances";
 
 describe("computeNetWorth", () => {
   it("suma cuentas en la misma moneda", () => {
@@ -93,5 +93,18 @@ describe("sumBalancesByCurrency", () => {
     ]);
     expect(result.get("UYU")).toEqual(money(150_000n, "UYU"));
     expect(result.get("USD")).toEqual(money(200n, "USD"));
+  });
+});
+
+describe("isSpendableAccount / LIABILITY_ACCOUNT_KINDS", () => {
+  it("solo payable no es gastable; el resto de los tipos sí", () => {
+    expect(isSpendableAccount({ kind: "payable" })).toBe(false);
+    for (const kind of ["cash", "checking", "savings", "credit_card", "wallet", "broker", "loan", "receivable", "other"] as const) {
+      expect(isSpendableAccount({ kind })).toBe(true);
+    }
+  });
+
+  it("los pasivos son tarjeta, préstamo y payable", () => {
+    expect([...LIABILITY_ACCOUNT_KINDS].sort()).toEqual(["credit_card", "loan", "payable"]);
   });
 });

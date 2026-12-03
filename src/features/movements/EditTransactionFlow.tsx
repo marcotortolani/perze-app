@@ -28,7 +28,7 @@ import type { AccountRow, CategoryRow, HouseholdRow, TransactionRow } from "@/li
 import { useFrequentTags } from "@/features/capture/use-frequent-tags";
 import { useFrequentPayees } from "@/features/capture/use-frequent-payees";
 import { updateTransactionFromDraft } from "./update-transaction";
-import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { isSpendableAccount, LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { hasNonZeroAmount } from "@/features/capture/save-transaction";
 import { captureScopeFor } from "@/features/capture/card-rate-override";
 
@@ -338,7 +338,7 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
       <AccountPickerSheet
         open={sheet === "counterAccount"}
         title={t("capture.accountPicker.destinationTitle")}
-        accounts={accounts.filter((a) => a.id !== draft.accountId && (!asPayment || LIABILITY_ACCOUNT_KINDS.has(a.kind)))}
+        accounts={accounts.filter((a) => a.id !== draft.accountId && isSpendableAccount(a) && (!asPayment || LIABILITY_ACCOUNT_KINDS.has(a.kind)))}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
         onSelect={(a) => {

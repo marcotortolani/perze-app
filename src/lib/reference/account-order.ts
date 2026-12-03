@@ -1,3 +1,4 @@
+import { isSpendableAccount } from "@/lib/analytics/balances";
 import type { AccountRow } from "@/lib/db/schema";
 
 /**
@@ -22,5 +23,17 @@ export function compareAccountsForDisplay(baseCurrency: string) {
     }
     if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
     return a.name.localeCompare(b.name);
+  };
+}
+
+/**
+ * Separa las cuentas del home: el carrusel (liquidez) y las tarjetas. Las
+ * `payable` (pasivos de Facturación) no son ninguna de las dos: se ven en
+ * Cuentas y en Facturación, nunca en el carrusel.
+ */
+export function splitHomeAccounts<T extends AccountRow>(accounts: readonly T[], baseCurrency: string): { liquidityAccounts: T[]; creditCardAccounts: T[] } {
+  return {
+    liquidityAccounts: accounts.filter((a) => a.kind !== "credit_card" && isSpendableAccount(a)).sort(compareAccountsForDisplay(baseCurrency)),
+    creditCardAccounts: accounts.filter((a) => a.kind === "credit_card"),
   };
 }

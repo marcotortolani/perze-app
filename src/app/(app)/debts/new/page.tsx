@@ -20,7 +20,7 @@ import { toMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { todayIso } from "@/lib/repos/ids";
 import { resolveDebtCurrency } from "@/lib/analytics/debt-outstanding";
 import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
-import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { debtLinkAccountOptions, isDebtLinkableAccount } from "@/lib/reference/account-pickers";
 import { useInvalidateAccounts } from "@/hooks/use-accounts";
 import { createDebtAccount } from "@/features/debts/debt-account";
 import { debtPaymentSources } from "@/features/debts/pay-debt";
@@ -91,7 +91,7 @@ export default function NewDebtPage() {
   const isPlan = kind === "installment_plan";
   // Un préstamo no se vincula a una caja: solo a cuentas pasivas (si venía una por defecto, se descarta).
   const pickedAccount = accounts.find((a) => a.id === accountId);
-  const account = pickedAccount && (isPlan || LIABILITY_ACCOUNT_KINDS.has(pickedAccount.kind)) ? pickedAccount : undefined;
+  const account = pickedAccount && isDebtLinkableAccount(pickedAccount, isPlan) ? pickedAccount : undefined;
   // Cada deuda guarda SU moneda: la de la compra de origen, si no la de la
   // cuenta vinculada, si no la base (antes siempre base, y una compra en USD
   // quedaba guardada con el número en la moneda equivocada).
@@ -99,7 +99,7 @@ export default function NewDebtPage() {
   const receivedInto = !isPlan && !account ? accounts.find((a) => a.id === receivedIntoId) ?? null : null;
   const debtCurrency = resolveDebtCurrency(sourceTransaction?.currencyCode, account?.currencyCode ?? receivedInto?.currencyCode, household.baseCurrency);
   // Plan de cuotas: cualquier cuenta (la tarjeta). Préstamo/personal/línea: solo pasivas existentes.
-  const selectableAccounts = accounts.filter((a) => a.archivedAt === null && (isPlan || LIABILITY_ACCOUNT_KINDS.has(a.kind)));
+  const selectableAccounts = debtLinkAccountOptions(accounts, isPlan);
   const receivableAccounts = debtPaymentSources(accounts, { id: "" });
   const installmentCount = Math.max(1, Number(installments) || 1);
   const interestRate = hasInterest ? Number(interestRateExpr.replace(",", ".")) || 0 : null;
