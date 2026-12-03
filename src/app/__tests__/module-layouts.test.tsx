@@ -26,6 +26,10 @@ import InvoicesFullScreenLayout from "../invoices/layout";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+// #075: el provider del segmento `invoices` es un server component async; acá solo importa el gate.
+vi.mock("@/components/segment-intl-provider", () => ({
+  SegmentIntlProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 let enabledModules: EnabledModule[] = [];
 vi.mock("@/hooks/use-current-household", () => ({

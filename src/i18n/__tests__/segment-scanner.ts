@@ -47,7 +47,7 @@ const isSource = (f: string) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f);
 const ROUTE_FILE =
   /\/(page|layout|template|loading|error|not-found|default)\.tsx$/;
 
-export type ScannedSegment = "root" | "onboarding" | "app";
+export type ScannedSegment = "root" | "onboarding" | "app" | "invoices";
 
 export function segmentEntries(segment: ScannedSegment): string[] {
   const appDir = join(SRC, "app");
@@ -60,7 +60,10 @@ export function segmentEntries(segment: ScannedSegment): string[] {
   if (segment === "app") {
     return all.filter((f) => rel(f).startsWith("(app)/"));
   }
-  const excluded = ["(app)/", "onboarding/", "dev/", "api/"];
+  if (segment === "invoices") {
+    return all.filter((f) => rel(f).startsWith("invoices/"));
+  }
+  const excluded = ["(app)/", "onboarding/", "invoices/", "dev/", "api/"];
   const routes = all.filter((f) => {
     const r = rel(f);
     if (excluded.some((p) => r.startsWith(p))) return false;

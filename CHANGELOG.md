@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.4] — 2026-12-03
+
+### i18n: textos de Facturación fuera de la raíz y Deudas sin los tres catálogos (#075, E9)
+
+Sin cambios de esquema, de dependencias ni de auth. Sale de la auditoría de performance del cierre de E7.
+
+- **Segmento `invoices`** (`segment-messages.ts`): las rutas de pantalla completa `/invoices/new` y `/invoices/[id]/edit` montan su propio `SegmentIntlProvider` en `src/app/invoices/layout.tsx`, con `invoicing.errors`, `invoicing.form` e `invoicing.legNote`. La raíz conserva solo las 4 claves del aviso de movimiento generado (las usa la edición de movimientos); `(app)` suma las sub-rutas que usan el detalle, la hoja de cobro, Módulos y Sincronización. El escáner de `segment-messages.test.ts` reconoce el segmento nuevo.
+- **Medido** (`next start`, HTML en español): `/about` 91.183 → 84.069 B crudos, 21.247 → 18.815 B gz; `/offline` queda en 73.166 B (17.161 gz). Sin textos del formulario de Facturación.
+- **Deudas**: `interest-category.ts` usa la constante `INTEREST_CATEGORY_LABELS` en vez de importar `messages/{es,en,pt}.json`. Desaparece del build el chunk de 329 KB (104 KB gz) que los cargaba. `interest-category.test.ts` verifica que la constante coincide con los tres JSON.
+
+---
+
 ## [0.58.3] — 2026-12-03
 
 ### Toasts: botón de acción con área táctil de 44×44 (#076, E9)
