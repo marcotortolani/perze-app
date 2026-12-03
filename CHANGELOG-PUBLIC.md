@@ -40,6 +40,168 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.13 — 3 de diciembre de 2026
+
+- Podés pagar una deuda desde una cuenta: el pago baja lo que debés sin
+  contarse como gasto, y si hay intereses los cargás aparte.
+- Podés sumarle monto a una deuda que sigue creciendo, y elegir en qué cuenta
+  entró la plata del préstamo.
+
+## 0.50.12 — 2 de diciembre de 2026
+
+- Si un gasto no te entra en la cuenta, el aviso ahora te dice cuánto falta y te deja cargar el ingreso, ajustar el saldo o usar otra cuenta, sin perder lo que estabas cargando.
+
+## 0.50.11 — 2 de diciembre de 2026
+
+- Una transferencia entre cuentas de distinta moneda sin cotización ya no acredita el mismo número en la otra moneda: queda pendiente hasta que resuelvas el tipo de cambio.
+
+## 0.50.10 — 2 de diciembre de 2026
+
+- Al cargar una transferencia, el origen y el destino ya vienen sugeridos según lo que más usás. Los podés cambiar antes de guardar.
+
+## 0.50.9 — 2 de diciembre de 2026
+
+- Los gastos sin cotización quedan fuera de los totales en todas las pantallas, y te avisamos cuántos son para que los resuelvas.
+
+## 0.50.8 — 2 de diciembre de 2026
+
+- Las cuotas de una tarjeta en otra moneda se suman en la moneda de la tarjeta, convertidas con la cotización del día.
+
+## 0.50.7 — 2 de diciembre de 2026
+
+- El separador decimal que elegiste en Ajustes ahora se respeta en todas las pantallas.
+
+## 0.50.6 — 2 de diciembre de 2026
+
+- Al entrar, el código que llega por mail se puede autocompletar, y los errores se explican en tu idioma. Si se corta la conexión, tu código sigue valiendo.
+
+## 0.50.5 — 2 de diciembre de 2026
+
+- Botones y links más fáciles de tocar al cargar un gasto, en el inicio y al registrarte.
+
+## 0.50.4 — 2 de diciembre de 2026
+
+- Un gasto en otra moneda sin cotización ya no aparece como $U 0: ves el monto original con la marca "Sin cotización".
+
+## 0.50.3 — 2 de diciembre de 2026
+
+- Archivar una meta, un presupuesto, un recurrente o un portafolio, o borrar una etiqueta, ahora se puede deshacer desde el aviso.
+
+## 0.50.2 — 2 de diciembre de 2026
+
+- Las metas vinculadas a una cuenta en otra moneda muestran el progreso real, convertido con la cotización del día.
+
+## 0.50.1 — 2 de diciembre de 2026
+
+- Si tus inversiones no cargan, el patrimonio ya no aparece en 0: se calcula con tus cuentas y te avisa.
+
+## 0.49.4 — 2 de diciembre de 2026
+
+- Cargar un gasto y la bienvenida abren más rápido: esas páginas pesan menos de la mitad.
+
+## 0.49.2 — 2 de diciembre de 2026
+
+- La app abre más rápido: cada pantalla descarga unos 90 KB menos.
+
+## 0.49.1 — 2 de diciembre de 2026
+
+- Instalar la app descarga 2,5 MB menos.
+
+## 0.48.3 — 2 de diciembre de 2026
+
+- Elegir una categoría desde "Otras" ahora guarda con un toque, igual que
+  las categorías frecuentes.
+
+## 0.48.2 — 2 de diciembre de 2026
+
+- Si no instalaste la app, te la volvemos a ofrecer una sola vez, al décimo
+  gasto, y nunca en medio de una carga.
+
+## 0.48.1 — 2 de diciembre de 2026
+
+- Podés cargar un movimiento en cualquier fecha: "Otra fecha" abre un
+  calendario, y si elegís un día futuro (hasta un mes) te avisamos.
+
+## 0.48.0 — 2 de diciembre de 2026
+
+- Al guardar, el aviso te dice qué se guardó —monto y categoría, o la cuenta
+  destino en una transferencia—, así un toque equivocado se nota en el acto.
+
+## 0.47.4 — 2 de diciembre de 2026
+
+- Descartar un movimiento que no se pudo sincronizar, o resolver un conflicto,
+  ya no deja el saldo de la cuenta con un número equivocado.
+
+## 0.47.1 — 2 de diciembre de 2026
+
+- Si elegís qué cotización usar (oficial, blue, etc.) sin conexión, la
+  elección ya no se pierde cuando vuelve la señal.
+
+## 0.46.4 — 2 de diciembre de 2026
+
+- Tocar dos veces rápido una categoría en la carga rápida ya no guarda el
+  gasto duplicado, y si no se pudo guardar te avisamos sin perder lo cargado.
+
+## 0.46.3 — 2 de diciembre de 2026
+
+- Con el bloqueo por PIN activo, los detalles de la carga rápida ya no
+  muestran los saldos de tus cuentas, ni ofrecen cuentas archivadas.
+
+## 0.46.2 — 2 de diciembre de 2026
+
+- Descartar un cambio pendiente de sincronizar ya no lo sube igual por
+  detrás.
+
+## 0.46.1 — 2 de diciembre de 2026
+
+- Si quitás una cotización manual en un dispositivo, los demás dejan de
+  usarla (antes la seguían aplicando a los gastos nuevos).
+
+## 0.46.0 — 2 de diciembre de 2026
+
+- "Hacer recurrente" desde un movimiento ya precarga el monto correcto (antes
+  aparecía multiplicado por 100).
+
+## 0.45.7 — 2 de diciembre de 2026
+
+- Si cargaste como gasto algo que en realidad era una conciliación, ahora lo
+  podés convertir en ajuste de saldo desde el detalle: deja de contar como
+  gasto y el saldo queda igual.
+- Si era el pago de una tarjeta o un préstamo, "Era un pago" lo pasa a
+  transferencia.
+
+## 0.45.6 — 2 de diciembre de 2026
+
+- Las deudas guardan su moneda: una compra en dólares pasada a cuotas queda
+  en dólares.
+- Una deuda sin cuotas ya no muestra "Pendiente 0", y la lista y el detalle
+  muestran el mismo número.
+- Ahora podés eliminar una deuda (con Deshacer) y corregir el capital si
+  todavía no pagaste ninguna cuota.
+
+## 0.45.5 — 2 de diciembre de 2026
+
+- Al cargar un gasto, la moneda ahora es la que usás habitualmente en esa
+  cuenta, y cambia sola cuando elegís otra cuenta (salvo que la hayas cambiado
+  vos).
+
+## 0.45.4 — 2 de diciembre de 2026
+
+- Pagar el resumen de una tarjeta ya no falla al marcarlo como pagado. Si
+  estás sin señal, el pago queda guardado y el resumen se actualiza solo al
+  volver la conexión.
+- Pasar una compra recién cargada a cuotas ya no falla en silencio.
+
+## 0.45.2 — 2 de diciembre de 2026
+
+- Conciliar una tarjeta de crédito o un préstamo ahora pregunta cuánto debés,
+  como lo dice el banco, y ajusta la deuda sin darla vuelta.
+
+## 0.45.1 — 2 de diciembre de 2026
+
+- Arreglamos el botón de guardar que, después de varias cargas seguidas,
+  podía quedar trabado con el tilde y obligaba a cerrar la app.
+
 ## 0.44.0 — 22 de agosto de 2026
 
 ### Nuevo

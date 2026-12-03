@@ -1,7 +1,7 @@
 import { decimalsFor } from "./decimals";
 import type { Money } from "./money";
 import type { NumberLocale } from "./parse";
-import { currentSeparators, groupDigits } from "./number-format";
+import { currentSeparators, groupDigits, uiLanguageUsesDecimalComma } from "./number-format";
 
 /**
  * ISO 4217 define el código de 3 letras y los decimales de cada moneda —
@@ -77,8 +77,9 @@ export const CURRENCY_SYMBOLS: Record<string, string> = {
   BDT: "৳",
 };
 
-function separatorsFor(locale: NumberLocale) {
-  return currentSeparators(locale !== "en-US");
+/** Sin `locale` explícito se usa el idioma activo de la UI (ver `uiLanguageUsesDecimalComma`), no un default fijo. */
+function separatorsFor(locale: NumberLocale | undefined) {
+  return currentSeparators(locale === undefined ? uiLanguageUsesDecimalComma() : locale !== "en-US");
 }
 
 export interface FormatAmountOptions {
@@ -95,7 +96,7 @@ export interface FormatAmountOptions {
  * por `Number()`/`parseFloat` sobre el monto completo.
  */
 export function formatAmount(m: Money, opts: FormatAmountOptions = {}): string {
-  const { locale = "es-UY", showSign = true, showSymbol = true } = opts;
+  const { locale, showSign = true, showSymbol = true } = opts;
   const decimals = decimalsFor(m.currency);
   const divisor = 10n ** BigInt(decimals);
 
@@ -121,7 +122,7 @@ export function formatAmount(m: Money, opts: FormatAmountOptions = {}): string {
  * dígito de corte — nunca sobre el monto completo.
  */
 export function formatAmountCompact(m: Money, opts: FormatAmountOptions = {}): string {
-  const { locale = "es-UY", showSign = true, showSymbol = true } = opts;
+  const { locale, showSign = true, showSymbol = true } = opts;
   const decimals = decimalsFor(m.currency);
   const divisor = 10n ** BigInt(decimals);
 
@@ -163,7 +164,7 @@ export interface FormatNumberOptions {
  * tentación para el caso de cantidades.
  */
 export function formatNumber(value: number, decimals: number, opts: FormatNumberOptions = {}): string {
-  const { locale = "es-UY" } = opts;
+  const { locale } = opts;
   const { decimal, group } = separatorsFor(locale);
   const negative = value < 0;
   const fixed = Math.abs(value).toFixed(decimals);

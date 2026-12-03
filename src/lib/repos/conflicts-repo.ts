@@ -3,6 +3,7 @@ import type { ConflictRecordRow, TransactionRow } from "../db/schema";
 import { outbox } from "../offline/outbox";
 import { transactionsRepo } from "./transactions-repo";
 import { nowIso } from "./ids";
+import { clearOverwrittenAccounts, readOverwrittenAccounts } from "../offline/terminal-balance";
 
 function bigintOrNull(value: unknown): bigint | null {
   return value === null || value === undefined ? null : BigInt(value as string);
@@ -55,6 +56,15 @@ export function fromServerTransaction(server: Record<string, unknown>): Transact
   };
 }
 
+/** TEC-05: un conflicto de insert o un payload viejo/parcial no trae una fila de servidor válida — `null` en vez de lanzar. */
+function tryServerTransaction(server: Record<string, unknown>): TransactionRow | null {
+  try {
+    return fromServerTransaction(server);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * CQ — resolución de conflictos de sync. Solo cubre `transactions` (la
  * única tabla marcada `conflictSensitive` en `sync-config.ts` hoy) — ver
@@ -74,7 +84,16 @@ export const conflictsRepo = {
     const local = conflict.localPayload as unknown as TransactionRow;
     const updated: TransactionRow = { ...local, clientRev: nextRev, syncState: "ok", syncError: null, updatedAt: nowIso() };
     // C4 — enqueue en la misma transacción que la escritura (ver nota en accounts-repo.ts).
-    await db.transaction("rw", db.transactions, db.outbox, db.conflicts, async () => {
+    await db.transaction("rw", db.transactions, db.accounts, db.outbox, db.conflicts, db.meta, async () => {
+      // TEC-05: si el pull ya pisó el saldo mientras el conflicto esperaba,
+      // la edición local no está en él — se re-aplica (menos el efecto de
+      // la fila del servidor que sí está). Sin marca, el saldo optimista
+      // sigue ahí y no hay nada que hacer.
+      const overwritten = await readOverwrittenAccounts(conflict.entityId);
+      if (overwritten.size > 0) {
+        await transactionsRepo.reapplyLocalEffect(local, tryServerTransaction(conflict.serverPayload), overwritten);
+        await clearOverwrittenAccounts(conflict.entityId);
+      }
       await db.transactions.put(updated);
       // La entrada vieja que disparó este conflicto sigue en `"conflict"` —
       // hay que sacarla antes de encolar la nueva, si no queda una
@@ -89,13 +108,18 @@ export const conflictsRepo = {
   async keepServer(conflict: ConflictRecordRow): Promise<void> {
     const db = getDb();
     const serverRow = fromServerTransaction(conflict.serverPayload);
-    await db.transaction("rw", db.transactions, db.accounts, db.outbox, db.conflicts, async () => {
+    await db.transaction("rw", db.transactions, db.accounts, db.outbox, db.conflicts, db.meta, async () => {
+      // TEC-05: con el saldo ya pisado por el pull ninguno de los dos pasos
+      // debe tocarlo (revertir lo local y sumar lo del servidor lo
+      // descuadraba por el delta de la edición).
+      const overwritten = await readOverwrittenAccounts(conflict.entityId);
       // discardLocal + adoptServerRow y no un `put` directo: la edición
       // local ya movió el saldo optimistamente, y el put no lo devolvía —
       // la cuenta quedaba desfasada por el delta de la edición hasta el
       // próximo pull (offline: indefinidamente).
-      await transactionsRepo.discardLocal(conflict.entityId);
-      await transactionsRepo.adoptServerRow(serverRow);
+      await transactionsRepo.discardLocal(conflict.entityId, { skipBalanceAccounts: overwritten });
+      await transactionsRepo.adoptServerRow(serverRow, { skipBalanceAccounts: overwritten });
+      await clearOverwrittenAccounts(conflict.entityId);
       await outbox.clearConflict("transactions", conflict.entityId);
       await db.conflicts.delete(conflict.id);
     });

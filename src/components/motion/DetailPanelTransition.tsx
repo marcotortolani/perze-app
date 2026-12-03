@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { spring } from "@/lib/motion/springs";
 import { useMotionIntensity } from "./use-motion-intensity";
 
@@ -73,13 +73,13 @@ export function DetailPanelTransition({ transitionKey, children }: DetailPanelTr
   const slide = intensity === "full" ? 8 : 0;
 
   return (
-    <motion.div
+    <m.div
       key={transitionKey}
       initial={isFirstRender ? false : { opacity: 0, y: slide }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring.default}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

@@ -8,6 +8,7 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useTransactions } from "@/hooks/use-transactions";
 import { useNetWorth } from "@/hooks/use-net-worth";
+import { NetWorthSourcesNotice } from "@/components/net-worth-sources-notice";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import { formatAmountCompact } from "@/lib/money/format";
 import { money } from "@/lib/money/money";
@@ -62,6 +63,7 @@ export default function NetWorthAnalyticsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       <NeedsFxBanner count={excludedCount} />
+      <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} />
       <div style={{ paddingTop: 16, display: "flex", flexDirection: "column", gap: 20 }}>
         <StatTile label={t("netWorthAnalyticsPage.current")} value={formatAmountCompact(netWorth.data?.netWorth ?? money(0n, baseCurrency), { showSign: false })} />
         <div>

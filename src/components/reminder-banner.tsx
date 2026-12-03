@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Icon, IconButton } from "@/design-system";
@@ -54,7 +54,7 @@ export function ReminderBanner({ reminder }: ReminderBannerProps) {
   const howText = reminder === "installPwa" ? t(`settingsPage.installGuide.${detectInstallPlatform()}`) : t(`home.reminders.${reminder}How`);
 
   return (
-    <motion.div
+    <m.div
       initial={animated ? { opacity: 0, y: -6 } : false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
@@ -82,6 +82,7 @@ export function ReminderBanner({ reminder }: ReminderBannerProps) {
       <div style={{ display: "flex", alignItems: "center", gap: 16, paddingLeft: 32 }}>
         <button
           type="button"
+          className="tap-44"
           onClick={() => router.push(REMINDER_ROUTE[reminder])}
           style={{ background: "none", border: 0, cursor: "pointer", padding: 0, color: "var(--text-primary)", fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 700 }}
         >
@@ -89,12 +90,13 @@ export function ReminderBanner({ reminder }: ReminderBannerProps) {
         </button>
         <button
           type="button"
+          className="tap-44"
           onClick={dismissForever}
           style={{ background: "none", border: 0, cursor: "pointer", padding: 0, color: "var(--text-muted)", fontFamily: "var(--font-sans)", fontSize: 13 }}
         >
           {t("home.reminders.dismissForever")}
         </button>
       </div>
-    </motion.div>
+    </m.div>
   );
 }

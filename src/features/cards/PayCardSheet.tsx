@@ -183,11 +183,15 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
         adjustmentNote: t("cardCyclePage.settlementAdjustmentNote"),
         rateOverride: crossCurrency ? currentRate : null,
       });
-      toast(t("cardCyclePage.settled"));
+      // Transferencia guardada pero resumen/cuotas sin vincular todavía: no
+      // es un error (reintentar pagaría dos veces), solo un aviso.
+      toast(t(result.linkPending ? "cardCyclePage.settledLinkPending" : "cardCyclePage.settled"));
       handleClose();
       onPaid(result);
     } catch {
-      toast(t("cardCyclePage.settleError"));
+      // Solo llega acá si la transferencia NO se guardó: los fallos de
+      // vinculación vuelven como `linkPending`, no como excepción.
+      toast.error(t("cardCyclePage.settleError"));
     } finally {
       setSaving(false);
     }

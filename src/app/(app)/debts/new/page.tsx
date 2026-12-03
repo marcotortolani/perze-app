@@ -12,11 +12,18 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useTransaction } from "@/hooks/use-transactions";
 import { useCategories } from "@/hooks/use-categories";
 import { useInvalidateDebts } from "@/hooks/use-debts";
+import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { debtsRepo, type DebtKind } from "@/lib/repos/debts-repo";
 import { generateSchedule, type AmortizationSystem } from "@/lib/analytics/installment-schedule";
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
 import { toMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { todayIso } from "@/lib/repos/ids";
+import { resolveDebtCurrency } from "@/lib/analytics/debt-outstanding";
+import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
+import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { useInvalidateAccounts } from "@/hooks/use-accounts";
+import { createDebtAccount } from "@/features/debts/debt-account";
+import { debtPaymentSources } from "@/features/debts/pay-debt";
 import { DEBT_KIND_MESSAGE_KEY } from "@/lib/reference/debt-labels";
 
 const KINDS: DebtKind[] = ["installment_plan", "loan", "personal", "credit_line"];
@@ -30,6 +37,11 @@ const KINDS: DebtKind[] = ["installment_plan", "loan", "personal", "credit_line"
  * (G6a, el picker vive en la pantalla de la cuenta de tarjeta) prefila
  * nombre, monto, cuenta y fecha desde ese movimiento y lo vincula como
  * `originTransactionId`.
+ *
+ * Toda deuda que no es un plan de cuotas queda respaldada por una cuenta
+ * pasiva (`loan`) en SU moneda: sin una vinculada se crea una al guardar, y
+ * así pagarla es una transferencia, no un gasto. "¿Dónde entró la plata?"
+ * (opcional) registra la transferencia préstamo → cuenta elegida.
  */
 export default function NewDebtPage() {
   const t = useTranslations();
@@ -43,6 +55,7 @@ export default function NewDebtPage() {
   const { data: categories = [] } = useCategories(household?.id);
   const { data: sourceTransaction } = useTransaction(fromTransactionId);
   const invalidateDebts = useInvalidateDebts(household?.id);
+  const invalidateAccounts = useInvalidateAccounts(household?.id);
   usePageHeader({ title: t("debtsPage.newDebt"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
 
   const [kind, setKind] = useState<DebtKind>("installment_plan");
@@ -51,6 +64,8 @@ export default function NewDebtPage() {
   const [installments, setInstallments] = useState("12");
   const [accountIdOverride, setAccountIdOverride] = useState<string | null | undefined>(undefined);
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
+  const [receivedIntoId, setReceivedIntoId] = useState<string | null>(null);
+  const [receivedSheetOpen, setReceivedSheetOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // El interés es una casilla opcional que revela lo demás — el default
   // no cambia (cuotas parejas, sin interés) hasta que se activa. `french`
@@ -73,7 +88,19 @@ export default function NewDebtPage() {
   const name = nameOverride ?? defaultName;
   const expr = exprOverride ?? defaultExpr;
   const accountId = accountIdOverride === undefined ? defaultAccountId : accountIdOverride;
-  const account = accounts.find((a) => a.id === accountId);
+  const isPlan = kind === "installment_plan";
+  // Un préstamo no se vincula a una caja: solo a cuentas pasivas (si venía una por defecto, se descarta).
+  const pickedAccount = accounts.find((a) => a.id === accountId);
+  const account = pickedAccount && (isPlan || LIABILITY_ACCOUNT_KINDS.has(pickedAccount.kind)) ? pickedAccount : undefined;
+  // Cada deuda guarda SU moneda: la de la compra de origen, si no la de la
+  // cuenta vinculada, si no la base (antes siempre base, y una compra en USD
+  // quedaba guardada con el número en la moneda equivocada).
+  // Un préstamo nuevo (sin cuenta pasiva elegida) vive en la moneda de la cuenta donde entró la plata.
+  const receivedInto = !isPlan && !account ? accounts.find((a) => a.id === receivedIntoId) ?? null : null;
+  const debtCurrency = resolveDebtCurrency(sourceTransaction?.currencyCode, account?.currencyCode ?? receivedInto?.currencyCode, household.baseCurrency);
+  // Plan de cuotas: cualquier cuenta (la tarjeta). Préstamo/personal/línea: solo pasivas existentes.
+  const selectableAccounts = accounts.filter((a) => a.archivedAt === null && (isPlan || LIABILITY_ACCOUNT_KINDS.has(a.kind)));
+  const receivableAccounts = debtPaymentSources(accounts, { id: "" });
   const installmentCount = Math.max(1, Number(installments) || 1);
   const interestRate = hasInterest ? Number(interestRateExpr.replace(",", ".")) || 0 : null;
   const effectiveSystem: AmortizationSystem = hasInterest && interestRate && interestRate > 0 ? amortizationSystem : "none";
@@ -83,21 +110,26 @@ export default function NewDebtPage() {
     if (!canSave || saving) return;
     setSaving(true);
     try {
-      const principal = evaluateKeypadExpression(expr, household.baseCurrency, numberLocaleForUiLocale(locale));
+      const principal = evaluateKeypadExpression(expr, debtCurrency, numberLocaleForUiLocale(locale));
       const startDate = new Date();
+      // `debts.origin_transaction_id` tiene FK a `transactions` y el movimiento
+      // puede seguir en el outbox (sube cada 30 s): si no se puede confirmar
+      // en el servidor, la deuda se crea igual sin el vínculo — guardar no
+      // puede fallar — y el toast lo avisa.
+      const originLinked = fromTransactionId ? await ensureTransactionOnServer(fromTransactionId) : false;
       const debt = await debtsRepo.create({
         householdId: household.id,
-        accountId,
+        accountId: account?.id ?? null,
         kind,
         name: name.trim(),
         principal: principal.amount,
-        currencyCode: household.baseCurrency,
+        currencyCode: debtCurrency,
         interestRate,
         termMonths: kind === "installment_plan" ? installmentCount : null,
         startDate: todayIso(),
         counterpart: null,
         direction: "owe",
-        originTransactionId: fromTransactionId ?? null,
+        originTransactionId: originLinked ? (fromTransactionId ?? null) : null,
         installmentCount: kind === "installment_plan" ? installmentCount : null,
         amortizationSystem: effectiveSystem,
         createdBy: userId,
@@ -106,8 +138,51 @@ export default function NewDebtPage() {
         const schedule = generateSchedule(effectiveSystem, { principal: principal.amount, installments: installmentCount, startDate, annualRatePct: interestRate });
         await debtsRepo.createSchedule(schedule.map((s) => ({ debtId: debt.id, dueDate: s.dueDate, number: s.number, principalAmount: s.principalAmount, interestAmount: s.interestAmount, paidAt: null, transactionId: null })));
       }
+      // Primero la deuda (va directo a Supabase y puede fallar: si falla, no se
+      // creó nada y reintentar no duplica). Recién después, sin cuenta pasiva
+      // vinculada, se crea el préstamo (con la moneda y el nombre de la deuda),
+      // la transferencia opcional y se vincula. Si solo falla el vínculo, la
+      // deuda queda sin cuenta y se vincula desde el detalle.
+      let linkFailed: "none" | "noAccount" | "accountKept" = "none";
+      if (!isPlan && !account) {
+        let created: Awaited<ReturnType<typeof createDebtAccount>> | null = null;
+        try {
+          created = await createDebtAccount({
+            household,
+            fullHousehold: household,
+            userId,
+            name: name.trim(),
+            currencyCode: debtCurrency,
+            interestRate,
+            termMonths: null,
+            owed: principal.amount,
+            receivedInto,
+            locale,
+            note: t("debtsPage.loanAccountNote", { name: name.trim() }),
+          });
+          invalidateAccounts();
+          await debtsRepo.update(debt.id, { accountId: created.id });
+        } catch {
+          if (created === null) {
+            // Falló la cuenta (o su transferencia, que ya la archiva): no quedó nada.
+            linkFailed = "noAccount";
+          } else if (!receivedInto) {
+            // Falló solo el vínculo y no se movió plata: sin archivar, la cuenta
+            // sería un pasivo huérfano y "Crear cuenta" desde el detalle la duplicaría.
+            await accountsRepo.archive(created.id).catch(() => {});
+            invalidateAccounts();
+            linkFailed = "noAccount";
+          } else {
+            // La transferencia ya registró la plata recibida: archivar la cuenta
+            // escondería ese movimiento real. Queda activa y sin vincular, y aparece
+            // entre las candidatas de "Vincular una existente" en el detalle (sin
+            // duplicarse) — el aviso lo dice.
+            linkFailed = "accountKept";
+          }
+        }
+      }
       invalidateDebts();
-      toast(t("debtsPage.created"));
+      toast(linkFailed === "accountKept" ? t("debtsPage.linkLaterExisting", { name: name.trim() }) : linkFailed === "noAccount" ? t("debtsPage.linkLater") : fromTransactionId && !originLinked ? t("debtsPage.createdWithoutOrigin") : t("debtsPage.created"));
       // `back()`, no `replace`/`push` — se llega acá con push desde la
       // lista o desde la tarjeta, que ya está en el historial justo
       // debajo en cualquiera de los dos casos. `replace("/debts")`
@@ -115,6 +190,10 @@ export default function NewDebtPage() {
       // tarjeta" (siempre mandaba a la lista). `back()` vuelve a donde
       // realmente se estaba, sea cual sea.
       router.back();
+    } catch {
+      // El formulario queda intacto para reintentar: antes el rechazo se
+      // perdía sin ningún aviso.
+      toast.error(t("debtsPage.saveError"));
     } finally {
       setSaving(false);
     }
@@ -136,8 +215,16 @@ export default function NewDebtPage() {
 
           <button type="button" onClick={() => setAccountSheetOpen(true)} style={{ background: "var(--surface-2)", border: 0, borderRadius: "var(--radius-card)", padding: 14, textAlign: "left", cursor: "pointer" }}>
             <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("debtsPage.linkedAccount")}</div>
-            <div style={{ marginTop: 2, color: "var(--text-primary)", fontSize: 15 }}>{account ? account.name : t("goalsPage.chooseAccount")}</div>
+            <div style={{ marginTop: 2, color: "var(--text-primary)", fontSize: 15 }}>{account ? account.name : isPlan ? t("goalsPage.chooseAccount") : t("debtsPage.createLoanAccount")}</div>
           </button>
+
+          {!isPlan && !account ? (
+            <button type="button" onClick={() => setReceivedSheetOpen(true)} style={{ background: "var(--surface-2)", border: 0, borderRadius: "var(--radius-card)", padding: 14, textAlign: "left", cursor: "pointer", minHeight: 44 }}>
+              <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("debtsPage.receivedInto")}</div>
+              <div style={{ marginTop: 2, color: "var(--text-primary)", fontSize: 15 }}>{receivedInto ? receivedInto.name : t("debtsPage.receivedIntoNone")}</div>
+              <div className="t-caption" style={{ color: "var(--text-muted)", marginTop: 2 }}>{t("debtsPage.receivedIntoHint")}</div>
+            </button>
+          ) : null}
 
           <div className="flex items-center justify-between" style={{ background: "var(--surface-2)", borderRadius: "var(--radius-card)", padding: 14 }}>
             <div id="debt-has-interest-label" style={{ color: "var(--text-primary)", fontSize: 15 }}>{t("debtsPage.hasInterest")}</div>
@@ -164,7 +251,7 @@ export default function NewDebtPage() {
           ) : null}
 
           <div style={{ textAlign: "center", fontFamily: "var(--font-mono)", fontSize: 32 }}>
-            {household.baseCurrency} {expr || "0"}
+            {debtCurrency} {expr || "0"}
           </div>
 
           <div style={{ marginTop: "auto" }}>
@@ -182,9 +269,18 @@ export default function NewDebtPage() {
 
       <Sheet open={accountSheetOpen} title={t("goalsPage.chooseAccount")} onClose={() => setAccountSheetOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <ListRow label={t("debtsPage.noLinkedAccount")} onClick={() => { setAccountIdOverride(null); setAccountSheetOpen(false); }} />
-          {accounts.map((a) => (
+          <ListRow label={isPlan ? t("debtsPage.noLinkedAccount") : t("debtsPage.createLoanAccount")} onClick={() => { setAccountIdOverride(null); setAccountSheetOpen(false); }} />
+          {selectableAccounts.map((a) => (
             <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setAccountIdOverride(a.id); setAccountSheetOpen(false); }} />
+          ))}
+        </div>
+      </Sheet>
+
+      <Sheet open={receivedSheetOpen} title={t("debtsPage.receivedInto")} onClose={() => setReceivedSheetOpen(false)}>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <ListRow label={t("debtsPage.receivedIntoNone")} onClick={() => { setReceivedIntoId(null); setReceivedSheetOpen(false); }} />
+          {receivableAccounts.map((a) => (
+            <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setReceivedIntoId(a.id); setReceivedSheetOpen(false); }} />
           ))}
         </div>
       </Sheet>

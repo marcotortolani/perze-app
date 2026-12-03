@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { useTranslations } from "next-intl";
 import { Icon, IconButton } from "@/design-system";
 import { useMotionIntensity } from "@/components/motion";
@@ -22,7 +22,7 @@ export function BirthdayBanner({ age, onDismiss }: BirthdayBannerProps) {
   const animated = intensity !== "minimal";
 
   return (
-    <motion.div
+    <m.div
       initial={animated ? { opacity: 0, scale: 0.92, y: -6 } : false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: 0.9, ease: [0.16, 1.4, 0.3, 1] }}
@@ -36,17 +36,17 @@ export function BirthdayBanner({ age, onDismiss }: BirthdayBannerProps) {
         margin: "0 calc(-1 * var(--screen-padding))",
       }}
     >
-      <motion.span
+      <m.span
         animate={animated ? { rotate: [0, -12, 12, -8, 8, 0] } : {}}
         transition={{ duration: 0.9, ease: "easeInOut" }}
         style={{ display: "flex", flexShrink: 0 }}
       >
         <Icon name="flag" size={22} color="var(--primary-fill)" />
-      </motion.span>
+      </m.span>
       <p className="t-body" style={{ flex: 1, margin: 0, color: "var(--text-primary)" }}>
         {t("home.birthdayBanner", { age })}
       </p>
       <IconButton icon="close" ariaLabel={t("home.birthdayBannerDismiss")} onClick={onDismiss} />
-    </motion.div>
+    </m.div>
   );
 }

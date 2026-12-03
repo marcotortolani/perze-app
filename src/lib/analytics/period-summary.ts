@@ -1,3 +1,4 @@
+import type { MissingRateInput } from "@/lib/fx/missing-rate";
 import { classifyCashFlow, classifyConsumption } from "./cash-flow";
 import type { TransactionKind } from "@/lib/db/schema";
 
@@ -17,7 +18,7 @@ import type { TransactionKind } from "@/lib/db/schema";
  *   inflación — comprar acciones no es gasto.
  */
 
-export interface PeriodTransactionInput {
+export interface PeriodTransactionInput extends Pick<MissingRateInput, "fxRate" | "originalAmount" | "originalCurrency" | "originalRate"> {
   kind: TransactionKind;
   amountBase: bigint | null;
   occurredAt: string;

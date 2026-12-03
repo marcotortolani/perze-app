@@ -29,6 +29,10 @@ import { appendKeypadRateDigit, parseKeypadRate } from "@/lib/fx/rate-keypad";
 import { money } from "@/lib/money/money";
 import { decimalSeparatorForLocale, formatNumericDate, formatTimeOfDay, type Locale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
+import { TransactionHeroAmount } from "./TransactionHeroAmount";
+import { isEditableKind } from "@/features/movements/editable-kind";
+import { buildAdjustmentPatch, buildAdjustmentUndoPatch, canConvertToAdjustment, canMarkAsPayment } from "@/features/movements/convert-to-adjustment";
+import { useHasSplitChildren } from "@/features/movements/use-has-split-children";
 
 /**
  * "1 <moneda fuerte> = N <moneda débil>", que es como se lee un tipo de
@@ -90,6 +94,12 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
   const deleteTransaction = useDeleteTransactionWithUndo(household?.id);
   const decimalSeparator = decimalSeparatorForLocale(locale);
+  // Splits/shares: hasta saberlo no se ofrece "Convertir en ajuste".
+  const hasChildren = useHasSplitChildren(
+    id,
+    !!transaction && (transaction.kind === "expense" || transaction.kind === "income"),
+    household?.enabledModules.includes("family") ?? false
+  );
 
   // Resolver FX de ESTE movimiento puntual — mismo patrón que
   // `/accounts/resolve-fx` (E8, bulk), pero sin agrupar por moneda: acá
@@ -127,7 +137,6 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const payee = transaction.payeeId ? payees.find((p) => p.id === transaction.payeeId) : undefined;
   const tagNames = tagIds.map((tagId) => tags.find((tag) => tag.id === tagId)?.name).filter((name): name is string => !!name);
   const polarity = transaction.kind === "income" ? "positive" : transaction.kind === "transfer" || transaction.kind === "adjustment" || transaction.kind === "investing" ? "neutral" : "negative";
-  const signedAmount = transaction.kind === "expense" ? -transaction.amount : transaction.amount;
 
   const handleDelete = async () => {
     await deleteTransaction(transaction.id);
@@ -185,6 +194,25 @@ export function TransactionDetailContent({ id }: { id: string }) {
     toast(t("transactions.detail.duplicated"));
   };
 
+  // Reversible, no confirmable: se aplica y se ofrece "Deshacer" con el
+  // patch inverso en memoria. Pasa por `transactionsRepo.update`, que
+  // revierte y reaplica los efectos de saldo (en este caso, neto cero).
+  const handleConvertToAdjustment = async () => {
+    const undoPatch = buildAdjustmentUndoPatch(transaction);
+    await transactionsRepo.update(transaction.id, buildAdjustmentPatch(transaction, t("accountsPage.reconcile.adjustmentNote")));
+    invalidateTransactions();
+    toast(t("transactions.detail.convertedToAdjustment"), {
+      duration: 5000,
+      action: {
+        label: t("transactions.list.undo"),
+        onClick: async () => {
+          await transactionsRepo.update(transaction.id, undoPatch);
+          invalidateTransactions();
+        },
+      },
+    });
+  };
+
   const openResolveFx = async () => {
     const resolution = await fxRepo.resolve({ householdId: household.id, base: transaction.currencyCode, quote: household.baseCurrency, date: todayIso() });
     setResolveRate(resolution.rate ?? rateFromInteger(1));
@@ -223,7 +251,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
       // también aloja el calendario, que quiere más ancho — y hacer que el
       // grid cambie de geometría según el ocupante daría un salto al abrir un
       // movimiento desde el calendario. Mismo criterio que ya está escrito en
-      // `(app)/layout.tsx` sobre el ancho de lectura de cada pantalla.
+      // `(app)/app-shell.tsx` sobre el ancho de lectura de cada pantalla.
       <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingTop: 16, paddingBottom: 24, maxWidth: 420 }}>
       <div style={{ textAlign: "center" }}>
         {/* Lo que te cobraron, en la moneda en que te lo cobraron. Va ARRIBA
@@ -237,29 +265,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
             dicen qué precio pagaste en el mercado donde compraste — y sin
             ellos no hay forma de auditar si la tasa aplicada fue la
             correcta. */}
-        {transaction.originalAmount !== null && transaction.originalCurrency !== null ? (
-          <div style={{ marginBottom: 6, display: "flex", flexDirection: "column", gap: 2, alignItems: "center" }}>
-            {/* Mismo signo y misma polaridad que el héroe: es el MISMO
-                movimiento visto en otra moneda. Sin esto, un gasto se veía
-                como "+$U 10.000" en verde arriba de un "−US$ 240,96". */}
-            <Amount
-              value={money(transaction.kind === "expense" ? -transaction.originalAmount : transaction.originalAmount, transaction.originalCurrency)}
-              size="body"
-              polarity={polarity}
-              tabular
-            />
-          </div>
-        ) : null}
-        {/* Sin `tabular`: acá no hay ninguna columna con la que alinear —
-            es un número centrado y único, y la fuente mono es ~15% más
-            ancha sin ganar nada a cambio. `docs/design/bloque-d-movimientos.html`
-            (D3, la fuente de verdad de esta pantalla) tampoco la usa.
-            `fitFloor={0.4}`: con un monto de 8+ dígitos en ARS y mono
-            (piso 55% default) el texto se recortaba en silencio en un
-            iPhone — bajar el piso más `data-truncated` en `Amount`
-            (si aun así no entra, ya no pasa desapercibido) resuelve el
-            caso real sin inventar un dato que no existe. */}
-        <Amount value={money(signedAmount, transaction.currencyCode)} size="hero-xl" fit fitFloor={0.4} polarity={polarity} mutedDecimals />
+        <TransactionHeroAmount transaction={transaction} polarity={polarity} />
         {/* El valor en tu moneda base. NO es un cambio que hiciste: nadie
             convirtió esta plata. Es cuánto representaba este movimiento en la
             moneda con la que mirás todos tus números, calculado con la
@@ -358,7 +364,9 @@ export function TransactionDetailContent({ id }: { id: string }) {
               {formatRateLine(transaction.originalRate, transaction.originalCurrency, transaction.currencyCode, locale)}
             </span>
           ) : (
-            <StatusBadge status="neutral">{t("transactions.detail.fxUnresolved")}</StatusBadge>
+            <StatusBadge status="neutral">
+              {t("transactions.detail.fxUnresolved", { from: transaction.originalCurrency, to: transaction.currencyCode })}
+            </StatusBadge>
           )}
         </div>
       ) : null}
@@ -372,7 +380,9 @@ export function TransactionDetailContent({ id }: { id: string }) {
           <span className="t-label" style={{ color: "var(--text-secondary)" }}>
             {t("transactions.detail.fxRateUsed")}
           </span>
-          <StatusBadge status="neutral">{t("transactions.detail.fxUnresolved")}</StatusBadge>
+          <StatusBadge status="neutral">
+            {t("transactions.detail.fxUnresolved", { from: transaction.currencyCode, to: household.baseCurrency })}
+          </StatusBadge>
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
             {t(FX_SOURCE_MESSAGE_KEY[transaction.fxSource])}
             {transaction.fxProvider ? ` · ${transaction.fxProvider}` : ""}
@@ -434,8 +444,16 @@ export function TransactionDetailContent({ id }: { id: string }) {
           </>
         ) : (
           <>
-            {transaction.kind !== "adjustment" ? (
+            {isEditableKind(transaction.kind) ? (
               <ListRow icon="edit" label={t("transactions.detail.edit")} onClick={() => router.push(`/transactions/${transaction.id}/edit`)} />
+            ) : null}
+            {/* "Era un pago": abre la edición ya en Transferencia, con el
+                destino limitado a tarjetas y préstamos (`?as=payment`). */}
+            {canMarkAsPayment(transaction, accounts) ? (
+              <ListRow icon="credit-card" label={t("transactions.detail.markAsPayment")} onClick={() => router.push(`/transactions/${transaction.id}/edit?as=payment`)} />
+            ) : null}
+            {hasChildren !== undefined && canConvertToAdjustment(transaction, hasChildren) ? (
+              <ListRow icon="circle-half-tilt" label={t("transactions.detail.convertToAdjustment")} onClick={() => void handleConvertToAdjustment()} />
             ) : null}
             <ListRow icon="refresh" label={t("transactions.detail.duplicate")} onClick={handleDuplicate} />
             {/* "Convertir en recurrente" no tiene sentido para un movimiento

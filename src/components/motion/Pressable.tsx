@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { spring } from "@/lib/motion/springs";
 import { useHaptics, type HapticPattern } from "./use-haptics";
 import { useMotionIntensity } from "./use-motion-intensity";
@@ -32,7 +32,7 @@ export function Pressable({ children, onClick, haptic = "tap", className, style,
   const tapProps = disabled ? {} : { whileTap: minimal ? { opacity: 0.7 } : { scale: 0.96 } };
 
   return (
-    <motion.button
+    <m.button
       type="button"
       disabled={disabled}
       onClick={() => {
@@ -51,6 +51,6 @@ export function Pressable({ children, onClick, haptic = "tap", className, style,
       {...rest}
     >
       {children}
-    </motion.button>
+    </m.button>
   );
 }

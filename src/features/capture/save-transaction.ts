@@ -330,7 +330,10 @@ export async function saveDraftAsTransaction({ draft, household, userId, account
   if (draft.kind === "transfer") {
     if (!counterAccount) throw new Error("Una transferencia necesita cuenta de destino");
 
-    let counterAmount: bigint;
+    // `null` = transferencia entre monedas sin cotización (#020): el destino
+    // no se acredita 1:1 (sería un rate 1 inventado) y queda pendiente de
+    // resolver. Misma moneda: counterAmount = amount.
+    let counterAmount: bigint | null;
     let counterFxRate: bigint | null;
     if (pinnedToCounter) {
       // Ya se resolvió arriba, junto con `amount` — acá no hay nada que derivar.
@@ -350,6 +353,8 @@ export async function saveDraftAsTransaction({ draft, household, userId, account
           if (resolution.rate !== null) {
             counterAmount = convert(amount, counterAccount.currencyCode, resolution.rate).amount;
             counterFxRate = resolution.rate;
+          } else {
+            counterAmount = null;
           }
         }
       }

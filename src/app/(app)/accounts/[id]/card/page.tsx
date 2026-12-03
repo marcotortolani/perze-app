@@ -19,6 +19,7 @@ import { PayCardSheet } from "@/features/cards/PayCardSheet";
 import { ConfirmStatementSheet } from "@/features/cards/ConfirmStatementSheet";
 import { cardPaymentSources, currentCycleStart, effectiveCardCycleConfig, expectedDueAmount } from "@/lib/analytics/card-cycle";
 import { formatAmountCompact } from "@/lib/money/format";
+import { transactionRowRate } from "@/lib/fx/row-rate";
 import { money } from "@/lib/money/money";
 import { formatDateShort, formatNumericDate, numberLocaleForUiLocale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
@@ -209,7 +210,8 @@ export default function CardCyclePage({ params }: { params: Promise<{ id: string
                 icon={(category?.icon as IconName) ?? "cart"}
                 merchant={category ? categoryLabel(category) : t("home.movement")}
                 meta={formatNumericDate(locale, new Date(tx.occurredAt), dateFormat)}
-                value={money(-tx.amount, tx.currencyCode)}
+                value={transactionRowRate(tx).value}
+                noRate={transactionRowRate(tx).noRate}
                 polarity="negative"
                 onClick={() => router.push(`/transactions?tx=${tx.id}`)}
               />

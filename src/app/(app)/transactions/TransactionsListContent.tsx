@@ -22,8 +22,9 @@ import { useInvalidateAfterTransactionWrite, useTransactionYearRange } from "@/h
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { add, money, subtract, zero } from "@/lib/money/money";
-import { cashFlowNetBase, classifyCashFlow } from "@/lib/analytics/cash-flow";
+import { classifyCashFlow } from "@/lib/analytics/cash-flow";
 import { formatAmountCompact } from "@/lib/money/format";
+import { dayNetSummary, transactionRowRate } from "@/lib/fx/row-rate";
 import { usePendingMutations } from "@/lib/offline";
 import { SwipeableRow } from "@/features/movements/SwipeableRow";
 import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-transaction";
@@ -35,8 +36,9 @@ import { useCalendarView, useHistoryView } from "./use-calendar-view";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
 import type { AccountRow, TransactionRow as TransactionRecord } from "@/lib/db/schema";
+import { isEditableKind } from "@/features/movements/editable-kind";
 
-type ListItem = { type: "header"; date: string; total: bigint; currency: string; count: number } | { type: "row"; tx: TransactionRecord };
+type ListItem = { type: "header"; date: string; total: bigint; onlyExcluded: boolean; currency: string; count: number } | { type: "row"; tx: TransactionRecord };
 
 /**
  * Cuánto sangra hacia afuera el resalte de la fila seleccionada, a cada lado.
@@ -299,10 +301,12 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   const baseCurrency = household?.baseCurrency ?? "UYU";
   let periodIncome = zero(baseCurrency);
   let periodExpense = zero(baseCurrency);
+  let periodExcluded = 0;
   for (const t of filtered) {
     const { bucket, magnitude } = classifyCashFlow(t);
     if (bucket === "inflow") periodIncome = add(periodIncome, money(magnitude, baseCurrency));
     else if (bucket === "outflow") periodExpense = add(periodExpense, money(magnitude, baseCurrency));
+    else if (bucket === "needsFx") periodExcluded += 1;
   }
   const periodBalance = subtract(periodIncome, periodExpense);
 
@@ -324,8 +328,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
     const result: ListItem[] = [];
     for (const day of days) {
       const dayTx = byDay.get(day)!;
-      const dayTotal = dayTx.reduce((s, t) => s + cashFlowNetBase(t), 0n);
-      result.push({ type: "header", date: day, total: dayTotal, currency: baseCurrency, count: dayTx.length });
+      const { total: dayTotal, onlyExcluded } = dayNetSummary(dayTx);
+      result.push({ type: "header", date: day, total: dayTotal, onlyExcluded, currency: baseCurrency, count: dayTx.length });
       for (const t of dayTx) result.push({ type: "row", tx: t });
     }
     return result;
@@ -686,7 +690,13 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                 paddingInline: SELECTION_BLEED,
               }}
             >
-              <TransactionsSummaryStrip income={periodIncome} expense={periodExpense} balance={periodBalance} />
+              <TransactionsSummaryStrip
+                income={periodIncome}
+                expense={periodExpense}
+                balance={periodBalance}
+                excludedCount={periodExcluded}
+                onResolve={() => router.push("/accounts/resolve-fx")}
+              />
             </div>
 
             {/* El wrapper se renderiza SIEMPRE, con lista o vacío: es el nodo
@@ -767,8 +777,9 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                           <span style={{ color: "var(--text-muted)" }}> · {t("transactions.list.dayCount", { count: item.count })}</span>
                         ) : null}
                       </span>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: item.total >= 0n ? "var(--money-positive)" : "var(--text-muted)" }}>
-                        {formatAmountCompact(money(item.total, item.currency), { showSign: true })}
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: !item.onlyExcluded && item.total >= 0n ? "var(--money-positive)" : "var(--text-muted)" }}>
+                        {/* Todo el día sin cotización: el neto no es 0, es "sin dato". */}
+                        {item.onlyExcluded ? "—" : formatAmountCompact(money(item.total, item.currency), { showSign: true })}
                       </span>
                     </div>
                   ) : (
@@ -779,7 +790,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                       // detalle de la transacción). Sin los dos callbacks,
                       // el swipe en cualquier dirección no hace nada.
                       onSwipeLeftCommit={item.tx.kind === "investing" ? undefined : () => handleDelete(item.tx)}
-                      onSwipeRightCommit={item.tx.kind === "investing" ? undefined : () => router.push(`/transactions/${item.tx.id}/edit`)}
+                      onSwipeRightCommit={isEditableKind(item.tx.kind) ? () => router.push(`/transactions/${item.tx.id}/edit`) : undefined}
                       onLongPress={() => setSelection(new Set([item.tx.id]))}
                       confirmLabel={t("transactions.list.confirmDelete")}
                       confirmActionLabel={t("transactions.list.confirmDeleteAction")}
@@ -818,7 +829,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                               t("transactions.list.reconciliation"),
                               item.tx.recurringId ? recurringRuleById.get(item.tx.recurringId)?.name : undefined
                             )}
-                            value={money(item.tx.kind === "expense" ? -item.tx.amount : item.tx.amount, item.tx.currencyCode)}
+                            value={transactionRowRate(item.tx).value}
+                            noRate={transactionRowRate(item.tx).noRate}
                             secondary={
                               item.tx.currencyCode !== baseCurrency && item.tx.amountBase !== null
                                 ? formatAmountCompact(money(item.tx.amountBase, baseCurrency), { showSign: false })

@@ -168,7 +168,7 @@ export default function MovementsPage() {
   const payeeIdParam = searchParams.get("payee");
   useEffect(() => {
     if (!categoryIdParam && !tagIdParam && !kindParam && !pendingFxParam) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincronización genuina con el querystring de un deep link: el param SIEMBRA el filtro y después el usuario es dueño de él desde el sheet, así que no es derivable en el render. Mismo caso que el `?search=1` de `(app)/layout.tsx`.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincronización genuina con el querystring de un deep link: el param SIEMBRA el filtro y después el usuario es dueño de él desde el sheet, así que no es derivable en el render. Mismo caso que el `?search=1` de `(app)/app-shell.tsx`.
     setFilters((f) => {
       const nextCategoryIds = categoryIdParam && !f.categoryIds.includes(categoryIdParam) ? [categoryIdParam] : f.categoryIds;
       const nextTagIds = tagIdParam && !f.tagIds.includes(tagIdParam) ? [tagIdParam] : f.tagIds;

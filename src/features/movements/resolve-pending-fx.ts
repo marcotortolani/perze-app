@@ -46,3 +46,29 @@ export async function resolvePendingFx({ transactionId, baseCurrency, rate, quot
     amountBase,
   });
 }
+
+export interface ResolvePendingTransferFxParams {
+  transactionId: string;
+  /** Rate `currencyCode (origen) -> counterCurrencyCode (destino)`, ya resuelto por el caller. */
+  rate: ScaledRate;
+}
+
+/**
+ * #020 — resuelve una transferencia entre monedas que se guardó sin
+ * cotización: completa `counter_amount` (bigint, half-even vía `convert`) y
+ * `counter_fx_rate`. `transactionsRepo.update` revierte el efecto viejo y
+ * aplica el nuevo, así que el destino se acredita por el mismo camino de
+ * Dexie + outbox que cualquier edición; el servidor recalcula el saldo con
+ * `recompute_account_balance`. Nunca pisa un `counter_amount` ya resuelto.
+ *
+ * No toca `fx_rate` / `amount_base` (cuenta origen -> moneda base): esa es la
+ * otra conversión y se resuelve con `resolvePendingFx`.
+ */
+export async function resolvePendingTransferFx({ transactionId, rate }: ResolvePendingTransferFxParams): Promise<TransactionRow> {
+  const tx = await transactionsRepo.get(transactionId);
+  if (!tx) throw new Error(`Movimiento ${transactionId} no encontrado`);
+  if (tx.kind !== "transfer" || tx.counterAmount !== null || tx.counterCurrencyCode === null) return tx;
+
+  const counterAmount = convert(money(tx.amount, tx.currencyCode), tx.counterCurrencyCode, rate).amount;
+  return transactionsRepo.update(transactionId, { counterAmount, counterFxRate: rate });
+}

@@ -88,3 +88,18 @@ describe("formatKeypadExpressionPreview", () => {
     expect(formatKeypadExpressionPreview("1200")).toBe("1200");
   });
 });
+
+describe("evaluateKeypadExpression — signo inicial", () => {
+  it("un \"−\" al principio es el signo del número, no 0", () => {
+    expect(evaluateKeypadExpression("−50000", "UYU").amount).toBe(-5000000n);
+    expect(evaluateKeypadExpression("-50000", "UYU").amount).toBe(-5000000n);
+  });
+
+  it("el signo inicial sigue operando de izquierda a derecha", () => {
+    expect(evaluateKeypadExpression("−100+30", "UYU").amount).toBe(-7000n);
+  });
+
+  it("un \"−\" solo da 0", () => {
+    expect(evaluateKeypadExpression("−", "UYU").amount).toBe(0n);
+  });
+});

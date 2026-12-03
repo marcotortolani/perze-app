@@ -566,7 +566,7 @@ function CategoryManagerForm({
   return (
     // `scroll-fade-bottom` (`globals.css`, ver `/more/page.tsx`): esta
     // pantalla maneja su propio scroller (sumada a `OWN_SCROLLER_ROUTES` en
-    // `(app)/layout.tsx` — sin eso, el `<main>` compartido también intenta
+    // `(app)/app-shell.tsx` — sin eso, el `<main>` compartido también intenta
     // scrollear, y el corte visible no cae en el borde real del viewport
     // sino en el borde más corto del scroller interno). `useScrollOverflow`
     // decide si hay contenido real para scrollear antes de mostrar el

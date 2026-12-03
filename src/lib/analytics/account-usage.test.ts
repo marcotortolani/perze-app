@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countAccountUsage, lastUsedAccount, rankAccountsByUsage, rankRecentAccountsByUsage } from "./account-usage";
+import { countAccountUsage, lastCaptureCurrencyFor, lastUsedAccount, rankAccountsByUsage, rankRecentAccountsByUsage } from "./account-usage";
 import type { AccountRow, TransactionRow } from "@/lib/db/schema";
 
 type Tx = Pick<TransactionRow, "accountId" | "createdAt">;
@@ -111,5 +111,54 @@ describe("lastUsedAccount", () => {
 
   it("sin cuentas activas, devuelve undefined", () => {
     expect(lastUsedAccount([], [])).toBeUndefined();
+  });
+});
+
+describe("lastCaptureCurrencyFor", () => {
+  type CurTx = Parameters<typeof lastCaptureCurrencyFor>[1][number];
+  const mk = (extra: Partial<CurTx> & Pick<CurTx, "accountId" | "createdAt">): CurTx => ({
+    kind: "expense",
+    currencyCode: "USD",
+    originalCurrency: null,
+    deletedAt: null,
+    ...extra,
+  });
+
+  it("sin movimientos de la cuenta devuelve null", () => {
+    expect(lastCaptureCurrencyFor("a", [])).toBeNull();
+    expect(lastCaptureCurrencyFor("a", [mk({ accountId: "b", createdAt: "2026-01-01T00:00:00Z" })])).toBeNull();
+  });
+
+  it("usa originalCurrency si existe y currencyCode si no", () => {
+    expect(lastCaptureCurrencyFor("a", [mk({ accountId: "a", createdAt: "2026-01-01T00:00:00Z", originalCurrency: "UYU" })])).toBe("UYU");
+    expect(lastCaptureCurrencyFor("a", [mk({ accountId: "a", createdAt: "2026-01-01T00:00:00Z" })])).toBe("USD");
+  });
+
+  it("es por cuenta", () => {
+    const txs = [
+      mk({ accountId: "a", createdAt: "2026-01-01T00:00:00Z", originalCurrency: "UYU" }),
+      mk({ accountId: "b", createdAt: "2026-02-01T00:00:00Z", currencyCode: "EUR" }),
+    ];
+    expect(lastCaptureCurrencyFor("a", txs)).toBe("UYU");
+    expect(lastCaptureCurrencyFor("b", txs)).toBe("EUR");
+  });
+
+  it("gana el createdAt más reciente, sin importar el orden de la lista", () => {
+    const txs = [
+      mk({ accountId: "a", createdAt: "2026-03-01T00:00:00Z", originalCurrency: "UYU" }),
+      mk({ accountId: "a", createdAt: "2026-01-01T00:00:00Z", originalCurrency: "EUR" }),
+    ];
+    expect(lastCaptureCurrencyFor("a", txs)).toBe("UYU");
+  });
+
+  it("ignora transferencias, ajustes, investing y borrados", () => {
+    const txs = [
+      mk({ accountId: "a", createdAt: "2026-01-01T00:00:00Z", originalCurrency: "UYU" }),
+      mk({ accountId: "a", createdAt: "2026-02-01T00:00:00Z", kind: "transfer", currencyCode: "EUR" }),
+      mk({ accountId: "a", createdAt: "2026-02-02T00:00:00Z", kind: "adjustment", currencyCode: "EUR" }),
+      mk({ accountId: "a", createdAt: "2026-02-03T00:00:00Z", kind: "investing", currencyCode: "EUR" }),
+      mk({ accountId: "a", createdAt: "2026-02-04T00:00:00Z", currencyCode: "EUR", deletedAt: "2026-02-05T00:00:00Z" }),
+    ];
+    expect(lastCaptureCurrencyFor("a", txs)).toBe("UYU");
   });
 });

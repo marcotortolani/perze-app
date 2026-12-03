@@ -6,6 +6,724 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.13] — 2026-12-03
+
+### Pagar una deuda con transferencia, interés como gasto y sumar a la deuda (decisión de Marco)
+
+- **Pagar** (`PayDebtSheet`, `pay-debt.ts`): el capital es una transferencia
+  cuenta → préstamo (no un gasto); el interés, opcional, es un gasto en la
+  categoría "Intereses" (`interest-category.ts`, buscada por los tres nombres
+  localizados y creada recién después del chequeo de fondos). Capital topeado
+  al pendiente de la cuenta (`principalExceedsOutstanding`). Saldar arranca con
+  interés 0.
+- **Después de guardar el capital nada tira**: si falla el interés devuelve
+  `interestFailed`, si falla el vínculo de la cuota devuelve `linkPending` — un
+  reintento duplicaría la transferencia.
+- **Cuotas**: una cuota con vínculo pendiente (`pending-debt-links.ts`, `meta`
+  + set en memoria para demo) no se puede volver a pagar y se muestra
+  "sincronizando".
+- **Sumar a la deuda** (`AddToDebtSheet`): transferencia préstamo → cuenta.
+- **Cuenta de la deuda** (`debt-account.ts`, `LinkDebtAccountSheet`): el alta
+  con "¿Dónde entró la plata?" crea primero la deuda y después la cuenta
+  `loan` y la transferencia; las deudas viejas se vinculan con solo el capital
+  pendiente. Si falla el vínculo sin plata movida, la cuenta se archiva; si la
+  transferencia ya se registró, queda activa y elegible en "Vincular una
+  existente" (`linkLaterExisting`).
+- `debtOutstanding`: con cuenta `loan` vinculada en su moneda, manda el saldo
+  de la cuenta (incluye lo sumado); con una tarjeta, el cronograma.
+- `transferBlockedByBalance` (`transfer-guard.ts`): bloquea transferir desde
+  liquidez sin saldo; los orígenes pasivos pueden ir a negativo.
+- Pago entre monedas **sin cotización**: se bloquea (Confirmar deshabilitado y
+  `PayDebtError` en `payDebt`). Con el monto anclado al destino,
+  `saveDraftAsTransaction` dejaba el origen en 0 y bajaba la deuda entera sin
+  quedar pendiente (#020). Sumar a la deuda y el alta sí quedan pendientes.
+- Integración sobre etapa/5: namespace `debtPayment` en `SEGMENT_MESSAGES.app`.
+- Tests: `pay-debt.test.ts`, `debt-outstanding.test.ts`, `pending-debt-links`,
+  `interest-category`, `transfer-guard`.
+
+## [0.50.12] — 2026-12-02
+
+### Saldo insuficiente: el aviso propone la salida
+
+- El bloqueo con saldo mínimo 0 se mantiene en cuentas de liquidez; ahora el
+  aviso inline (`FundsShortfallNotice`) muestra disponible y faltante exactos
+  y ofrece: **Cargar ingreso** (estaciona el gasto en el store —`parked`,
+  `parkDraft`, `resumeParked`— y lo restaura al guardar o volver), **Ajustar
+  saldo** (`AdjustBalanceSheet` con Deshacer, vía
+  `create-reconcile-adjustment.ts` extraído de reconcile) y **Usar {cuenta}**
+  si otra de la misma moneda alcanza. Con PIN bloqueado solo "Cargar
+  ingreso", sin cifras.
+- Con `parked` activo, cambiar de tipo o la voz restauran el gasto antes;
+  cualquier guardado con `parked` lo restaura.
+- `Banner`: prop `actions` (44 px) y `message: ReactNode`.
+- Tap en categoría sin saldo: háptico, pulso del aviso y re-anuncio.
+- Con el aviso visible se ocultan Voz/Detalles y se compacta el layout
+  (entra a 375×812).
+- Transferencias y `PayCardSheet` sin cambios.
+
+## [0.50.11] — 2026-12-02
+
+### Transferencia entre monedas sin cotización: el destino no acredita 1:1
+
+- Migración `20260824090000_transfer_pending_fx_no_identity_credit.sql`
+  (**la aplica Marco**; correr antes el SELECT de detección del
+  encabezado): `recompute_account_balance` y `summary_account_balances`
+  acreditan 0 en el destino si la transferencia cruza monedas y
+  `counter_amount` es NULL. Misma moneda sigue 1:1. Recalcula los saldos
+  destino afectados. pgTAP `34_transfer_pending_fx.sql`.
+- Cliente: `save-transaction` / `update-transaction` guardan sin
+  `counter_amount` si no hay tasa; `transferCreditAmount` en
+  `computeTransactionEffects`, `pay-card` y el detalle de cuenta.
+- `isPendingTransfer`: cuenta en `isMissingRate`, en el filtro "sin
+  cotización" y como `needsFx` de magnitud 0 en `classifyCashFlow` (Home y
+  listas dan el mismo conteo).
+- `/accounts/resolve-fx` resuelve transferencias pendientes:
+  `resolvePendingTransferFx` completa `counter_amount` (bigint, half-even) y
+  acredita el destino vía outbox.
+
+## [0.50.10] — 2026-12-02
+
+### Transferencia con cuentas sugeridas
+
+- `resolveTransferDefaults` (`src/lib/analytics/transfer-suggestion.ts`):
+  origen = cuenta de la captura o última usada; destino = par más frecuente
+  desde ese origen o última transferencia. Excluye archivadas y origen =
+  destino.
+- Flujos precargados (`isPreloadedDraft`: el borrador trae destino, monto o
+  pin): el origen queda vacío y solo vale el destino del prefill.
+- `sourcePickerAccounts` excluye el destino del selector solo en
+  transferencias; `setKind` limpia destino, override de tasa y pin al salir de
+  transfer.
+
+## [0.50.9] — 2026-12-02
+
+### Gasto sin cotización: un solo criterio en filas, totales y resúmenes
+
+- `isMissingRate` / `countMissingRate` (`src/lib/fx/missing-rate.ts`): un
+  movimiento no tiene cotización si falta `originalRate` (con original
+  presente), `fxRate` o `amountBase`. Transferencias y ajustes nunca.
+- Lo comparten `classifyCashFlow`, `rowRateDisplay`, `dayNetSummary`,
+  money-flow, detección de anomalías, colchón de metas y los conteos de Home,
+  Análisis y Deudas. Antes, un gasto recién capturado sin tasa (`amount` 0)
+  entraba como incluido: el día y el resumen mostraban `+$U 0,00` y el Home
+  contaba 1 de 2.
+- Resumen del período: `NeedsFxBanner variant="excluded"` ("N sin
+  cotización, fuera del total") con acceso a resolver.
+- Pendiente: el mail del resumen mensual (`TODO(#053-mail)`, Edge Function) y
+  resolver el par original → cuenta desde el detalle.
+
+## [0.50.8] — 2026-12-02
+
+### Cuotas de tarjeta en otra moneda: totales en la moneda de la tarjeta
+
+- `/accounts/[id]/installments` sumaba planes en moneda base con montos de
+  una tarjeta en USD. Decisión de Marco: los totales van en la moneda de la
+  tarjeta. `convertScheduleForProjection` (`installment-projection.ts`)
+  convierte principal e interés (bigint, half-even) con la cotización de hoy
+  (`useLiveFxRates`, un par por moneda distinta).
+- Sin cotización (o deuda sin moneda conocida) el plan queda fuera del total,
+  con aviso "N planes en otra moneda sin cotización"; nunca rate 1. Si quedan
+  todos fuera, el total es "—" y no se dibuja el gráfico.
+- Las filas de cada plan siguen en la moneda de su deuda.
+- Tests: misma moneda, conversión, sin tasa, distinta precisión (JPY, BTC),
+  half-even y dirección del par. Sigue de #045.
+
+## [0.50.7] — 2026-12-02
+
+### Separador decimal coherente en todas las pantallas (REC-07)
+
+- Causa: `formatAmount`, `formatAmountCompact` y `formatNumber` tenían
+  `locale = "es-UY"` por defecto, mientras `<Amount>` usa el idioma de la UI.
+  Con "Según el idioma" y la UI en inglés, el hero del Home salía con punto y
+  ~120 llamados sin `locale` con coma.
+- Sin `locale` explícito, los formateadores toman el idioma de `<html lang>`
+  (en el servidor, español). Con `locale` explícito (mails) nada cambia.
+- Guardia: `no-adhoc-number-format.test.ts` falla si aparece
+  `Intl.NumberFormat`, `toLocaleString` o `toFixed` fuera de `lib/money`
+  (excepciones justificadas: mail mensual y coordenadas SVG).
+- QA en demo: ES, EN y EN con coma forzada, 37 montos por combinación en 7
+  pantallas, sin errores de hidratación.
+
+## [0.50.6] — 2026-12-02
+
+### Login y OTP: errores traducidos y autofill del código (UX-08, UX-16)
+
+- `mapAuthError` (`src/lib/auth/auth-error.ts`) traduce el error de auth a
+  `onboarding.authError.*`: red, rate limit, `otp_expired`, código inválido y
+  genérico. Ya no se muestra `error.message` crudo de Supabase.
+- Verify: un error de red conserva el código, no lo marca inválido y ofrece
+  "Reintentar" (no gasta otro mail). Guard contra doble tap (`inFlight`).
+- `OtpInput`: un valor de varios dígitos (autofill de iOS/Android o pegado) se
+  distribuye en las casillas; sin `maxLength=1`; props `autoFocus` y
+  `focusKey` (refoco tras error).
+- Sin cambios en las llamadas de auth. Revisión de seguridad: sin
+  enumeración de cuentas ni fugas en los mensajes.
+
+## [0.50.5] — 2026-12-02
+
+### Targets táctiles de 44 px en captura, home y onboarding (UX-06)
+
+- `.tap-44` (`globals.css`): pseudo-elemento que amplía el área táctil a
+  `--touch-min` sin agrandar lo visible. Se aplica en `Chip`,
+  `SegmentedControl` (sm), `SectionGroup`, `InsightCard`, `DismissibleNotice`,
+  `ContextualTooltip` y `ReminderBanner`.
+- `/add`: selector de cuenta 24 → 44 px de alto; invertir y el ojo de
+  privacidad del Home pasan a `IconButton` (44×44); voz y Detalles a 44.
+- Onboarding y verify: "Tengo un código de invitación", "Probar con datos de
+  ejemplo", "Reenviar código", "Cambiar email" y "Pegar código" a 44 de alto.
+- Medición antes/después con `elementFromPoint` en demo. Quedan "Ver todos"
+  (42) y USD con el tooltip abierto (41) por solape con controles vecinos.
+
+## [0.50.4] — 2026-12-02
+
+### Movimiento sin cotización: monto original y marca en vez de `$U 0` (REC-04)
+
+- Un gasto en otra moneda sin cotización se veía `Restaurants $U 0.00` en la
+  lista y "Unresolved — needs_fx" en el detalle. `rowRateDisplay` /
+  `transactionRowRate` (`src/lib/fx/row-rate.ts`) deciden el monto a mostrar:
+  si `amount` es el placeholder 0, la fila muestra el original con signo
+  (`-AR$ 180,00`) y la marca "Sin cotización" (prop `noRate` de
+  `TransactionRow`) en Movimientos, Home, Cuenta y ciclo de tarjeta.
+- Detalle: hero con el monto original (`TransactionHeroAmount`) y copy i18n
+  "Sin cotización ARS → UYU" en vez de `needs_fx`.
+- Encabezado del día: si todas las filas del día quedan excluidas por falta de
+  cotización, "—" en lugar de `+$U 0,00` (`dayNetSummary`).
+- Pendiente (#053): un gasto recién capturado sin tasa se clasifica como
+  incluido en `classifyCashFlow` y su día sigue mostrando `+$U 0,00`.
+
+## [0.50.3] — 2026-12-02
+
+### Deshacer al archivar o borrar (UX-10)
+
+- Metas, presupuestos, recurrentes, portafolios, etiquetas y comercios
+  archivaban o borraban con un toast sin acción. Ahora `showUndoToast`
+  (`src/lib/undo-toast.ts`, 6 s) ofrece Deshacer en las 5 pantallas; si
+  deshacer falla, toast de error (`common.undoFailed`).
+- Repos: `unarchive` en goals, budgets y recurring rules (`archivedAt = null`
+  por outbox); `restore` en portfolios (`deleted_at = null`, misma vía directa
+  que `softDelete`); `restore(row)` en tags y payees reinserta la fila con el
+  mismo id (`clientRev` + 2, queda detrás del delete en el outbox).
+- Tests de `unarchive`/`restore`, del helper y de Deshacer por pantalla
+  (repo + invalidación de la query).
+
+## [0.50.2] — 2026-12-02
+
+### Metas vinculadas a una cuenta en otra moneda: progreso convertido (TEC-10)
+
+- El progreso de una meta usaba `account.currentBalance` con
+  `goal.currencyCode`: una meta de $U 100.000 con una cuenta de US$ 2.000
+  mostraba 2 %. Ahora el saldo se convierte a la moneda de la meta con la
+  cotización de hoy (`useLiveFxRates`, una query por par, `liveRecalc`).
+- `goal-progress.ts`: progreso puro en bigint (USD, BTC, JPY, misma moneda,
+  sin rate).
+- Sin cotización: saldo nativo + `StatusBadge` neutral "Sin cotización
+  USD → UYU", sin barra ni %; en el detalle, "Cargar cotización" → `/currencies`.
+  Nunca rate 1 ni 0 %.
+- Alta de meta: el picker oculta cuentas archivadas y avisa la conversión.
+- Cuotas de tarjeta en otra moneda quedan para #051 (decisión pendiente).
+
+## [0.50.1] — 2026-12-02
+
+### Patrimonio no cae a 0 si inversiones no carga (REC-02)
+
+- `useNetWorth` hacía `await computeInvestmentsValue()` dentro del `queryFn`:
+  si `portfolios` fallaba, toda la query quedaba en error (Home en skeleton
+  infinito, Análisis en `$U 0,00`). Ahora la falla se captura, el patrimonio
+  se calcula con las cuentas y el resultado expone `unavailableSources`.
+- Resultado degradado con `staleTime: 0` para que se vuelva a pedir al
+  remontar.
+- Aviso `Banner status="warning"` ("Inversiones no disponibles: el patrimonio
+  no las incluye") en Home, `/analytics`, `/analytics/net-worth` y Cuentas.
+- Tests: falla de portfolios (rojo contra el código anterior), carga ok,
+  pendiente sin `data` y refetch tras recuperarse.
+
+## [0.50.0] — 2026-12-02
+
+### `ModuleGate` en todas las sub-páginas de cada módulo (TEC-11)
+
+- Un `layout.tsx` de servidor por módulo (`budgets`, `goals`, `recurring`,
+  `debts`, `investments`, `family`) envuelve todo el subárbol en
+  `<ModuleGate>`. Antes solo los `page.tsx` raíz tenían gate: con el módulo
+  apagado, un deep link, el historial o el buscador renderizaban `new`,
+  `[id]`, `edit`, `family/*` o `investments/*` y corrían sus queries.
+- Se quitó el gate duplicado de los `page.tsx` raíz (mismo fallback:
+  `null` + `router.replace("/")`).
+- Test por módulo con el layout real: apagado no monta el hijo, prendido sí.
+
+## [0.49.4] — 2026-12-02
+
+### i18n: mensajes por segmento, no el catálogo entero (PERF-04, fase 1)
+
+- `IntlBoundary` ya no serializa `getMessages()` completo: manda solo las rutas
+  del mapa `SEGMENT_MESSAGES` (`src/i18n/segment-messages.ts`) para `root`, y
+  los segmentos `onboarding` y `(app)` suman las suyas con
+  `SegmentIntlProvider` + `SegmentIntlMerge` (un provider anidado reemplaza,
+  no fusiona, así que se fusiona del lado cliente con `useMessages()`).
+- `(app)/layout.tsx` pasa a ser layout de servidor; el shell cliente se movió
+  tal cual a `(app)/app-shell.tsx`.
+- Test de cobertura con la API de TypeScript: falla si una clave usada por un
+  archivo de un segmento no está en su mapa ni en el de sus ancestros, si una
+  ruta del mapa no existe o si un hijo repite lo del padre.
+- HTML (ES, demo, gzip): `/add` 37,6 → 15,9 KB, `/start` 39,6 → 17,9 KB,
+  `/onboarding/welcome` 38,5 → 19,4 KB. `/` sin cambio (fase 2 a decidir).
+
+## [0.49.3] — 2026-12-02
+
+### motion con LazyMotion (PERF-03)
+
+- `MotionProvider` (en `Providers`) monta `LazyMotion` con `domAnimation`
+  diferido y `strict`; los 15 archivos usan `m.*` de `motion/react-m` (el
+  barrel de `motion/react` arrastraba el motor al first-load).
+- `domMax` solo en el carrusel de `/onboarding/welcome` (único `drag`), con un
+  `MotionMaxProvider` anidado.
+- `CountUp` importa `animate` en diferido.
+- First-load (gzip): `/` −28 KB, `/add` −27 KB; el chunk de 248 KB de motion ya
+  no entra en las 117 rutas (quedan ~18 KB de core).
+- QA en demo: morph de guardado, flex de `AmountStep`, swipe del onboarding y
+  `PageEnter` sin cambios; sin errores de `strict`.
+
+## [0.49.2] — 2026-12-02
+
+### Radar de categorías en SVG propio, fuera recharts (PERF-02)
+
+- `CategoryRadarChart` reescrito en SVG con el patrón de `LineChart`: geometría
+  pura en `radar-geometry.ts` (radio que se adapta a etiquetas largas, recorte
+  a 14 caracteres con `<title>`), dibujo 1:1 (máx. 320 px, etiquetas de 11 px),
+  markers de 10 px y tooltip táctil que no tapa la etiqueta del eje.
+- `recharts` eliminado de `package.json` y del lockfile (decisión de Marco:
+  gráficos sin librerías).
+- First-load (suma de `firstLoadChunkPaths`, gzip): `/` 720 → 629 KB,
+  `/transactions` 740 → 648 KB, `/add` 671 → 580 KB.
+- Sin toggle de tabla: el radar no vive dentro de `ChartCard` (pendiente aparte).
+
+## [0.49.1] — 2026-12-02
+
+### Precache del SW sin splash de iOS ni `/dev` (PERF-05)
+
+- El SW precacheaba 209 entradas (6868 KiB): 32 eran los splash de iOS
+  (2,48 MB) que Android y desktop nunca usan, y uno el chunk exclusivo de
+  `/dev/*` (que en producción da `notFound()`).
+- `scripts/build-sw.mjs`: `globIgnores` con `public/splash/**` y un
+  `manifestTransform` que saca los chunks usados solo por rutas `/dev/*`
+  (leyendo los `client-reference-manifest` de `next build`; si el formato
+  cambia, avisa y no excluye nada).
+- Resultado: 176 entradas (4357 KiB) — 2,5 MB menos en el primer install.
+- Los splash siguen sirviéndose: iOS los guarda al "Agregar a inicio" y los
+  pinta sin pasar por el SW; si se piden en runtime los toma la regla de
+  imágenes de `defaultCache`.
+- Funciones puras en `scripts/sw-precache-filter.mjs` con tests.
+
+## [0.49.0] — 2026-12-02
+
+### Sin fetch de inversiones con el módulo apagado y menos prefetch (PERF-06, PERF-08)
+
+- `use-background-price-sync` (montado en `(app)/layout.tsx`) pedía
+  `instruments` en cada arranque aunque `investments` estuviera apagado: ahora
+  `useInstruments(investmentsEnabled ? id : undefined)`, como
+  `balance-projection`.
+- Sidebar de desktop: `SidebarNavGroup` acepta `prefetch` (default `true`) y el
+  layout lo apaga en todo grupo que no sea `primary` (dinero, personas,
+  sistema). Siguen con prefetch los cuatro principales, el logo y la TabBar.
+  Antes, cargar `/transactions` disparaba ~16 prefetch RSC.
+- Tests: `use-background-price-sync.test.tsx` y `Sidebar.prefetch.test.tsx`.
+
+## [0.48.3] — 2026-12-02
+
+### "Otras" categorías: tocar una burbuja guarda (UX-12 / REC-09)
+
+- Elegir desde "Otras" costaba dos taps más que el chip (burbuja → "Listo" →
+  monto → "Guardar"). Ahora tocar una hoja, una hija o "Usar general" guarda
+  por el mismo camino que el chip; una madre con hijas solo abre las hijas
+  (también en los resultados de búsqueda).
+- `CaptureFlow`: el cuerpo de `onQuickCategory` pasa a `commitCategory`
+  (monto en 0, gate de saldo, `runSave`, cierre), compartido por el chip y la
+  grilla. Si no se guarda, la categoría queda marcada y vuelve al monto.
+- `CategoryStep`: props `commitOnPick` y `onCommit`, con guardia propia
+  contra el doble tap; sin `commitOnPick` (edición) nada cambia.
+- 9 tests nuevos en `CategoryStep.test.tsx`.
+
+## [0.48.2] — 2026-12-02
+
+### Segunda oferta de instalar la PWA al décimo gasto (UX-07)
+
+- `CLAUDE.md` pide ofrecer instalar después del primer gasto y, si se
+  rechaza, una sola vez más al décimo. No existía contador ni segunda oferta,
+  y fuera del onboarding no había ninguna.
+- `pwa-store` ahora persiste (`perze-pwa`, `version: 1`, `sanitizedPersist`;
+  `deferredPrompt` queda fuera): `expensesSaved`, `offerPhase`
+  (pending/declined/done) y `declinedAtCount`.
+- `decidePwaInstallOffer` (pura, con tests): nunca en standalone ni sin forma
+  de instalar; solo cuentan los gastos; la segunda sale al décimo y una vez.
+- `PwaInstallOffer` (en `Providers`) reusa los textos del onboarding y de
+  Ajustes; reacciona solo a incrementos, no sale con el onboarding en curso
+  ni con la captura abierta (`/add`, incluida la ráfaga): espera a que se
+  cierre.
+- `CaptureFlow` llama a `recordExpenseSaved()` al guardar un gasto.
+- Quien ya había rechazado antes de este cambio no tiene la marca guardada:
+  recibe la primera oferta en su próximo gasto.
+
+## [0.48.1] — 2026-12-02
+
+### Otra fecha: calendario en la captura (UX-03)
+
+- La captura solo ofrecía la tira de ±3 días. Ahora, debajo de la tira, el
+  botón "Otra fecha" abre un calendario de mes (`MonthCalendar` en un `Sheet`)
+  con cualquier fecha pasada y hasta hoy+31 (decisión de Marco); lo de más
+  allá queda deshabilitado y la flecha de mes siguiente se corta en el tope.
+- La fecha elegida fuera de la tira se suma a ella con el mes ("2 ene") y se
+  desplaza a la vista; se guarda a mediodía UTC (`toNoonUtcIso`).
+- Fecha futura → `Banner` de aviso debajo del botón. No cambia cómo afecta
+  el saldo. La edición usa el mismo `DetailsSheet`.
+- `Overlay`: pila de overlays abiertos; solo el de arriba reacciona a Escape
+  y atrapa Tab (antes Escape cerraba el calendario y la hoja de detalles).
+- `MonthCalendar`: prop opcional `isDisabled`. Helper puro
+  `lib/dates/capture-date.ts` con tests (bordes de mes/año, hoy+31, huso).
+
+## [0.48.0] — 2026-12-02
+
+### El toast de guardado dice qué se guardó (UX-13)
+
+- Antes decía solo "Movimiento guardado": como el chip guarda en un tap, un
+  tap equivocado recién se notaba en la lista.
+- Ahora el título resume el movimiento: "Gasto $U 1.250,00 · Comida",
+  "Transferencia $U 2.000,00 → Ahorro". Monto completo (no abreviado) en la
+  moneda que se cargó; sin categoría o destino, se omite esa parte.
+- Lo pendiente (FX sin tasa u offline) pasa a la descripción del toast; se
+  mantienen Deshacer y la duración.
+- Helper puro `buildSavedToast` con tests; textos en ES/EN/PT.
+
+## [0.47.4] — 2026-12-02
+
+### Descartar o resolver una entrada terminal no descuadra el saldo (TEC-05)
+
+- Con una entrada `dead` o `conflict`, el pull pisaba `currentBalance` con el
+  saldo del servidor (ya sin el efecto optimista); después descartar revertía
+  el efecto local otra vez y `keepServer` sumaba el del servidor otra vez.
+  `keepLocal` no re-aplicaba el delta local.
+- El pull anota en `meta` (`terminalOverwritten:<id>`) las cuentas que pisó
+  para movimientos con entradas solo terminales. Con esa marca, descartar y
+  `keepServer` no tocan esas cuentas, y `keepLocal` aplica
+  `efecto local − efecto del servidor` (`reapplyLocalEffect`).
+- La marca se borra al resolver, al descartar y cuando la última entrada del
+  movimiento sincroniza (`markSynced`); el deshacer del descarte la repone.
+- Descartar lee la marca, revierte y la borra en una sola transacción Dexie;
+  `keepLocal` tolera un `serverPayload` vacío.
+- Límite conocido: una edición que movió el movimiento de la cuenta A a la B
+  solo marca B (mismo límite que `blockingAccountIds`); se corrige en el
+  siguiente pull.
+
+## [0.47.3] — 2026-12-02
+
+### Dos pestañas drenaban el outbox a la vez (TEC-07)
+
+- `withSyncLock` era una cola por pestaña y `recoverInterrupted` re-encolaba
+  toda entrada `syncing`, incluida la que otra pestaña estaba empujando: en
+  `transactions` el re-push con el mismo `clientRev` daba un conflicto falso y
+  un insert recurrente con 23505 se descartaba.
+- `withSyncLock` además toma `navigator.locks.request("perze-sync")` cuando
+  existe (serializa entre pestañas; sin la API queda la cola por pestaña).
+- `markSyncing` setea `syncingSince`; `recoverInterrupted` solo re-encola las
+  `syncing` de más de 2 min (`SYNCING_STALE_AFTER_MS`) o sin `syncingSince`
+  (legado). Campo no indexado: sin bump de versión de Dexie.
+- Tests nuevos en `sync-mutex.test.ts` y `outbox.test.ts`.
+
+## [0.47.2] — 2026-12-02
+
+### Una edición vieja en backoff ya no pisa una más nueva de la misma entidad (TEC-06)
+
+- `listPending` salteaba las `failed` en backoff y seguía con `pending` más
+  nuevas de la misma entidad: en tablas sin `conflictSensitive` el reintento
+  de la edición vieja terminaba pisando la nueva en el servidor; en
+  `transactions`, la nueva (`clientRev` n+2) daba un conflicto falso.
+- Ahora devuelve una sola entrada por `table`+`entityId`: la más vieja sin
+  sincronizar (`pending`, `failed` en backoff o `syncing` bloquean a las
+  siguientes). `dead` y `conflict` no bloquean: los resuelve el usuario y
+  bloquear congelaría la entidad para siempre.
+- `doDrainOutbox` re-lista mientras la pasada anterior sincronice algo (tope
+  10), así varias ediciones offline de la misma fila suben en un solo drain.
+- Tests en `outbox.test.ts` y `sync-worker.test.ts` (escenarios A y B,
+  entidades independientes, tres ediciones en un drain); dos tests de repos
+  pasan de `listPending` a `listAll`.
+
+## [0.47.1] — 2026-12-02
+
+### La preferencia de cotización elegida sin señal se revertía en el pull (TEC-04)
+
+- `setPreference`/`clearPreference` hacían el push best-effort sin anotar el
+  fallo; `syncFromServer` pisaba la local con la del servidor (y un clear
+  offline resucitaba la fila), así que los gastos siguientes congelaban el
+  rate equivocado.
+- Mismo patrón que los overrides: marca `fxPrefPush:<household>|<par>` en
+  `meta` (set con provider/kind o `{clear: true}`). `syncFromServer` re-empuja
+  las pendientes antes del pull y no pisa los pares que siguen sin llegar.
+- `fx-repo.test.ts`: 5 casos (set y clear offline sobreviven y se re-empujan,
+  re-push fallido conserva la marca, push exitoso no deja marca).
+
+## [0.47.0] — 2026-12-02
+
+### El pull revertía trades y miembros con edición pendiente (TEC-09)
+
+- `refreshTrades` y `refreshMembers` calculaban `blocked` (entidades con
+  entrada en el outbox) pero solo lo usaban para la poda: el `bulkPut` pisaba
+  la edición optimista con la versión del servidor cuando el push fallaba y el
+  pull no.
+- Ahora filtran las filas bloqueadas antes del `bulkPut`, mismo criterio que
+  `commitSimpleTable`.
+- `pull.test.ts`: trade y miembro con pendiente conservan el valor local; sin
+  pendiente se actualizan (rojo antes del fix).
+
+## [0.46.4] — 2026-12-02
+
+### Doble tap en un chip de categoría guardaba el gasto dos veces (REC-03 / UX-05)
+
+- El atajo de categoría de `AmountStep` llamaba a `doSave()` sin guardia: dos
+  taps en el mismo frame creaban dos movimientos. Si `doSave` fallaba, el
+  rechazo quedaba sin manejar y no había aviso.
+- `useSaveGuard` (nuevo, `src/features/capture/use-save-guard.ts`): `useRef`
+  síncrono, un solo guardado a la vez; `run` nunca lanza y devuelve si guardó.
+  Chip y botón Guardar comparten la guardia.
+- Si falla, `toast.error(capture.saveFailed)` propone reintentar y el borrador
+  queda intacto (sin reset ni cierre). El botón vuelve a idle en vez de animar
+  un éxito falso.
+- `MorphButton` suma `onError` opcional para no relanzar un error ya avisado
+  (sin la prop, el comportamiento no cambia).
+- `use-save-guard.test.tsx`: doble tap → un guardado; falla → aviso y borrador
+  intacto; reintento posible.
+
+## [0.46.3] — 2026-12-02
+
+### Detalles de la captura mostraban saldos con el PIN bloqueado (UX-02)
+
+- `DetailsSheet` dibujaba `AccountCarousel` sin `privacy` y con cuentas
+  archivadas. La captura es pre-auth con el PIN activo ("escribir no revela
+  nada, leer sí"): tocar Detalles mostraba el saldo de cada cuenta.
+- Ahora pasa `privacy={!usePinUnlocked()}` y filtra `archivedAt`, mismo
+  criterio que `AccountPickerSheet` (C22).
+- `DetailsSheet.test.tsx`: PIN bloqueado → saldos ocultos; sin PIN → visibles;
+  archivadas fuera (rojo antes del fix).
+
+## [0.46.2] — 2026-12-02
+
+### El drain del outbox empujaba entradas ya descartadas (TEC-02)
+
+- `doDrainOutbox` trabajaba sobre una foto de `listPending()` y `markSyncing`
+  era un update sin condición: descartar entre la foto y el push subía igual
+  la mutación descartada, que volvía en el pull.
+- `outbox.markSyncing` es compare-and-set en `db.transaction` y devuelve la
+  entrada re-leída (o `null` → el drain la saltea); el push usa esa versión.
+- `discardOutboxEntry` y `undoDiscardOutboxEntry` corren bajo `withSyncLock`.
+- Tests de la carrera en `sync-worker.test.ts` y del CAS en `outbox.test.ts`.
+
+## [0.46.1] — 2026-12-02
+
+### Override de FX quitado en otro dispositivo seguía vivo localmente (TEC-03)
+
+- `fxRepo.syncFromServer` solo hacía `put` de los overrides activos: si otro
+  dispositivo o miembro quitaba o reemplazaba uno, este seguía resolviendo con
+  el viejo (paso 1 de la cadena) y congelaba ese rate en cada movimiento nuevo.
+- Ahora, después del `put`, borra las filas `provider === "manual"` del
+  household cuyo par ya no está activo en el servidor, salvo las pendientes de
+  subir. Filtro estricto al proveedor `manual`. 4 tests en `fx-repo.test.ts`.
+
+## [0.46.0] — 2026-12-02
+
+### "Hacer recurrente" precargaba el monto ×100
+
+- `recurring/new` precargaba el keypad con `String(Number(origin.amount))`
+  sobre unidades mínimas: un gasto de $ 1.500,00 (`150000n`) aparecía como
+  150000 y la regla generaba movimientos por ese monto (×10^8 en BTC).
+  Además era `Number()` sobre un monto.
+- Nuevo `recurringExpressionFromOrigin` (`src/features/recurring/origin-prefill.ts`)
+  sobre `amountToExpression`, igual que la edición de la regla. Tests de
+  UYU, separador por locale, signo, BTC e ida y vuelta por el keypad.
+
+## [0.45.7] — 2026-12-02
+
+### Corregir movimientos mal cargados: convertir en ajuste o en pago
+
+Conciliaciones y pagos de deuda que se cargaron como gasto (porque el camino
+correcto no funcionaba) contaban como consumo en presupuestos, categorías y
+"Egresos", y no había forma de corregirlos sin tocar la base.
+
+#### Agregado
+
+- Detalle de un gasto o ingreso → **Convertir en ajuste de saldo**
+  (`buildAdjustmentPatch`, `src/features/movements/convert-to-adjustment.ts`):
+  `kind = adjustment` con el signo del efecto que ya tenía, así el saldo de la
+  cuenta y el total del ciclo de la tarjeta no cambian; sale de presupuestos y
+  categorías (`classifyConsumption` → structural). `amountBase` solo invierte
+  el signo, sin recalcular (el `fx_rate` congelado queda igual; un `pending`
+  sigue `pending`). Toast con Deshacer (patch inverso), sin diálogo.
+- No se ofrece para transferencias, ajustes, inversión, movimientos con trade,
+  regla recurrente, cuotas, splits o shares de familia, ni el placeholder de
+  captura sin cotización.
+- Detalle de un gasto → **Era un pago (no un gasto)**: abre la edición como
+  transferencia (`/transactions/<id>/edit?as=payment`) con el destino filtrado
+  a tarjetas y préstamos. Solo si existe alguna cuenta pasiva activa.
+
+## [0.45.6] — 2026-12-02
+
+### Deudas: su propia moneda, pendiente correcto, editar capital y eliminar
+
+- **Moneda:** una deuda nace en la moneda del movimiento de origen, si no en
+  la de la cuenta vinculada, y recién al final en la base
+  (`resolveDebtCurrency`). Antes siempre era la base: una compra en USD
+  pasada a cuotas quedaba como deuda en pesos.
+- **Pendiente:** `debtOutstanding` (`src/lib/analytics/debt-outstanding.ts`)
+  lo calcula igual en la lista y el detalle: cuotas sin pagar; sin
+  cronograma, el saldo de la cuenta pasiva vinculada en la misma moneda; si
+  no, el capital. Antes una deuda sin cuotas mostraba "Pendiente 0" y la
+  lista mostraba otro número. La lista trae los cronogramas en una consulta
+  (`listScheduleByDebts`).
+- **Editar capital:** permitido solo sin cuotas pagas; regenera el
+  cronograma. `debtsRepo.update` rechaza antes de escribir si hay pagas.
+- **Eliminar:** acción en el detalle → `archive` + toast con Deshacer
+  (`debtsRepo.restore`). `useInvalidateDebts` invalida también
+  `debts-by-account` y `debt-schedules`.
+- El selector de cuenta del alta ya no lista cuentas archivadas.
+
+Saldar una deuda moviendo plata queda para el pago con transferencia.
+
+## [0.45.5] — 2026-12-02
+
+### La captura recuerda la moneda de cada cuenta
+
+La moneda por defecto salía de `transactions[0]` (el último movimiento de
+cualquier cuenta, ordenado por `occurredAt`): con una cuenta en USD y otra en
+UYU la moneda "saltaba", un gasto con fecha atrasada la cambiaba, y elegir
+otra cuenta no aplicaba la moneda con la que se suele cargar en ella. Además,
+cambiar de cuenta desde Detalles no limpiaba la tasa ajustada a mano de otro
+par.
+
+#### Corregido
+
+- `lastCaptureCurrencyFor(accountId, transactions)`: moneda del último
+  gasto/ingreso de esa cuenta por `createdAt`.
+- `CaptureFlow`: un solo `handleSelectAccount` para el selector principal y
+  `DetailsSheet`; limpia los dos overrides de tasa y aplica la moneda de la
+  cuenta salvo que se haya elegido a mano en esta captura (`CurrencyPicker`,
+  voz o prefill).
+- Decisión extraída a funciones puras (`account-currency.ts`) con tests.
+
+## [0.45.4] — 2026-12-02
+
+### Pagar una tarjeta y pasar una compra a cuotas ya no fallan por FK
+
+Las transacciones se guardan en Dexie + outbox y suben cada 30 s, pero
+`card_statements.settlement_transaction_id`, `debt_schedule.transaction_id`
+y `debts.origin_transaction_id` viven solo en Supabase y tienen FK a
+`transactions`. `payCard` llamaba a `markPaid` enseguida → `23503`: la
+transferencia quedaba guardada, el resumen sin marcar, no se creaba el ajuste
+de "con esto queda saldada" y un reintento pagaba dos veces. Lo mismo al crear
+una deuda desde una compra recién cargada, y ahí el error se tragaba sin aviso.
+
+#### Corregido
+
+- `ensureTransactionOnServer(id)` (`src/lib/offline/ensure-on-server.ts`):
+  si la transacción tiene un INSERT pendiente en el outbox, drena (bajo el
+  `sync-mutex`) y dice si quedó en el servidor. En demo, sin red o con error
+  devuelve `false` sin tirar.
+- `payCard`: el ajuste de conciliación se crea siempre, antes de vincular.
+  Si la transacción no está en el servidor o la vinculación falla, queda un
+  vínculo pendiente en `meta` (`pending-card-links.ts`) y el resultado lleva
+  `linkPending: true`; nunca tira después de guardar la transferencia.
+  `statementLinked` evita volver a sumar `paid_amount` (`markPaid` acumula).
+- `useSyncLoop`: después de drenar completa los vínculos pendientes cuya
+  transacción ya está en el servidor (fuera de demo).
+- `PayCardSheet`: "pago guardado, el resumen se actualiza al sincronizar"
+  separado del error real.
+- `debts/new`: con `fromTransaction`, si la compra no está en el servidor la
+  deuda se crea sin `origin_transaction_id` y el toast lo avisa. `debts/new`
+  y `debts/[id]/edit` muestran el error al guardar en vez de tragarlo.
+
+#### Tests
+
+- `ensure-on-server.test.ts` (outbox real sobre fake-indexeddb).
+- `pay-card.test.ts`: el 23503 original, vínculo pendiente, nunca dos
+  transferencias, procesamiento en el sync.
+
+## [0.45.3] — 2026-12-02
+
+### Un ajuste de conciliación ya no se puede editar como gasto
+
+El swipe a la derecha de la lista de movimientos ofrecía editar un
+`adjustment` (solo excluía `investing`), aunque el detalle ya escondía
+"Editar". `EditTransactionFlow` no tiene modo ajuste y lo abría como
+`expense`: al guardar, la conciliación pasaba a contar como consumo y, si era
+negativa, el servidor la rechazaba por `amount_sign` (`sync_state =
+rejected`).
+
+#### Corregido
+
+- `isEditableKind` (`src/features/movements/editable-kind.ts`) es la única
+  regla para el "Editar" del detalle, el swipe de la lista y la ruta de
+  edición: `adjustment` e `investing` no se editan.
+- `/transactions/[id]/edit` sobre un ajuste (link viejo) muestra un estado
+  vacío que explica borrarlo y volver a conciliar.
+
+## [0.45.2] — 2026-12-02
+
+### Conciliación de tarjetas y préstamos con el signo correcto
+
+`/accounts/[id]/reconcile` pedía "¿cuánto dice el banco que tenés?" y restaba
+lo tipeado contra `currentBalance`. En una tarjeta (deuda guardada en
+negativo) el banco dice "debés 50.000": tipear eso sobre una tarjeta en
+-48.000 daba un ajuste de +98.000 que daba vuelta la deuda, y tipear el mismo
+número que mostraba la pantalla daba +96.000. Para tipear un negativo no había
+camino: el "−" inicial del keypad se evaluaba como 0.
+
+#### Corregido
+
+- `computeReconcileDiff` recibe `isLiability`: en tarjetas y préstamos
+  (`LIABILITY_ACCOUNT_KINDS`) lo tipeado es lo que se debe y se invierte antes
+  de restar. Devuelve también `negativeLiquidity`.
+- Pantalla de conciliación: en pasivos pregunta "¿Cuánto debés según…?",
+  muestra la deuda registrada en positivo y la diferencia como "la deuda sube
+  o baja X". La diferencia pasa a texto neutro (fuera del home lo negativo no
+  va en rojo).
+- Cuentas de liquidez: si lo tipeado las deja en negativo, no se puede
+  confirmar y el mensaje propone cargarlo como préstamo o tarjeta (criterio de
+  saldo mínimo 0).
+- `evaluateKeypadExpression`: un "−" inicial es el signo del primer número
+  ("−50000" → -50.000), no 0.
+
+#### Tests
+
+- `reconcile-diff.test.ts`: tarjeta contra deuda mayor, tarjeta sin
+  diferencia, caja de ahorro en negativo.
+- `keypad.test.ts`: signo inicial, signo más operación, "−" solo.
+
+## [0.45.1] — 2026-12-02
+
+### Botón de guardar trabado en la tilde tras cargas seguidas
+
+Con `cacheComponents: true` (`next.config.ts`), Next 16 no desmonta la ruta
+interceptada de la captura al cerrarla: la oculta con `<Activity>`, que corre
+los cleanups de efectos al ocultar y los setups al volver a mostrar, pero
+conserva el estado. `MorphButton` tenía un efecto solo-cleanup que ponía
+`mountedRef` en `false` y cancelaba los timeouts de la secuencia: si el modal
+se ocultaba entre el tilde (440 ms) y el reset a "idle" (700 ms) —el
+`router.back()` del modal corre a ~680 ms—, el botón quedaba con el tilde y
+deshabilitado hasta matar la app. Y después de cualquier ocultamiento,
+`mountedRef` quedaba en `false` para siempre (en dev, StrictMode lo hacía
+desde el primer render).
+
+#### Corregido
+
+- `MorphButton`: el setup del efecto vuelve a marcar el componente montado; el
+  cleanup cancela la secuencia y deja el botón en "idle".
+- `MorphButton`: guard síncrono (`busyRef`) contra dos toques en el mismo
+  frame, que disparaban `onConfirm` dos veces (movimiento duplicado).
+- `Modal`: cada reapertura monta los hijos de cero (`<Fragment key={openId}>`,
+  `openId` sube en el cleanup que corre al ocultar), así la captura no hereda
+  el borrador ni la fase del botón de la apertura anterior.
+
+#### Tests
+
+- `MorphButton.test.tsx`: StrictMode, ocultar entre tilde y reset, ocultar en
+  idle y guardar de nuevo, doble toque. Fallaban con el código anterior.
+- `modal.test.tsx` (nuevo): ocultar y mostrar con `<Activity>` remonta los hijos.
+
 ## [0.45.0] — 2026-08-23
 
 ### Panel de admin: eliminar usuarios no aprobados

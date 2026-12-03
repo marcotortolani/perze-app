@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/design-system/core/Icon";
 import { useMotionIntensity } from "@/components/motion";
@@ -35,7 +35,7 @@ export function useModalClose(): () => void {
  *
  * `background: var(--page)` es a propósito, aunque algunas pantallas
  * envueltas (las que usan `ScreenShell`) ya pintan la suya propia: sin
- * esto acá, una pantalla que vive normalmente DENTRO de `(app)/layout.tsx`
+ * esto acá, una pantalla que vive normalmente DENTRO de `(app)/app-shell.tsx`
  * (como los detalles de movimiento/cuenta, sin `ScreenShell` porque asumen
  * el fondo del shell) queda transparente al interceptarse — en mobile,
  * `children` y `detail` se apilan en el mismo DOM (`transactions/layout.tsx`,
@@ -60,13 +60,13 @@ export function useModalClose(): () => void {
  *
  * `contained`: esas mismas pantallas (sin `ScreenShell`) tampoco traen su
  * propio padding lateral ni el ancho máximo centrado que les da
- * `(app)/layout.tsx` normalmente — interceptadas sin esto quedaban
+ * `(app)/app-shell.tsx` normalmente — interceptadas sin esto quedaban
  * pegadas borde a borde, ocupando el 100% del viewport sin control. Las
  * que sí usan `ScreenShell` (`/add`, `/accounts/new`) ya se centran solas
  * y quedan con `contained` en false (default) para no duplicar el padding.
  *
  * `contained` también dibuja su propio botón de volver: el `AppHeader`
- * único del shell (`(app)/layout.tsx`) queda tapado debajo de este overlay
+ * único del shell (`(app)/app-shell.tsx`) queda tapado debajo de este overlay
  * (`z-index: 50`), así que las pantallas de detalle interceptadas —que
  * registran su `onBack` ahí vía `usePageHeader`, asumiendo que ese header
  * siempre está visible— quedaban sin ninguna forma de volver en mobile
@@ -132,6 +132,15 @@ export function Modal({ children, contained = false }: { children: ReactNode; co
     };
   }, [pathname]);
 
+  // Con `cacheComponents`, Next no desmonta la ruta interceptada al cerrarla:
+  // la oculta con `<Activity>` y al volver a abrirla muestra el MISMO árbol,
+  // con todo su estado (borrador de la captura, fase del botón de guardar).
+  // El cleanup de este efecto corre al ocultar; sumar `openId` ahí hace que
+  // la próxima apertura monte los hijos de cero con un `key` nuevo, igual
+  // que si la ruta se hubiera desmontado de verdad.
+  const [openId, setOpenId] = useState(0);
+  useEffect(() => () => setOpenId((id) => id + 1), []);
+
   // `router.back()` real se retrasa `duration` — tiempo para que el panel
   // termine de deslizarse afuera antes de que Next desmonte el slot
   // interceptado. El gesto de swipe-back del sistema (o el botón físico de
@@ -181,11 +190,11 @@ export function Modal({ children, contained = false }: { children: ReactNode; co
             </button>
           </div>
           <div style={{ width: "100%", maxWidth: "var(--content-max-width)", margin: "0 auto", paddingInline: "var(--screen-padding)", paddingBottom: "var(--safe-bottom)" }}>
-            <ModalCloseContext.Provider value={close}>{children}</ModalCloseContext.Provider>
+            <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>
           </div>
         </>
       ) : (
-        <ModalCloseContext.Provider value={close}>{children}</ModalCloseContext.Provider>
+        <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>
       )}
     </div>
   );

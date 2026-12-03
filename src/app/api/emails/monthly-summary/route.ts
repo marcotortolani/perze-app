@@ -44,6 +44,7 @@ const kindSchema = z.enum(["expense", "income", "transfer", "adjustment", "inves
 /** Un `Date` inválido no rompe: recorta todo por rango y el resumen sale en cero. Se rechaza acá. */
 const instant = z.string().refine((value) => !Number.isNaN(Date.parse(value)), "fecha-hora inválida");
 
+// TODO(#053-mail): sumar fxRate/original_* al schema para que el resumen excluya capturas sin tasa (hoy solo ve amountBase null).
 const transactionSchema = z.object({
   kind: kindSchema,
   /** `null` = sin cotización. Nunca 1 (`CLAUDE.md` § needs_fx). */

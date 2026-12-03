@@ -68,7 +68,7 @@ export function usePinUnlocked(): boolean {
 }
 
 /**
- * L6 — antes montado solo en `(app)/layout.tsx`: rutas fuera de ese árbol
+ * L6 — antes montado solo en `(app)/app-shell.tsx`: rutas fuera de ese árbol
  * (`/transactions/[id]/edit`, `/transactions/[id]/split`, `/accounts/new`,
  * `/accounts/[id]/edit`) quedaban completamente afuera del gate (B9) — "leer
  * revela, escribir no" es la regla, y esas rutas leen. Ahora vive en

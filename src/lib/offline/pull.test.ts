@@ -1,8 +1,12 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, resetDbForTests } from "../db/client";
-import type { AccountRow, CategoryRow, TagRow, TransactionRow } from "../db/schema";
+import type { AccountRow, CategoryRow, HouseholdMemberRow, TagRow, TradeRow, TransactionRow } from "../db/schema";
 import { outbox } from "./outbox";
+import { transactionsRepo } from "../repos/transactions-repo";
+import { conflictsRepo } from "../repos/conflicts-repo";
+import { discardOutboxEntry, undoDiscardOutboxEntry } from "./outbox-actions";
+import { readOverwrittenAccounts } from "./terminal-balance";
 
 /**
  * AC-14 (`docs/plan-sync-incremental.md`) — doble mínimo de Supabase, mismo
@@ -44,6 +48,10 @@ function makeFakeSupabase(tables: Record<string, Record<string, unknown>[]>) {
       select: () => builder,
       eq: (col: string, val: unknown) => {
         filters.push((r) => r[col] === val);
+        return builder;
+      },
+      in: (col: string, vals: unknown[]) => {
+        filters.push((r) => vals.includes(r[col]));
         return builder;
       },
       is: (col: string, val: unknown) => {
@@ -266,6 +274,56 @@ function rawCategory(id: string, name: string, updatedAt: string): Record<string
     created_by: "u1",
     created_at: updatedAt,
     updated_at: updatedAt,
+    deleted_at: null,
+    client_rev: 1,
+  };
+}
+
+function localTrade(id: string, note: string): TradeRow {
+  return {
+    id,
+    portfolioId: "pf-1",
+    instrumentId: "inst-1",
+    createdBy: "u1",
+    kind: "buy",
+    executedAt: "2026-07-01T12:00:00.000Z",
+    quantity: 1,
+    price: 10,
+    currencyCode: "USD",
+    grossAmount: 1000n,
+    netAmount: 1000n,
+    settlementAccountId: null,
+    fxRate: null,
+    fxSource: "pending",
+    fxResolvedAt: null,
+    amountBase: null,
+    note,
+    createdAt: "2026-07-01T12:00:00.000Z",
+    deletedAt: null,
+    clientRev: 1,
+  };
+}
+
+function rawTrade(id: string, note: string): Record<string, unknown> {
+  return {
+    id,
+    portfolio_id: "pf-1",
+    instrument_id: "inst-1",
+    created_by: "u1",
+    kind: "buy",
+    executed_at: "2026-07-01T12:00:00.000Z",
+    quantity: 1,
+    price: 10,
+    currency_code: "USD",
+    gross_amount: "1000",
+    net_amount: "1000",
+    settlement_account_id: null,
+    fx_rate: null,
+    fx_source: "pending",
+    fx_resolved_at: null,
+    amount_base: null,
+    note,
+    created_at: "2026-07-01T12:00:00.000Z",
     deleted_at: null,
     client_rev: 1,
   };
@@ -535,6 +593,40 @@ describe("pullFromRemote", () => {
     expect((await getDb().categories.get("cat-1"))?.name).toBe("Nombre local recién tipeado");
   });
 
+  it("TEC-09: un trade con edición pendiente en el outbox no se pisa; uno sin pendiente sí se actualiza", async () => {
+    await getDb().trades.bulkAdd([localTrade("trade-pendiente", "nota local recién tipeada"), localTrade("trade-limpio", "nota vieja")]);
+    await outbox.enqueue({ table: "trades", op: "update", entityId: "trade-pendiente", payload: {}, clientRev: 2 });
+
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      portfolios: [{ id: "pf-1", household_id: HOUSEHOLD_ID, deleted_at: null }],
+      trades: [rawTrade("trade-pendiente", "nota vieja del servidor"), rawTrade("trade-limpio", "nota nueva del servidor")],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().trades.get("trade-pendiente"))?.note).toBe("nota local recién tipeada");
+    expect((await getDb().trades.get("trade-limpio"))?.note).toBe("nota nueva del servidor");
+  });
+
+  it("TEC-09: un miembro con edición pendiente en el outbox no se pisa; uno sin pendiente sí se actualiza", async () => {
+    const base = { householdId: HOUSEHOLD_ID, role: "member", status: "active" } as unknown as Omit<HouseholdMemberRow, "profileId">;
+    await getDb().householdMembers.bulkAdd([
+      { ...base, profileId: "p-pendiente", role: "owner" } as HouseholdMemberRow,
+      { ...base, profileId: "p-limpio", role: "owner" } as HouseholdMemberRow,
+    ]);
+    await outbox.enqueue({ table: "household_members", op: "update", entityId: `${HOUSEHOLD_ID}:p-pendiente`, payload: {}, clientRev: 2 });
+
+    const rawMember = (profileId: string) => ({ household_id: HOUSEHOLD_ID, profile_id: profileId, role: "member", status: "active" });
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      household_members: [rawMember("p-pendiente"), rawMember("p-limpio")],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().householdMembers.get([HOUSEHOLD_ID, "p-pendiente"]))?.role).toBe("owner");
+    expect((await getDb().householdMembers.get([HOUSEHOLD_ID, "p-limpio"]))?.role).toBe("member");
+  });
+
   it("señala novedad (`changedTables`) ante un alta remota o una edición remota, y no la señala en un tick sin cambios", async () => {
     const ts = "2026-07-01T00:00:00.000Z";
     await getDb().categories.add(localCategory("cat-1", "Transporte", { createdAt: ts, updatedAt: ts }));
@@ -583,5 +675,171 @@ describe("pullFromRemote", () => {
     expect(result.transactions).toBe(1);
     const seenByB = await getDb().transactions.get("tx-de-a");
     expect(seenByB?.note).toBe("cargado desde el dispositivo A");
+  });
+});
+
+/**
+ * TEC-05 — una entrada terminal (`dead`/`conflict`) deja de bloquear el
+ * saldo: el pull lo pisa con el del servidor, que no lleva el efecto
+ * optimista. Resolver la entrada después no debe volver a ajustarlo.
+ */
+describe("TEC-05: saldo con entradas terminales ya pisadas por el pull", () => {
+  const ACC = "acc-1";
+  const SERVER_BALANCE = 100_000n;
+
+  function rawAccount(balance: bigint): Record<string, unknown> {
+    return {
+      id: ACC, household_id: HOUSEHOLD_ID, owner_id: "u1", name: "Efectivo", kind: "cash", institution_id: null,
+      country_code: "UY", currency_code: "UYU", opening_balance: "0", opening_date: "2026-01-01",
+      current_balance: balance.toString(), credit_limit: null, statement_day: null, due_day: null,
+      interest_rate: null, term_months: null, include_in_net_worth: true, visibility: "household",
+      color: null, icon: null, sort_order: 0, archived_at: null, created_by: "u1",
+      created_at: "2026-01-01T00:00:00.000Z", updated_at: "2099-01-01T00:00:00.000Z", deleted_at: null, client_rev: 1,
+    };
+  }
+
+  function newTx(amount: bigint): Parameters<typeof transactionsRepo.create>[0] {
+    return {
+      householdId: HOUSEHOLD_ID, createdBy: "u1", kind: "expense", occurredAt: "2026-07-01T12:00:00.000Z",
+      accountId: ACC, counterAccountId: null, amount, currencyCode: "UYU",
+      originalAmount: null, originalCurrency: null, originalRate: null,
+      fxRate: null, fxSource: "pending", fxProvider: null, fxQuoteKind: null, fxResolvedAt: null,
+      amountBase: null, counterAmount: null, counterCurrencyCode: null, counterFxRate: null,
+      categoryId: null, payeeId: null, note: null, attachments: [], location: null,
+      status: "cleared", visibility: "household", recurringId: null,
+      installmentGroupId: null, installmentNumber: null, installmentTotal: null, source: "manual",
+    };
+  }
+
+  async function balance(): Promise<bigint | undefined> {
+    return (await getDb().accounts.get(ACC))?.currentBalance;
+  }
+
+  async function pullWithServerBalance(serverBalance: bigint) {
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, accounts: [rawAccount(serverBalance)] });
+    await pullFromRemote(HOUSEHOLD_ID);
+  }
+
+  async function terminalise(status: "dead" | "conflict") {
+    const [entry] = await outbox.listAll();
+    await getDb().outbox.update(entry!.id!, { status });
+    return { ...entry!, status };
+  }
+
+  beforeEach(() => {
+    resetDbForTests(`perze-test-tec05-${crypto.randomUUID()}`);
+  });
+
+  afterEach(async () => {
+    await getDb().delete();
+  });
+
+  it("dead -> pull -> descartar: el saldo queda en el del servidor", async () => {
+    await getDb().accounts.add(localAccount({ currentBalance: SERVER_BALANCE }));
+    await transactionsRepo.create(newTx(10_000n)); // saldo local 90.000
+    const entry = await terminalise("dead");
+    await pullWithServerBalance(SERVER_BALANCE);
+    expect(await balance()).toBe(SERVER_BALANCE);
+
+    await discardOutboxEntry(entry);
+    expect(await balance()).toBe(SERVER_BALANCE);
+  });
+
+  it("sin pull de por medio, descartar sigue revirtiendo el efecto optimista", async () => {
+    await getDb().accounts.add(localAccount({ currentBalance: SERVER_BALANCE }));
+    await transactionsRepo.create(newTx(10_000n));
+    const entry = await terminalise("dead");
+    expect(await balance()).toBe(90_000n);
+
+    await discardOutboxEntry(entry);
+    expect(await balance()).toBe(SERVER_BALANCE);
+  });
+
+  describe("update en conflicto (servidor: gasto de 10.000; local: 25.000)", () => {
+    async function setup() {
+      await getDb().accounts.add(localAccount({ currentBalance: SERVER_BALANCE }));
+      const tx = await transactionsRepo.create(newTx(10_000n));
+      const serverRaw = rawTx({ id: tx.id, account_id: ACC, amount: "10000", amount_base: null, fx_rate: null, client_rev: 1 });
+      await getDb().outbox.clear();
+      const edited = await transactionsRepo.update(tx.id, { amount: 25_000n }); // saldo local 75.000
+      const entry = await terminalise("conflict");
+      const conflict = {
+        id: "c-1", table: "transactions", entityId: tx.id,
+        localPayload: edited as unknown as Record<string, unknown>, serverPayload: serverRaw, detectedAt: "2026-07-02T00:00:00.000Z",
+      };
+      await getDb().conflicts.add(conflict);
+      // El servidor ya cuenta el gasto original de 10.000.
+      await pullWithServerBalance(90_000n);
+      expect(await balance()).toBe(90_000n);
+      return { conflict, entry };
+    }
+
+    it("keepServer: el saldo queda en el del servidor", async () => {
+      const { conflict } = await setup();
+      await conflictsRepo.keepServer(conflict);
+      expect(await balance()).toBe(90_000n);
+    });
+
+    it("keepLocal: re-aplica el delta local (25.000 - 10.000) sobre el saldo pisado", async () => {
+      const { conflict } = await setup();
+      await conflictsRepo.keepLocal(conflict);
+      expect(await balance()).toBe(75_000n);
+    });
+  });
+
+  it("keepServer sin pull de por medio: comportamiento de siempre (el saldo vuelve al del servidor)", async () => {
+    await getDb().accounts.add(localAccount({ currentBalance: SERVER_BALANCE }));
+    const tx = await transactionsRepo.create(newTx(10_000n));
+    const serverRaw = rawTx({ id: tx.id, account_id: ACC, amount: "10000", amount_base: null, fx_rate: null, client_rev: 1 });
+    await getDb().outbox.clear();
+    const edited = await transactionsRepo.update(tx.id, { amount: 25_000n });
+    await terminalise("conflict");
+    expect(await balance()).toBe(75_000n);
+    await conflictsRepo.keepServer({
+      id: "c-2", table: "transactions", entityId: tx.id,
+      localPayload: edited as unknown as Record<string, unknown>, serverPayload: serverRaw, detectedAt: "2026-07-02T00:00:00.000Z",
+    });
+    expect(await balance()).toBe(90_000n);
+  });
+
+  it("deshacer un descarte con marca: el saldo no cambia y la marca se repone", async () => {
+    await getDb().accounts.add(localAccount({ currentBalance: SERVER_BALANCE }));
+    const tx = await transactionsRepo.create(newTx(10_000n));
+    const entry = await terminalise("dead");
+    await pullWithServerBalance(SERVER_BALANCE);
+
+    const snapshot = await discardOutboxEntry(entry);
+    expect(snapshot).not.toBeNull();
+    expect((await readOverwrittenAccounts(tx.id)).size).toBe(0);
+
+    await undoDiscardOutboxEntry(snapshot!);
+    expect(await balance()).toBe(SERVER_BALANCE);
+    expect([...(await readOverwrittenAccounts(tx.id))]).toEqual([ACC]);
+  });
+
+  it("dead -> pull -> reintentar -> sync OK -> nueva edición dead -> descartar: la marca no sobrevive y el saldo es correcto", async () => {
+    await getDb().accounts.add(localAccount({ currentBalance: SERVER_BALANCE }));
+    const tx = await transactionsRepo.create(newTx(10_000n));
+    const first = await terminalise("dead");
+    await pullWithServerBalance(SERVER_BALANCE);
+    expect((await readOverwrittenAccounts(tx.id)).size).toBe(1);
+
+    await outbox.retry(first.id!);
+    await outbox.markSynced(first.id!);
+    expect((await readOverwrittenAccounts(tx.id)).size).toBe(0);
+
+    // El servidor ya cuenta el gasto de 10.000; saldo local = 90.000 tras el pull siguiente.
+    await pullWithServerBalance(90_000n);
+    await transactionsRepo.update(tx.id, { amount: 25_000n }); // 75.000 optimista
+    const second = await terminalise("dead");
+    expect(await balance()).toBe(75_000n);
+
+    // La fila existe en el servidor: el descarte la re-adopta (efecto -10.000 sobre 100.000).
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      transactions: [rawTx({ id: tx.id, account_id: ACC, amount: "10000", amount_base: null, fx_rate: null })],
+    });
+    await discardOutboxEntry(second);
+    expect(await balance()).toBe(90_000n);
   });
 });

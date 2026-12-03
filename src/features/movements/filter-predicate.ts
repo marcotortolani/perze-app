@@ -1,4 +1,5 @@
 import type { TransactionRow as TransactionRecord } from "@/lib/db/schema";
+import { isMissingRate } from "@/lib/fx/missing-rate";
 import type { MovementsFilters } from "./MovementsFiltersSheet";
 
 /**
@@ -29,7 +30,8 @@ export function matchesNonDateFilters(
     const txTagIds = tagIdsByTx.get(tx.id) ?? [];
     if (!filters.tagIds.some((id) => txTagIds.includes(id))) return false;
   }
-  if (filters.onlyPending && tx.fxRate !== null) return false;
+  // Además de `fxRate === null`, una transferencia entre monedas sin cotización (#020) también es "sin cotización".
+  if (filters.onlyPending && tx.fxRate !== null && !isMissingRate(tx)) return false;
   if (payeeId && tx.payeeId !== payeeId) return false;
   return true;
 }

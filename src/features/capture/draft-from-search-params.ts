@@ -47,3 +47,14 @@ export function draftFromSearchParams(searchParams: URLSearchParams): Partial<Ca
 
   return prefill;
 }
+
+/**
+ * ¿El borrador llegó con algo ya decidido por otro flujo (destino fijo,
+ * monto)? Es el caso de "pagar tarjeta" y similares. Se detecta por los
+ * campos que esos flujos empujan, no por `kind`: un `prefillKind=transfer`
+ * solo (p. ej. un atajo) sigue siendo una transferencia sin decidir.
+ * La nota del share target tampoco cuenta.
+ */
+export function isPreloadedDraft(prefill: Partial<CaptureDraft>): boolean {
+  return Boolean(prefill.counterAccountId || prefill.amountExpression || prefill.amountPinnedTo);
+}

@@ -4,11 +4,14 @@ import { evaluateKeypadExpression } from "@/lib/money/keypad";
 import { money } from "@/lib/money/money";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { cardStatementsRepo, type CardStatement } from "@/lib/repos/card-statements-repo";
-import { debtsRepo, type Debt } from "@/lib/repos/debts-repo";
+import type { Debt } from "@/lib/repos/debts-repo";
+import { ensureTransactionOnServer } from "@/lib/offline/ensure-on-server";
+import { completeCardLink, deferCardLink, type PendingCardLink } from "@/features/cards/pending-card-links";
 import { saveDraftAsTransaction, resolveFxForAccountCurrency } from "@/features/capture/save-transaction";
 import { effectiveCardCycleConfig, isCreditCardAccount } from "@/lib/analytics/card-cycle";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
 import { todayIso } from "@/lib/dates/today";
+import { transferCreditAmount } from "@/lib/repos/balance-effects";
 
 export class PayCardError extends Error {}
 
@@ -50,6 +53,13 @@ export interface PayCardResult {
   transaction: TransactionRow;
   statement: CardStatement | null;
   adjustment: TransactionRow | null;
+  /**
+   * `true` si la transferencia quedó guardada pero el resumen y/o las cuotas
+   * todavía no se vincularon (la transacción no subió al servidor, o la
+   * vinculación falló): se completan solas en el próximo ciclo del sync.
+   * No es un error — la UI avisa, no reintenta.
+   */
+  linkPending: boolean;
 }
 
 /**
@@ -107,13 +117,17 @@ export async function payCard(params: PayCardParams): Promise<PayCardResult> {
   };
 
   const transaction = await saveDraftAsTransaction({ draft, household, userId, account: source, counterAccount: card, numberLocale });
-  const appliedToCard = transaction.counterAmount ?? transaction.amount;
+  // Sin cotización el destino no recibió nada todavía (#020): 0, no `amount`.
+  const appliedToCard = transferCreditAmount(transaction);
 
   let adjustment: TransactionRow | null = null;
+  let linkPending = false;
   if (statement) {
-    await cardStatementsRepo.markPaid(statement.id, appliedToCard, transaction.id, declareSettled === true);
-
     if (declareSettled && reconciliationDelta !== undefined && reconciliationDelta !== 0n) {
+      // El ajuste es una transacción local más (Dexie + outbox): no tiene
+      // FK desde tablas solo-Supabase, así que se crea SIEMPRE y ANTES de
+      // vincular el resumen — que la vinculación quede pendiente no puede
+      // dejar la tarjeta sin conciliar.
       // Mismo literal `adjustment` que `/accounts/[id]/reconcile/page.tsx`
       // — no se inventa un mecanismo nuevo, se reusa el ya cerrado. Va
       // sobre la cuenta de la TARJETA (donde está la discrepancia), no la
@@ -158,15 +172,31 @@ export async function payCard(params: PayCardParams): Promise<PayCardResult> {
       });
     }
 
-    const plans = installmentDebts.filter((d) => d.kind === "installment_plan");
-    for (const plan of plans) {
-      const schedule = await debtsRepo.listSchedule(plan.id);
-      const dueItems = schedule.filter((item) => !item.paidAt && item.dueDate >= statement.periodStart && item.dueDate <= statement.periodEnd);
-      for (const item of dueItems) await debtsRepo.markInstallmentPaid(item.id, transaction.id);
+    // `card_statements.settlement_transaction_id` y `debt_schedule.transaction_id`
+    // tienen FK a `transactions`, pero la transferencia recién guardada vive
+    // en el outbox y sube cada 30 s: apuntarle antes da `23503` y dejaba el
+    // pago a medias (con la transferencia ya guardada, el usuario reintentaba
+    // y pagaba dos veces). Primero se asegura que exista en el servidor; si no
+    // se puede, el vínculo queda pendiente y lo completa el sync.
+    const link: PendingCardLink = {
+      statementId: statement.id,
+      transactionId: transaction.id,
+      appliedToCard,
+      declareSettled: declareSettled === true,
+      statementLinked: false,
+      installmentPlanIds: installmentDebts.filter((d) => d.kind === "installment_plan").map((d) => d.id),
+      periodStart: statement.periodStart,
+      periodEnd: statement.periodEnd,
+    };
+    if (await ensureTransactionOnServer(transaction.id)) {
+      linkPending = !(await completeCardLink(link));
+    } else {
+      await deferCardLink(link);
+      linkPending = true;
     }
   }
 
-  return { transaction, statement, adjustment };
+  return { transaction, statement, adjustment, linkPending };
 }
 
 /** `true` si el monto tipeado hoy es válido (mayor a cero) — mismo criterio que ya usaba `evaluateSettleAmount` en `card/page.tsx`. */

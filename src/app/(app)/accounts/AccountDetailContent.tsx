@@ -29,6 +29,9 @@ import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { computeAccountEvolution } from "@/lib/analytics/account-evolution";
 import { fromMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { formatAmountCompact } from "@/lib/money/format";
+import { transactionRowRate } from "@/lib/fx/row-rate";
+import { isPendingTransfer } from "@/lib/fx/missing-rate";
+import { transferCreditAmount } from "@/lib/repos/balance-effects";
 import { formatDateShort, formatNumericDate, numberLocaleForUiLocale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import { ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
@@ -342,9 +345,10 @@ export function AccountDetailContent({ id }: { id: string }) {
             // siquiera están en la moneda de esta cuenta. Lo que corresponde
             // mostrar es `counterAmount`/`counterCurrencyCode`.
             const viewingFromCounterSide = tx.accountId !== id && tx.counterAccountId === id;
+            const rowRate = transactionRowRate(tx);
             const displayValue = viewingFromCounterSide
-              ? money(tx.counterAmount ?? tx.amount, tx.counterCurrencyCode ?? tx.currencyCode)
-              : money(tx.kind === "expense" ? -tx.amount : tx.amount, tx.currencyCode);
+              ? money(transferCreditAmount(tx), tx.counterCurrencyCode ?? tx.currencyCode)
+              : rowRate.value;
             return (
               <TransactionRow
                 key={tx.id}
@@ -364,6 +368,8 @@ export function AccountDetailContent({ id }: { id: string }) {
                 }
                 meta={formatNumericDate(locale, new Date(tx.occurredAt), dateFormat)}
                 value={displayValue}
+                // Desde el destino, una transferencia pendiente muestra 0 con la marca "sin cotización" (#020), nunca el 1:1.
+                noRate={viewingFromCounterSide ? isPendingTransfer(tx) : rowRate.noRate}
                 polarity={tx.kind === "income" ? "positive" : tx.kind === "transfer" || tx.kind === "adjustment" || tx.kind === "investing" ? "neutral" : "negative"}
                 onClick={() => router.push(`/transactions?tx=${tx.id}`)}
               />

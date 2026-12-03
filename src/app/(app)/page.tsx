@@ -63,7 +63,7 @@ export default function HomePage() {
     // y volver a animar cuando llegan los datos.
     <PageEnter>
     {/* `scroll-fade-bottom`: mismo tratamiento que `/accounts` — home maneja
-        su propio scroll (sumada a `OWN_SCROLLER_ROUTES` en `(app)/layout.tsx`)
+        su propio scroll (sumada a `OWN_SCROLLER_ROUTES` en `(app)/app-shell.tsx`)
         para tener el mismo fade y aire real al final de "Movimientos recientes". */}
     <div className="scroll-fade-bottom" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px", height: "100%", minHeight: 0 } as CSSProperties}>
       <div

@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { SkeletonRow } from "@/design-system";
-import { ModuleGate } from "@/components/module-gate";
 
 const DebtsPageContent = dynamic(() => import("./DebtsPageContent"), {
   loading: () => (
@@ -18,9 +17,5 @@ const DebtsPageContent = dynamic(() => import("./DebtsPageContent"), {
  * pendiente, más los planes de cuotas y préstamos propios de `debts`.
  */
 export default function DebtsPage() {
-  return (
-    <ModuleGate module="debts">
-      <DebtsPageContent />
-    </ModuleGate>
-  );
+  return <DebtsPageContent />;
 }

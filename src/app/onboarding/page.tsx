@@ -14,6 +14,7 @@ import { useEmailField } from "@/hooks/use-email-field";
 import { purgeNavigationCaches } from "@/lib/pwa/navigation-caches";
 import { createClient } from "@/lib/supabase/client";
 import { parseAuthHash } from "@/lib/auth/hash-tokens";
+import { AUTH_ERROR_MESSAGE_KEY, mapAuthError } from "@/lib/auth/auth-error";
 import { resolveOnboardingDestination } from "@/lib/onboarding/resolve-destination";
 import { getPendingInviteCode } from "@/lib/onboarding/pending-invite";
 import { hasSeenWelcome } from "@/lib/onboarding/welcome-flag";
@@ -159,7 +160,7 @@ export default function OnboardingAuthPage() {
       provider,
       options: { redirectTo: `${window.location.origin}/auth/callback?next=/onboarding/profile` },
     });
-    if (error) toast.error(error.message);
+    if (error) toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
   };
 
   const handleMagicLink = async () => {
@@ -181,7 +182,7 @@ export default function OnboardingAuthPage() {
         },
       });
       if (error) {
-        toast.error(error.message);
+        toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
         return;
       }
       setField("email", email.value);
@@ -270,7 +271,7 @@ export default function OnboardingAuthPage() {
         <button
           type="button"
           onClick={() => router.push("/join")}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: 0, cursor: "pointer", color: "var(--text-secondary)", fontSize: 13, alignSelf: "center" }}
+          style={{ display: "flex", alignItems: "center", minHeight: 44, padding: "0 12px", gap: 6, background: "none", border: 0, cursor: "pointer", color: "var(--text-secondary)", fontSize: 13, alignSelf: "center" }}
         >
           <Icon name="barcode" size={16} color="var(--text-secondary)" />
           {t("onboarding.auth.haveInviteCode")}
@@ -281,7 +282,7 @@ export default function OnboardingAuthPage() {
         type="button"
         onClick={handleDemo}
         disabled={seeding}
-        style={{ background: "none", border: 0, cursor: "pointer", color: "var(--text-muted)", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+        style={{ background: "none", border: 0, cursor: "pointer", color: "var(--text-muted)", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, padding: "0 12px" }}
       >
         <Icon name="eye" size={14} color="var(--text-muted)" />
         {seeding ? t("onboarding.auth.loadingDemo") : t("onboarding.auth.tryDemo")}

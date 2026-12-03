@@ -6,6 +6,7 @@ import { fetchKeyset, fetchPaged, type KeysetCursor } from "./paging";
 import { fxRepo } from "../repos/fx-repo";
 import { reconcileRemotePurge } from "./purge-reconcile";
 import { watermarkKeyFor } from "./sync-keys";
+import { markOverwrittenAccounts } from "./terminal-balance";
 import {
   ACCOUNTS_COLUMNS,
   ACCOUNT_GROUPS_COLUMNS,
@@ -114,6 +115,36 @@ async function blockingAccountIds(): Promise<Set<string>> {
   return ids;
 }
 
+/**
+ * TEC-05 — antes de pisar los saldos, anota para cada movimiento con
+ * entradas SOLO terminales (`dead`/`conflict`) qué cuentas va a pisar este
+ * pull: su efecto optimista deja de estar en el saldo local. Descartar o
+ * adoptar el servidor después consulta esa marca (`terminal-balance.ts`) en
+ * vez de ajustar un saldo que ya no lo lleva.
+ *
+ * Límite conocido (el mismo de `blockingAccountIds`): solo mira las cuentas
+ * de los payloads. Una edición que movió el movimiento de A a B lleva solo B,
+ * así que el efecto optimista sobre A no se marca.
+ */
+async function markTerminalOverwrites(blocked: Set<string>, overwrittenIds: Set<string>): Promise<void> {
+  const entries = await getDb()
+    .outbox.toCollection()
+    .filter((e: OutboxEntryRow) => e.table === "transactions")
+    .toArray();
+  const activeEntities = new Set(entries.filter((e) => e.status === "pending" || e.status === "syncing" || e.status === "failed").map((e) => e.entityId));
+  const byEntity = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    if (activeEntities.has(entry.entityId)) continue;
+    const payload = entry.payload as { accountId?: string; counterAccountId?: string | null } | null;
+    const accounts = byEntity.get(entry.entityId) ?? new Set<string>();
+    for (const id of [payload?.accountId, payload?.counterAccountId]) {
+      if (id && overwrittenIds.has(id) && !blocked.has(id)) accounts.add(id);
+    }
+    byEntity.set(entry.entityId, accounts);
+  }
+  for (const [entityId, accounts] of byEntity) await markOverwrittenAccounts(entityId, accounts);
+}
+
 // ---------------------------------------------------------------------------
 // households — fila única, sin poda (nunca se borra desde acá).
 // ---------------------------------------------------------------------------
@@ -155,7 +186,10 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
   const localKeys = local.map((m) => `${m.householdId}:${m.profileId}`);
   const blocked = await blockedEntityIds(localKeys, "household_members");
 
-  await db.householdMembers.bulkPut(active);
+  // TEC-09: igual que `commitSimpleTable`, un miembro con entrada pendiente
+  // en el outbox no se pisa con la versión del servidor — su edición
+  // optimista todavía está en camino y el pull la revertía en pantalla.
+  await db.householdMembers.bulkPut(active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`)));
 
   const toDelete = local.filter((m) => !activeProfileIds.has(m.profileId) && !blocked.has(`${m.householdId}:${m.profileId}`));
   if (toDelete.length) {
@@ -181,6 +215,7 @@ async function refreshAccounts(householdId: string): Promise<{ count: number; pr
   let rows = rawAccounts.map(accountFromRow);
 
   const blocked = await blockingAccountIds();
+  await markTerminalOverwrites(blocked, new Set(rows.map((r) => r.id)));
   if (blocked.size > 0) {
     const localById = new Map((await db.accounts.where("householdId").equals(householdId).toArray()).map((a) => [a.id, a]));
     rows = rows.map((r) => {
@@ -364,7 +399,10 @@ async function refreshTrades(householdId: string): Promise<{ count: number; prun
   const localIds = (await db.trades.where("portfolioId").anyOf(portfolioIds).primaryKeys()) as string[];
   const blocked = await blockedEntityIds(localIds, "trades");
 
-  await db.trades.bulkPut(rows);
+  // TEC-09: una fila con entrada pendiente en el outbox no se pisa con la
+  // versión del servidor (mismo criterio que `commitSimpleTable`). Si el push
+  // falla y el pull funciona, la edición optimista se revertía en pantalla.
+  await db.trades.bulkPut(rows.filter((r) => !blocked.has(r.id)));
 
   const toPrune = localIds.filter((id) => !fetchedIds.has(id) && !blocked.has(id));
   if (toPrune.length) await db.trades.bulkDelete(toPrune);

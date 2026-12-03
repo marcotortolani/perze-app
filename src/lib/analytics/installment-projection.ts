@@ -1,3 +1,7 @@
+import { convert, type ScaledRate } from "@/lib/fx/rate";
+import { money } from "@/lib/money/money";
+import { fxPairKey } from "./goal-progress";
+
 /** E4.2/G6 — cuotas y proyección: solo lo ya comprometido, nunca una estimación de consumo nuevo. */
 
 export interface InstallmentScheduleInput {
@@ -69,4 +73,46 @@ export function computeInstallmentProjection(schedule: readonly InstallmentSched
   }
 
   return { totalCommitted, monthlyTotal, lastDueDate, plans, monthBars };
+}
+
+/**
+ * #051 — lleva el cronograma a la moneda de la tarjeta antes de sumar. Cada plan
+ * guarda su propia moneda (`debt.currencyCode`) y sumar los `bigint` crudos de
+ * planes en monedas distintas mezclaba unidades. Con la cotización de hoy se
+ * convierte; si falta (`null` o par sin respuesta) el plan sale del total y se
+ * informa en `excludedDebtIds`: nunca se inventa un rate 1.
+ */
+export function convertScheduleForProjection(
+  schedule: readonly InstallmentScheduleInput[],
+  debtCurrencyById: ReadonlyMap<string, string>,
+  targetCurrency: string,
+  rates: ReadonlyMap<string, ScaledRate | null>
+): { items: InstallmentScheduleInput[]; excludedDebtIds: string[] } {
+  const items: InstallmentScheduleInput[] = [];
+  const excluded = new Set<string>();
+
+  for (const entry of schedule) {
+    const from = debtCurrencyById.get(entry.debtId);
+    // Moneda desconocida: excluir, asumir la de la tarjeta sería un rate 1 implícito.
+    if (from === undefined) {
+      excluded.add(entry.debtId);
+      continue;
+    }
+    if (from === targetCurrency) {
+      items.push(entry);
+      continue;
+    }
+    const rate = rates.get(fxPairKey(from, targetCurrency));
+    if (rate == null) {
+      excluded.add(entry.debtId);
+      continue;
+    }
+    items.push({
+      ...entry,
+      principalAmount: convert(money(entry.principalAmount, from), targetCurrency, rate).amount,
+      interestAmount: convert(money(entry.interestAmount, from), targetCurrency, rate).amount,
+    });
+  }
+
+  return { items, excludedDebtIds: [...excluded] };
 }

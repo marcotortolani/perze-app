@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, NeedsFxBanner, Skeleton, StatTile, usePageHeade
 
 // C15/auditoría — mismo criterio que `analytics/trends/page.tsx`: el
 // gráfico se difiere con `next/dynamic` para que su código quede en el
-// chunk de esta ruta, no en el compartido de `(app)/layout.tsx`.
+// chunk de esta ruta, no en el compartido de `(app)/app-shell.tsx`.
 const LineChart = dynamic(() => import("@/design-system/charts/LineChart").then((m) => m.LineChart), { ssr: false });
 
 import { useCurrentHousehold } from "@/hooks/use-current-household";

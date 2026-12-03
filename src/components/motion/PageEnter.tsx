@@ -1,7 +1,8 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { motion, type MotionStyle } from "motion/react";
+import * as m from "motion/react-m";
+import { type MotionStyle } from "motion/react";
 import { spring } from "@/lib/motion/springs";
 import { useMotionIntensity } from "./use-motion-intensity";
 
@@ -48,8 +49,8 @@ export function PageEnter({ children, style = { height: "100%", minHeight: 0 } }
   const slide = intensity === "full" ? 10 : 0;
 
   return (
-    <motion.div initial={{ opacity: 0, y: slide }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} style={style}>
+    <m.div initial={{ opacity: 0, y: slide }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} style={style}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }

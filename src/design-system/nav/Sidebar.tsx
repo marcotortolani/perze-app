@@ -18,6 +18,13 @@ export interface SidebarNavItem {
 export interface SidebarNavGroup {
   id: string;
   caption?: string | undefined;
+  /**
+   * PERF-08: `false` apaga el prefetch RSC de los links del grupo. Default
+   * `true` (comportamiento histórico). Los grupos secundarios (listas largas
+   * de destinos que se visitan de a uno) lo apagan: con todo prefetcheado
+   * salían ~16 requests RSC al cargar una pantalla en escritorio.
+   */
+  prefetch?: boolean | undefined;
   items: SidebarNavItem[];
 }
 
@@ -90,10 +97,24 @@ function NavButtonContent({ icon, label, on }: { icon: IconName; label: string; 
  * toda la navegación de escritorio queda prefetcheada apenas hidrata) — sin
  * `href` mantiene el `<button onClick>` de siempre.
  */
-function NavButton({ icon, label, on, href, onClick }: { icon: IconName; label: string; on: boolean; href?: string | undefined; onClick: () => void }) {
+function NavButton({
+  icon,
+  label,
+  on,
+  href,
+  onClick,
+  prefetch = true,
+}: {
+  icon: IconName;
+  label: string;
+  on: boolean;
+  href?: string | undefined;
+  onClick: () => void;
+  prefetch?: boolean | undefined;
+}) {
   if (href) {
     return (
-      <Link href={href} prefetch style={{ ...navButtonStyle, background: on ? "var(--surface-2)" : "transparent" }}>
+      <Link href={href} prefetch={prefetch} style={{ ...navButtonStyle, background: on ? "var(--surface-2)" : "transparent" }}>
         <NavButtonContent icon={icon} label={label} on={on} />
       </Link>
     );
@@ -107,7 +128,7 @@ function NavButton({ icon, label, on, href, onClick }: { icon: IconName; label: 
 
 /**
  * Navegación de escritorio — a partir de 1024px (`lg`) reemplaza la
- * `TabBar` inferior, que queda oculta (ver `(app)/layout.tsx`). El FAB deja
+ * `TabBar` inferior, que queda oculta (ver `(app)/app-shell.tsx`). El FAB deja
  * de tener sentido como elemento flotante en un layout de escritorio: acá
  * es un botón normal, primero en la lista. La visibilidad (`hidden lg:flex`)
  * la decide quien lo usa vía `className` — este componente no fija `display`.
@@ -211,7 +232,10 @@ export function Sidebar({ tabs, groups, onNavigate, active, onChange, onAdd, onS
                 </div>
               ) : null}
               {group.items.map((item) => (
-                <NavButton key={item.id} icon={item.icon} label={item.label} on={item.id === active} href={item.route} onClick={() => onNavigate?.(item.route)} />
+                <NavButton key={item.id} icon={item.icon} label={item.label} on={item.id === active} href={item.route}
+                  prefetch={group.prefetch ?? true}
+                  onClick={() => onNavigate?.(item.route)}
+                />
               ))}
             </div>
           ))

@@ -123,7 +123,7 @@ describe("categoriesRepo", () => {
       const { parent } = await seedParentWithChildren();
       await categoriesRepo.archiveWithChildren(parent.id);
 
-      const pending = (await outbox.listPending()).filter((e) => e.table === "categories" && e.op === "update");
+      const pending = (await outbox.listAll()).filter((e) => e.table === "categories" && e.op === "update");
       expect(pending.length).toBeGreaterThanOrEqual(4);
     });
 

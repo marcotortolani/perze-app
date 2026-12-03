@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AnimatePresence, motion, type PanInfo } from "motion/react";
+import { MotionMaxProvider } from "@/components/motion/MotionProvider";
+import * as m from "motion/react-m";
+import { AnimatePresence, type PanInfo } from "motion/react";
 import { Button } from "@/design-system";
 import { ScreenShell } from "@/components/screen-shell";
 import { useMotionIntensity } from "@/components/motion";
@@ -25,7 +27,7 @@ const SLIDES = ["one", "two", "three"] as const;
 /**
  * A1 — welcome, fuera del camino crítico. Se ofrece una sola vez, solo si
  * la app se abre sin sesión y sin household todavía (ver el gate en
- * `(app)/layout.tsx`).
+ * `(app)/app-shell.tsx`).
  *
  * Tres slides deslizables (`docs/03-prompts-wireframes.md` A1, y los tres
  * puntos del mockup en `docs/design/bloque-a-onboarding.html`). El botón
@@ -86,6 +88,8 @@ export default function OnboardingWelcomePage() {
   // simplemente se hace más alta y aparece el scroll. Con una altura
   // definida, el flex reparte lo que hay y nada se va del viewport.
   return (
+    // `drag="x"` del carrusel necesita `domMax`; el resto de la app usa `domAnimation`.
+    <MotionMaxProvider>
     <ScreenShell
       style={{
         height: "calc(100svh - var(--safe-top))",
@@ -117,7 +121,7 @@ export default function OnboardingWelcomePage() {
           style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}
         >
           <AnimatePresence mode="wait" custom={direction} initial={false}>
-            <motion.div
+            <m.div
               key={slide}
               custom={direction}
               initial={animated ? { opacity: 0, x: direction * shift } : false}
@@ -168,7 +172,7 @@ export default function OnboardingWelcomePage() {
               >
                 <Demo />
               </div>
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
 
@@ -182,7 +186,7 @@ export default function OnboardingWelcomePage() {
               el `aria-label` del grupo ya dice en cuál se está. */}
           <div aria-hidden style={{ display: "flex", gap: 6, justifyContent: "center" }}>
             {SLIDES.map((key, i) => (
-              <motion.span
+              <m.span
                 key={key}
                 animate={{ width: i === index ? 24 : 8, opacity: 1 }}
                 transition={animated ? { duration: duration.fast / 1000, ease: "easeOut" } : { duration: 0 }}
@@ -196,5 +200,6 @@ export default function OnboardingWelcomePage() {
         </div>
       </div>
     </ScreenShell>
+    </MotionMaxProvider>
   );
 }

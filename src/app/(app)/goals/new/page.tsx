@@ -120,6 +120,13 @@ export default function NewGoalPage() {
             <div style={{ marginTop: 2, color: "var(--text-primary)", fontSize: 15 }}>{account ? account.name : t("goalsPage.chooseAccount")}</div>
           </button>
 
+          {account && account.currencyCode !== household.baseCurrency ? (
+            // La meta nace en la moneda base: el saldo de esta cuenta se convierte (TEC-10 / UX-04).
+            <div className="t-caption" style={{ color: "var(--text-muted)", marginTop: -8 }}>
+              {t("goalsPage.convertsAtToday", { currency: household.baseCurrency })}
+            </div>
+          ) : null}
+
           <div style={{ textAlign: "center" }}>
             <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("goalsPage.targetAmount")}</div>
             <div style={{ marginTop: 4, fontFamily: "var(--font-mono)", fontSize: 32 }}>{heroAmount}</div>
@@ -140,7 +147,7 @@ export default function NewGoalPage() {
 
       <Sheet open={accountSheetOpen} title={t("goalsPage.chooseAccount")} onClose={() => setAccountSheetOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {accounts.map((a) => (
+          {accounts.filter((a) => a.archivedAt === null).map((a) => (
             <ListRow key={a.id} label={a.name} meta={a.currencyCode} onClick={() => { setAccountId(a.id); setAccountSheetOpen(false); }} />
           ))}
         </div>

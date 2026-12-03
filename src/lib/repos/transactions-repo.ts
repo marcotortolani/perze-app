@@ -26,6 +26,11 @@ export type NewTransactionInput = Omit<
   "id" | "createdAt" | "updatedAt" | "deletedAt" | "clientRev" | "syncState" | "syncError" | "recurringOccurrenceDate" | "tradeId"
 > & { clientRev?: number; recurringOccurrenceDate?: string | null; tradeId?: string | null };
 
+/** TEC-05 — cuentas cuyo saldo ya fue pisado por el pull y no hay que tocar (ver `offline/terminal-balance.ts`). */
+export interface BalanceSkipOptions {
+  skipBalanceAccounts?: ReadonlySet<string>;
+}
+
 export interface TransactionFilters {
   accountId?: string;
   categoryId?: string;
@@ -195,7 +200,7 @@ export const transactionsRepo = {
    * reversible ni encola nada: la fila nunca llegó a existir en el
    * servidor con este id.
    */
-  async discardLocal(id: string): Promise<void> {
+  async discardLocal(id: string, opts: BalanceSkipOptions = {}): Promise<void> {
     const db = getDb();
     await db.transaction("rw", db.transactions, db.accounts, async () => {
       const existing = await db.transactions.get(id);
@@ -203,6 +208,7 @@ export const transactionsRepo = {
       if (existing.deletedAt === null) {
         const reversed = reverseEffects(computeTransactionEffects(existing));
         for (const [accountId, delta] of mergeEffectsByAccount(reversed)) {
+          if (opts.skipBalanceAccounts?.has(accountId)) continue; // TEC-05: el saldo ya no lleva este efecto
           await bumpBalanceIfExists(accountId, delta);
         }
       }
@@ -220,16 +226,32 @@ export const transactionsRepo = {
    * `refreshAccounts`; el bump acá es para que offline no quede un saldo
    * que excluye una fila que la lista sí muestra.
    */
-  async adoptServerRow(row: TransactionRow): Promise<void> {
+  async adoptServerRow(row: TransactionRow, opts: BalanceSkipOptions = {}): Promise<void> {
     const db = getDb();
     await db.transaction("rw", db.transactions, db.accounts, async () => {
       await db.transactions.put(row);
       if (row.deletedAt === null) {
         for (const [accountId, delta] of mergeEffectsByAccount(computeTransactionEffects(row))) {
+          if (opts.skipBalanceAccounts?.has(accountId)) continue; // TEC-05: el saldo del servidor ya lo incluye
           await bumpBalance(accountId, delta);
         }
       }
     });
+  },
+
+  /**
+   * TEC-05 — `keepLocal` sobre una entrada cuyo saldo el pull ya pisó: el
+   * saldo del servidor incluye el efecto de la fila del servidor (si la
+   * hay) pero no el local, y al re-encolar la edición local pasa a ser la
+   * vigente. Aplica `local − server` solo en las cuentas pisadas.
+   * Debe correr dentro de una transacción que declare `db.accounts`.
+   */
+  async reapplyLocalEffect(local: TransactionRow, server: TransactionRow | null, accountIds: ReadonlySet<string>): Promise<void> {
+    const localEffects = local.deletedAt === null ? computeTransactionEffects(local) : [];
+    const serverEffects = server && server.deletedAt === null ? computeTransactionEffects(server) : [];
+    for (const [accountId, delta] of mergeEffectsByAccount([...localEffects, ...reverseEffects(serverEffects)])) {
+      if (accountIds.has(accountId) && delta !== 0n) await bumpBalanceIfExists(accountId, delta);
+    }
   },
 
   /** Deshacer el borrado — reaplica el efecto original. */

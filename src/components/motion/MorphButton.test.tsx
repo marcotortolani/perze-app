@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Activity, StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MorphButton } from "./MorphButton";
@@ -18,8 +19,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * Reproduce lo que hace `cacheComponents` de Next 16 con la captura: la
+ * oculta con `<Activity>` (corre los cleanups) en vez de desmontarla, y al
+ * volver a abrirla corre los setups de nuevo sobre el mismo estado.
+ */
+function ActivityHost({ onConfirm }: { onConfirm: () => Promise<void> }) {
+  const [mode, setMode] = useState<"visible" | "hidden">("visible");
+  return (
+    <>
+      <button type="button" onClick={() => setMode((m) => (m === "visible" ? "hidden" : "visible"))}>
+        alternar
+      </button>
+      <Activity mode={mode}>
+        <MorphButton onConfirm={onConfirm}>Guardar</MorphButton>
+      </Activity>
+    </>
+  );
+}
+
 function clickSave() {
-  fireEvent.click(screen.getByRole("button"));
+  fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+}
+
+/** Oculta o vuelve a mostrar la captura, como hace Next al cerrar y reabrir la ruta. */
+function toggleActivity() {
+  fireEvent.click(screen.getByRole("button", { name: "alternar" }));
 }
 
 describe("MorphButton", () => {
@@ -106,5 +131,57 @@ describe("MorphButton", () => {
         vi.advanceTimersByTime(FULL_SEQUENCE_MS);
       });
     }).not.toThrow();
+  });
+
+  it("en StrictMode (montaje doble) vuelve a idle después de la secuencia", async () => {
+    render(
+      <StrictMode>
+        <MorphButton onConfirm={vi.fn().mockResolvedValue(undefined)}>Guardar</MorphButton>
+      </StrictMode>
+    );
+    await act(async () => clickSave());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FULL_SEQUENCE_MS);
+    });
+    expect(screen.getByRole("button")).not.toBeDisabled();
+  });
+
+  it("si la pantalla se oculta entre el tilde y el reset, al volver el botón está listo (no queda trabado)", async () => {
+    render(<ActivityHost onConfirm={vi.fn().mockResolvedValue(undefined)} />);
+    await act(async () => clickSave());
+    // A los 500 ms se ve el tilde; el modal cierra (~680 ms) antes del reset a idle (700 ms).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    await act(async () => toggleActivity());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    await act(async () => toggleActivity());
+
+    const button = screen.getByRole("button", { name: "Guardar" });
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveTextContent("Guardar");
+  });
+
+  it("después de ocultarse y volver a mostrarse, el siguiente guardado vuelve a idle", async () => {
+    render(<ActivityHost onConfirm={vi.fn().mockResolvedValue(undefined)} />);
+    await act(async () => toggleActivity());
+    await act(async () => toggleActivity());
+    await act(async () => clickSave());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FULL_SEQUENCE_MS);
+    });
+    expect(screen.getByRole("button", { name: "Guardar" })).not.toBeDisabled();
+  });
+
+  it("dos toques en el mismo frame guardan una sola vez", async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<MorphButton onConfirm={onConfirm}>Guardar</MorphButton>);
+    await act(async () => {
+      clickSave();
+      clickSave();
+    });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });

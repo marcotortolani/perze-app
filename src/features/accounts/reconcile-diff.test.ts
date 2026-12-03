@@ -43,4 +43,37 @@ describe("computeReconcileDiff", () => {
     });
     expect(result.diff).toEqual(money(30000n, "ARS"));
   });
+
+  describe("pasivos (tarjeta, préstamo): lo tipeado es lo que se debe", () => {
+    it("tarjeta en -48.000, el banco dice que se deben 50.000 → ajuste de -2.000 y saldo final -50.000", () => {
+      const result = computeReconcileDiff({
+        bankBalance: money(5000000n, "UYU"),
+        currentBalance: money(-4800000n, "UYU"),
+        expr: "50000",
+        isLiability: true,
+      });
+      expect(result.diff).toEqual(money(-200000n, "UYU"));
+      expect(result.targetBalance).toEqual(money(-5000000n, "UYU"));
+      expect(result.negativeLiquidity).toBe(false);
+    });
+
+    it("tarjeta en -48.000 y el banco dice 48.000 → sin diferencia (antes daba +96.000)", () => {
+      const result = computeReconcileDiff({
+        bankBalance: money(4800000n, "UYU"),
+        currentBalance: money(-4800000n, "UYU"),
+        expr: "48000",
+        isLiability: true,
+      });
+      expect(result.hasDiff).toBe(false);
+    });
+  });
+
+  it("una caja de ahorro que quedaría en negativo se marca para bloquear", () => {
+    const result = computeReconcileDiff({
+      bankBalance: money(-1000n, "UYU"),
+      currentBalance: money(5000n, "UYU"),
+      expr: "−10",
+    });
+    expect(result.negativeLiquidity).toBe(true);
+  });
 });

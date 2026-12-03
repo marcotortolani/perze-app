@@ -29,6 +29,7 @@
  },
  "common": {
   "loading": "Loading…",
+  "undoFailed": "We couldn't undo that. Try again.",
   "retry": "Retry",
   "undo": "Undo",
   "save": "Save",
@@ -109,9 +110,11 @@
   },
   "needsFxBanner": {
    "message": "{count, plural, one {# item without a rate} other {# items without a rate}}",
+   "messageExcluded": "{count, plural, one {# without a rate, left out of the total} other {# without a rate, left out of the total}}",
    "resolve": "Resolve"
   },
   "transactionRow": {
+   "noRate": "No rate",
    "syncIssue": {
     "conflict": "Edited by another member at the same time — unresolved",
     "rejected": "Couldn't sync"
@@ -348,6 +351,22 @@
   "invert": "Swap",
   "transferPinnedPreview": "{amount} will be deducted from {account}",
   "insufficientFunds": "Insufficient funds in {account}",
+  "funds": {
+   "partial": "{account} has {available}. You're {shortfall} short for this expense.",
+   "empty": "{account} has no balance. You're {shortfall} short for this expense.",
+   "partialConverted": "{account} has {available}. This expense takes {debit}, so you're {shortfall} short.",
+   "emptyConverted": "{account} has no balance. This expense takes {debit}.",
+   "locked": "{account} doesn't cover this expense. Add income, or unlock the app to adjust the balance.",
+   "addIncome": "Add income",
+   "adjustBalance": "Adjust balance",
+   "useAccount": "Use {account}",
+   "accountChanged": "Account changed to {account}",
+   "adjustTitle": "Adjust balance for {account}",
+   "adjustHint": "To add this expense you need at least {debit} in the account.",
+   "adjustFailed": "Couldn't save the adjustment. Tap Create adjustment to try again; your expense is still here.",
+   "parkedHint": "Income in {account} so you can add your {amount} expense.",
+   "backToExpense": "Back to expense"
+  },
   "editRate": "Edit exchange rate",
   "voice": "Voice",
   "details": "Details",
@@ -355,7 +374,16 @@
   "next": "Next",
   "save": "Save",
   "savedPendingFx": "Saved without an exchange rate — it'll resolve once you're back online.",
+  "savedSummary": {
+   "expense": "Expense {amount} · {category}",
+   "expenseNoCategory": "Expense {amount}",
+   "income": "Income {amount} · {category}",
+   "incomeNoCategory": "Income {amount}",
+   "transfer": "Transfer {amount} → {account}",
+   "transferNoAccount": "Transfer {amount}"
+  },
   "saved": "Transaction saved",
+  "saveFailed": "Could not save. Tap Save to try again; what you entered is still here.",
   "undo": "Undo",
   "accountPicker": {
    "sourceTitle": "Choose account",
@@ -373,6 +401,11 @@
    "burstMode": "Keep adding (burst mode)",
    "today": "Today",
    "yesterday": "Yesterday",
+   "otherDate": "Other date",
+   "otherDateTitle": "Pick a date",
+   "prevMonth": "Previous month",
+   "nextMonth": "Next month",
+   "futureDateNotice": "Future date: the transaction is recorded on that day.",
    "tags": "Tags",
    "tagsOther": "Others",
    "tagsAddNew": "Add tag",
@@ -578,7 +611,7 @@
    "payee": "Merchant",
    "note": "Note",
    "fxRateUsed": "Exchange rate used",
-   "fxUnresolved": "Unresolved — needs_fx",
+   "fxUnresolved": "No rate {from} → {to}",
    "resolveFx": "Resolve exchange rate",
    "confirmResolveFx": "Confirm exchange rate",
    "fxResolved": "Exchange rate resolved",
@@ -589,6 +622,9 @@
    "duplicated": "Transaction duplicated — with today's date.",
    "recurring": "Make recurring",
    "split": "Split by category",
+   "markAsPayment": "It was a payment (not an expense)",
+   "convertToAdjustment": "Convert to balance adjustment",
+   "convertedToAdjustment": "Converted to a balance adjustment — it no longer counts as spending.",
    "splitComingSoon": "Splitting a transaction isn't available yet.",
    "delete": "Delete",
    "investingManagedElsewhere": "This trade is edited or deleted from Investments, not here.",
@@ -613,7 +649,8 @@
   },
   "edit": {
    "notFound": "We couldn't find that transaction.",
-   "back": "Back"
+   "back": "Back",
+   "adjustmentNotEditable": "A reconciliation adjustment can't be edited: delete it and reconcile the account again."
   }
  },
  "accountsPage": {
@@ -676,7 +713,12 @@
    "createAdjustment": "Create adjustment",
    "noDifference": "No difference",
    "reconciled": "Account reconciled — an adjustment was created",
-   "adjustmentNote": "Reconciliation adjustment"
+   "adjustmentNote": "Reconciliation adjustment",
+   "promptLiability": "How much do you owe according to {account}?",
+   "yourRecordLiability": "Your records say you owe",
+   "debtUp": "Debt goes up by",
+   "debtDown": "Debt goes down by",
+   "liquidityNegative": "This account can't go below zero. If you owe money, add it as a loan or a credit card."
   },
   "resolveFx": {
    "back": "Back",
@@ -736,12 +778,19 @@
    "checkError": "We couldn't verify your account — check your connection and try again.",
    "haveInviteCode": "I have an invite code"
   },
+  "authError": {
+   "rateLimit": "We sent too many codes. Wait a while and try again.",
+   "network": "No connection: your code is still valid, retry when your signal is back.",
+   "otpExpired": "That code expired. Request a new one.",
+   "invalidCode": "That code isn't valid. Check it and try again.",
+   "generic": "Something went wrong. Try again in a moment.",
+   "retry": "Retry"
+  },
   "verify": {
    "back": "Back",
    "title": "Check your email",
    "sentTo": "We sent a code to <b>{email}</b>.",
    "yourEmail": "your email",
-   "invalidCode": "That code expired or isn't valid. Request a new one.",
    "resend": "Resend code",
    "resendCooldown": "Resend in {seconds}s",
    "resent": "We resent the code",
@@ -1159,7 +1208,10 @@
   "addPayee": "New payee",
   "editTitle": "Edit",
   "newTitle": "New",
-  "name": "Name"
+  "name": "Name",
+  "undo": "Undo",
+  "tagDeleted": "Tag \"{name}\" deleted",
+  "payeeDeleted": "Merchant \"{name}\" deleted"
  },
  "profilePage": {
   "title": "Profile",
@@ -1895,7 +1947,8 @@
    "overBody": "You're over by",
    "action": "View budget",
    "dismiss": "Dismiss"
-  }
+  },
+  "undo": "Undo"
  },
  "goalsPage": {
   "loadError": "We couldn't load your goals.",
@@ -1920,7 +1973,13 @@
   "realPace": "Real pace (last 6 months)",
   "estimatedArrival": "Estimated arrival",
   "arrivalUnknown": "No recent contributions",
-  "useCushion": "Use a 3-month cushion ({amount})"
+  "useCushion": "Use a 3-month cushion ({amount})",
+  "needsFx": "No {from} → {to} rate",
+  "needsFxHint": "We can't calculate progress until today's rate is available.",
+  "needsFxResolve": "Add rate",
+  "convertedFrom": "{amount} in {account}, at today's rate",
+  "convertsAtToday": "Converted to {currency} at the day's rate",
+  "undo": "Undo"
  },
  "recurringPage": {
   "loadError": "We couldn't load your recurring charges.",
@@ -2011,8 +2070,18 @@
   "linkedAccount": "Linked account",
   "noLinkedAccount": "No linked account",
   "created": "Debt created",
+  "createdWithoutOrigin": "Debt created, not linked to the source transaction (it hasn't synced yet)",
+  "saveError": "Couldn't save the debt. Try again.",
   "fromTransactionDefaultName": "Installment purchase",
   "hasInterest": "Does it have interest?",
+  "createLoanAccount": "Create a loan account",
+  "createLoanAccountHint": "A loan account is created in the debt's currency.",
+  "receivedInto": "Where did the money go?",
+  "receivedIntoNone": "Don't record",
+  "receivedIntoHint": "If you pick an account, the transfer from the loan to that account is recorded.",
+  "loanAccountNote": "Opening of {name}",
+  "linkLater": "Debt created, but its account couldn't be linked. Link it from the detail screen.",
+  "linkLaterExisting": "Debt created, but the “{name}” account wasn't linked. In the detail screen, tap Link and pick it from the list.",
   "annualRate": "Annual rate (%)",
   "systemFrench": "Fixed payment (French)",
   "systemGerman": "Fixed principal (German)"
@@ -2032,7 +2101,67 @@
   "editDebt": "Edit debt",
   "updated": "Debt updated",
   "editInstallmentsHint": "{paid} installments are already paid — you can't go below that count.",
-  "editFrozenNotice": "The {paid} already-paid installments stay as they are: only the pending ones are recalculated."
+  "editFrozenNotice": "The {paid} already-paid installments stay as they are: only the pending ones are recalculated.",
+  "deleteDebt": "Delete debt",
+  "deleted": "Debt deleted",
+  "deleteError": "Couldn't delete the debt. Try again.",
+  "restoreError": "Couldn't undo. Try again.",
+  "editPrincipal": "Principal",
+  "editPrincipalHint": "Changing it recalculates the whole schedule.",
+  "payAction": "Pay",
+  "settleAction": "Pay off debt",
+  "addAction": "Add to the debt",
+  "linkAction": "Link to an account",
+  "linkHint": "To record payments as transfers, the debt needs a loan account.",
+  "installmentSheetTitle": "Installment {number}",
+  "payInstallment": "Pay installment",
+  "markPaidWithoutPayment": "Mark as paid without recording a payment",
+  "markPaidHint": "It doesn't move any balance: use it for installments you already paid outside the app.",
+  "installmentFromCard": "This installment is paid from the card, with Pay card.",
+  "accountMismatch": "The linked account is in a different currency than the debt. Link one in {currency} to record payments.",
+  "installmentSyncing": "Payment recorded, syncing",
+  "installmentError": "Couldn't update the installment. Try again."
+ },
+ "debtPayment": {
+  "payInstallmentTitle": "Pay installment {number}",
+  "payTitle": "Pay debt",
+  "settleTitle": "Pay off debt",
+  "pickSource": "Pay from which account",
+  "noSource": "You don't have an account to pay from.",
+  "createAccount": "Create account",
+  "principal": "Principal",
+  "interest": "Interest (optional)",
+  "interestHint": "It's recorded as an expense in the Interest category. Leave it at 0 if you paid no interest.",
+  "rate": "Exchange rate",
+  "rateLine": "1 {from} = {rate} {to}",
+  "noRate": "No rate available: enter the rate to record the payment.",
+  "total": "Leaves {account}: {amount}",
+  "insufficient": "{account} doesn't have enough balance. Pick another account or pay a smaller amount.",
+  "confirm": "Record payment",
+  "confirmSettle": "Pay off debt",
+  "paid": "Payment recorded",
+  "paidLinkPending": "Payment recorded. The installment is marked once syncing finishes.",
+  "error": "Couldn't record the payment. Try again.",
+  "interestCategoryName": "Interest",
+  "note": "Payment of {name}",
+  "settledArchive": "Debt paid off. Archive the loan account?",
+  "archiveAccount": "Archive",
+  "addTitle": "Add to the debt",
+  "addHint": "Record more money received. If it was a purchase made with the debt, log it as an expense choosing the loan account.",
+  "addPickTarget": "Which account received the money?",
+  "addFxHint": "Different currency: converted at today's rate; with no rate it stays pending.",
+  "addConfirm": "Add to the debt",
+  "added": "Debt updated",
+  "addNote": "More money from {name}",
+  "linkTitle": "Link to an account",
+  "linkCreate": "Create a loan account",
+  "linkCreateMeta": "Opening balance −{amount}",
+  "linkExisting": "Or pick an existing loan",
+  "linkNone": "There are no other loan accounts in {currency}.",
+  "linked": "Debt linked",
+  "linkError": "Couldn't link the debt. Try again.",
+  "paidInterestFailed": "The principal was recorded, but the interest couldn't be saved. Log it as an expense in Interest.",
+  "exceeds": "The principal can't exceed what you owe ({amount}). Lower it or use Pay off debt."
  },
  "cardCyclePage": {
   "notFound": "This account isn't a credit card.",
@@ -2059,6 +2188,7 @@
   "suggestedRate": "Rate: {rate}",
   "confirmSettle": "Confirm payment",
   "settled": "Card settled",
+  "settledLinkPending": "Payment saved. The statement updates when it syncs",
   "settleError": "We couldn't register the payment. Try again.",
   "noPaymentSource": "You need a non-card account to pay from — create a savings or cash account",
   "createAccount": "Create an account",
@@ -2088,6 +2218,7 @@
   "activePlans": "Active plans",
   "installmentMeta": "{left} of {total} installments left · {monthly} per month",
   "upcomingCycles": "Upcoming statements",
+  "excludedPlans": "{count, plural, one {# plan in another currency without a rate, left out of the total} other {# plans in another currency without a rate, left out of the total}}",
   "noEstimate": "Only adds up what's already committed. Doesn't estimate new spending."
  },
  "familyPage": {
@@ -2255,7 +2386,8 @@
   "viewBaseCurrency": "{currency}",
   "pendingFx": "No rate yet",
   "lastRefreshed": "Market values, last updated {date} at {time}",
-  "excludedNoPrice": "{count, plural, one {# position with no market price, excluded from the total} other {# positions with no market price, excluded from the total}}"
+  "excludedNoPrice": "{count, plural, one {# position with no market price, excluded from the total} other {# positions with no market price, excluded from the total}}",
+  "undo": "Undo"
  },
  "positionsTablePage": {
   "columnPrice": "Price",
@@ -2455,5 +2587,8 @@
   "searchPlaceholder": "Search your question…",
   "allCategories": "All",
   "empty": "Nothing matches that search — try another word."
- }
+ },
+  "netWorthSources": {
+    "investmentsUnavailable": "Investments unavailable: net worth doesn't include them."
+  }
 }

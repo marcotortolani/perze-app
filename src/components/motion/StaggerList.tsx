@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { spring, stagger } from "@/lib/motion/springs";
 import { useMotionIntensity } from "./use-motion-intensity";
 
@@ -22,14 +22,14 @@ export function StaggerList<T>({ items, renderItem, getKey, className }: Stagger
       {items.map((item, i) => {
         const delay = animated && i < stagger.listMaxItems ? i * stagger.list : 0;
         return (
-          <motion.div
+          <m.div
             key={getKey(item, i)}
             initial={animated ? { opacity: 0, y: 12 } : false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...spring.default, delay }}
           >
             {renderItem(item, i)}
-          </motion.div>
+          </m.div>
         );
       })}
     </div>

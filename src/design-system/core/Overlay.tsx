@@ -14,6 +14,14 @@ const DRAG_CLOSE_VELOCITY = 0.5;
 /** `--duration-base` (240ms) — ni tan brusco como `--fast` ni tan largo como `--slow`, para una hoja que recorre toda su altura. 0 con intensidad "mínima", mismo criterio que `MorphButton`. */
 const TRANSITION_MS = 240;
 
+/**
+ * Pila de overlays abiertos (el último es el de arriba). Cada `Overlay`
+ * escucha `keydown` en `document` con captura, así que con un sheet encima
+ * de otro (calendario de "Otra fecha" sobre detalles) los dos handlers
+ * corrían y Escape cerraba ambos. Solo el de arriba reacciona.
+ */
+const overlayStack: symbol[] = [];
+
 type Phase = "closed" | "entering" | "open" | "leaving";
 
 export interface OverlayProps {
@@ -160,7 +168,11 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
     const originalOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
 
+    const overlayId = Symbol("overlay");
+    overlayStack.push(overlayId);
+
     function onKeyDown(e: KeyboardEvent) {
+      if (overlayStack[overlayStack.length - 1] !== overlayId) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -183,6 +195,8 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
 
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
+      const at = overlayStack.indexOf(overlayId);
+      if (at !== -1) overlayStack.splice(at, 1);
       document.documentElement.style.overflow = originalOverflow;
       if (previouslyFocused.current instanceof HTMLElement) previouslyFocused.current.focus();
     };

@@ -2,7 +2,6 @@
 
 import { use } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { Amount, Button, BudgetRing, EmptyState, NeedsFxBanner, Skeleton, usePageHeader } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
@@ -12,6 +11,7 @@ import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useTransactions } from "@/hooks/use-transactions";
 import { computeBudgetProgressWithRollover } from "@/lib/analytics/budget-rollover";
 import { computeBudgetClosureStatus } from "@/lib/analytics/budget-closure";
+import { showUndoToast } from "@/lib/undo-toast";
 import { budgetsRepo } from "@/lib/repos/budgets-repo";
 import { money } from "@/lib/money/money";
 import { BudgetClosureBanner } from "@/components/budget-closure-banner";
@@ -54,7 +54,10 @@ export default function BudgetDetailPage({ params }: { params: Promise<{ id: str
   const handleDelete = async () => {
     await budgetsRepo.archive(budget.id);
     invalidateBudgets();
-    toast(t("budgetsPage.deleted"));
+    showUndoToast(t("budgetsPage.deleted"), t("budgetsPage.undo"), async () => {
+      await budgetsRepo.unarchive(budget.id);
+      invalidateBudgets();
+    }, t("common.undoFailed"));
     // `back()`, no `replace`/`push` — la lista ya está en el historial
     // justo debajo. `replace("/budgets")` duplicaba esa misma entrada.
     router.back();

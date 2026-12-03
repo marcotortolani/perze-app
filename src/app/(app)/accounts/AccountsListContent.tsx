@@ -9,6 +9,7 @@ import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts, useInvalidateAccounts } from "@/hooks/use-accounts";
 import { useNetWorth } from "@/hooks/use-net-worth";
+import { NetWorthSourcesNotice } from "@/components/net-worth-sources-notice";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import { useTransactions } from "@/hooks/use-transactions";
 import { useScopeStore } from "@/stores/scope-store";
@@ -18,6 +19,7 @@ import { money, zero } from "@/lib/money/money";
 import { ACCOUNT_KIND_ICON, ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
 import { countryDisplayName } from "@/lib/reference/countries-currencies";
+import { isPendingTransfer } from "@/lib/fx/missing-rate";
 import type { AccountRow } from "@/lib/db/schema";
 
 /** CON-E01/LIB-13: reordena `group` y persiste `sortOrder` para las cuentas que cambiaron de posición. */
@@ -53,7 +55,7 @@ export function AccountsListContent({ activeId }: AccountsListContentProps) {
   const scopedAccountIds = useMemo(() => new Set(scopedAccounts.map((a) => a.id)), [scopedAccounts]);
   const netWorth = useNetWorth(household?.id, household?.baseCurrency, scopedAccounts, household?.enabledModules.includes("investments"));
   const invalidateAccounts = useInvalidateAccounts(household?.id);
-  const pendingFxCount = transactions.filter((t) => t.fxRate === null && scopedAccountIds.has(t.accountId)).length;
+  const pendingFxCount = transactions.filter((t) => (t.fxRate === null || isPendingTransfer(t)) && scopedAccountIds.has(t.accountId)).length;
 
   const baseCurrency = household?.baseCurrency ?? "UYU";
   const bySortOrder = (a: AccountRow, b: AccountRow) => a.sortOrder - b.sortOrder;
@@ -138,6 +140,7 @@ export function AccountsListContent({ activeId }: AccountsListContentProps) {
         ) : (
           <Skeleton width={140} height={32} style={{ margin: "4px auto 0" }} />
         )}
+        <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} style={{ marginTop: 8 }} />
         <div className="flex justify-center gap-5 mt-2 text-text-secondary" style={{ fontSize: 13 }}>
           <span>
             {t("accountsPage.list.assets")} <Amount value={assetsTotal} size="label" showSign={false} polarity="neutral" tabular />

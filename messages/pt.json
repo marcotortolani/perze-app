@@ -29,6 +29,7 @@
  },
  "common": {
   "loading": "Carregando…",
+  "undoFailed": "Não conseguimos desfazer. Tente de novo.",
   "retry": "Tentar de novo",
   "undo": "Desfazer",
   "save": "Salvar",
@@ -109,9 +110,11 @@
   },
   "needsFxBanner": {
    "message": "{count, plural, one {# movimento sem cotação} other {# movimentos sem cotação}}",
+   "messageExcluded": "{count, plural, one {# sem cotação, fora do total} other {# sem cotação, fora do total}}",
    "resolve": "Resolver"
   },
   "transactionRow": {
+   "noRate": "Sem cotação",
    "syncIssue": {
     "conflict": "Editado por outro membro ao mesmo tempo — não resolvido",
     "rejected": "Não foi possível sincronizar"
@@ -348,6 +351,22 @@
   "invert": "Inverter",
   "transferPinnedPreview": "Serão descontados {amount} de {account}",
   "insufficientFunds": "Saldo insuficiente em {account}",
+  "funds": {
+   "partial": "{account} tem {available}. Faltam {shortfall} para este gasto.",
+   "empty": "{account} está sem saldo. Faltam {shortfall} para este gasto.",
+   "partialConverted": "{account} tem {available}. Este gasto desconta {debit}; faltam {shortfall}.",
+   "emptyConverted": "{account} está sem saldo. Este gasto desconta {debit}.",
+   "locked": "{account} não cobre este gasto. Registre uma receita ou desbloqueie o app para ajustar o saldo.",
+   "addIncome": "Registrar receita",
+   "adjustBalance": "Ajustar saldo",
+   "useAccount": "Usar {account}",
+   "accountChanged": "Conta alterada para {account}",
+   "adjustTitle": "Ajustar saldo de {account}",
+   "adjustHint": "Para registrar este gasto você precisa de pelo menos {debit} na conta.",
+   "adjustFailed": "Não foi possível salvar o ajuste. Toque em Criar ajuste para tentar de novo; seu gasto continua aqui.",
+   "parkedHint": "Receita em {account} para poder registrar seu gasto de {amount}.",
+   "backToExpense": "Voltar ao gasto"
+  },
   "editRate": "Editar taxa de câmbio",
   "voice": "Voz",
   "details": "Detalhes",
@@ -355,7 +374,16 @@
   "next": "Avançar",
   "save": "Salvar",
   "savedPendingFx": "Salvo sem taxa de câmbio — resolve sozinho ao reconectar.",
+  "savedSummary": {
+   "expense": "Despesa {amount} · {category}",
+   "expenseNoCategory": "Despesa {amount}",
+   "income": "Receita {amount} · {category}",
+   "incomeNoCategory": "Receita {amount}",
+   "transfer": "Transferência {amount} → {account}",
+   "transferNoAccount": "Transferência {amount}"
+  },
   "saved": "Movimentação salva",
+  "saveFailed": "Não foi possível salvar. Toque em Salvar para tentar de novo; o que você preencheu continua aqui.",
   "undo": "Desfazer",
   "accountPicker": {
    "sourceTitle": "Escolher conta",
@@ -373,6 +401,11 @@
    "burstMode": "Continuar lançando (modo rajada)",
    "today": "Hoje",
    "yesterday": "Ontem",
+   "otherDate": "Outra data",
+   "otherDateTitle": "Escolha a data",
+   "prevMonth": "Mês anterior",
+   "nextMonth": "Próximo mês",
+   "futureDateNotice": "Data futura: o lançamento fica registrado nesse dia.",
    "tags": "Etiquetas",
    "tagsOther": "Outras",
    "tagsAddNew": "Adicionar etiqueta",
@@ -578,7 +611,7 @@
    "payee": "Estabelecimento",
    "note": "Nota",
    "fxRateUsed": "Taxa de câmbio usada",
-   "fxUnresolved": "Não resolvida — needs_fx",
+   "fxUnresolved": "Sem cotação {from} → {to}",
    "resolveFx": "Resolver taxa de câmbio",
    "confirmResolveFx": "Confirmar taxa de câmbio",
    "fxResolved": "Taxa de câmbio resolvida",
@@ -589,6 +622,9 @@
    "duplicated": "Movimentação duplicada — com a data de hoje.",
    "recurring": "Tornar recorrente",
    "split": "Dividir em categorias",
+   "markAsPayment": "Era um pagamento (não um gasto)",
+   "convertToAdjustment": "Converter em ajuste de saldo",
+   "convertedToAdjustment": "Convertido em ajuste de saldo — não conta mais como gasto.",
    "splitComingSoon": "Dividir uma movimentação ainda não está disponível.",
    "delete": "Excluir",
    "investingManagedElsewhere": "Essa operação se edita ou exclui em Investimentos, não aqui.",
@@ -613,7 +649,8 @@
   },
   "edit": {
    "notFound": "Não encontramos essa movimentação.",
-   "back": "Voltar"
+   "back": "Voltar",
+   "adjustmentNotEditable": "Um ajuste de conciliação não pode ser editado: apague e concilie a conta de novo."
   }
  },
  "accountsPage": {
@@ -676,7 +713,12 @@
    "createAdjustment": "Criar ajuste",
    "noDifference": "Sem diferença",
    "reconciled": "Conta conciliada — um ajuste foi criado",
-   "adjustmentNote": "Ajuste por conciliação"
+   "adjustmentNote": "Ajuste por conciliação",
+   "promptLiability": "Quanto você deve segundo {account}?",
+   "yourRecordLiability": "Seu registro diz que você deve",
+   "debtUp": "A dívida sobe",
+   "debtDown": "A dívida baixa",
+   "liquidityNegative": "Esta conta não pode ficar negativa. Se você deve dinheiro, cadastre como empréstimo ou cartão."
   },
   "resolveFx": {
    "back": "Voltar",
@@ -736,12 +778,19 @@
    "checkError": "Não conseguimos verificar sua conta — verifique a conexão e tente de novo.",
    "haveInviteCode": "Tenho um código de convite"
   },
+  "authError": {
+   "rateLimit": "Enviamos códigos demais. Espere um pouco e tente de novo.",
+   "network": "Sem conexão: seu código continua válido, tente de novo quando o sinal voltar.",
+   "otpExpired": "Esse código expirou. Peça um novo.",
+   "invalidCode": "Esse código não é válido. Confira e tente de novo.",
+   "generic": "Algo deu errado. Tente de novo em instantes.",
+   "retry": "Tentar de novo"
+  },
   "verify": {
    "back": "Voltar",
    "title": "Confira seu email",
    "sentTo": "Enviamos um código para <b>{email}</b>.",
    "yourEmail": "seu email",
-   "invalidCode": "Esse código expirou ou não é válido. Peça um novo.",
    "resend": "Reenviar código",
    "resendCooldown": "Reenviar em {seconds}s",
    "resent": "Reenviamos o código",
@@ -1159,7 +1208,10 @@
   "addPayee": "Novo comerciante",
   "editTitle": "Editar",
   "newTitle": "Novo",
-  "name": "Nome"
+  "name": "Nome",
+  "undo": "Desfazer",
+  "tagDeleted": "Tag \"{name}\" apagada",
+  "payeeDeleted": "Comerciante \"{name}\" apagado"
  },
  "profilePage": {
   "title": "Perfil",
@@ -1895,7 +1947,8 @@
    "overBody": "Passou em",
    "action": "Ver orçamento",
    "dismiss": "Fechar aviso"
-  }
+  },
+  "undo": "Desfazer"
  },
  "goalsPage": {
   "loadError": "Não conseguimos carregar suas metas.",
@@ -1920,7 +1973,13 @@
   "realPace": "Ritmo real (últimos 6 meses)",
   "estimatedArrival": "Chegada estimada",
   "arrivalUnknown": "Sem aportes recentes",
-  "useCushion": "Usar colchão de 3 meses ({amount})"
+  "useCushion": "Usar colchão de 3 meses ({amount})",
+  "needsFx": "Sem cotação {from} → {to}",
+  "needsFxHint": "Não dá para calcular o progresso até ter a cotação de hoje.",
+  "needsFxResolve": "Informar cotação",
+  "convertedFrom": "{amount} em {account}, pela cotação de hoje",
+  "convertsAtToday": "Convertido para {currency} pela cotação do dia",
+  "undo": "Desfazer"
  },
  "recurringPage": {
   "loadError": "Não conseguimos carregar suas recorrências.",
@@ -2011,8 +2070,18 @@
   "linkedAccount": "Conta vinculada",
   "noLinkedAccount": "Sem conta vinculada",
   "created": "Dívida criada",
+  "createdWithoutOrigin": "Dívida criada, sem vínculo com a transação de origem (ainda não sincronizou)",
+  "saveError": "Não foi possível salvar a dívida. Tente novamente.",
   "fromTransactionDefaultName": "Compra parcelada",
   "hasInterest": "Tem juros?",
+  "createLoanAccount": "Criar conta de empréstimo",
+  "createLoanAccountHint": "É criada uma conta de empréstimo na moeda da dívida.",
+  "receivedInto": "Onde entrou o dinheiro?",
+  "receivedIntoNone": "Não registrar",
+  "receivedIntoHint": "Se você escolher uma conta, é registrada a transferência do empréstimo para ela.",
+  "loanAccountNote": "Abertura de {name}",
+  "linkLater": "Dívida criada, mas não foi possível vincular a conta. Vincule pelo detalhe.",
+  "linkLaterExisting": "Dívida criada, mas a conta “{name}” ficou sem vínculo. No detalhe, toque em Vincular e escolha-a na lista.",
   "annualRate": "Taxa anual (%)",
   "systemFrench": "Parcela fixa (francês)",
   "systemGerman": "Amortização fixa (alemão)"
@@ -2032,7 +2101,67 @@
   "editDebt": "Editar dívida",
   "updated": "Dívida atualizada",
   "editInstallmentsHint": "Já há {paid} parcelas pagas — não é possível reduzir abaixo dessa quantidade.",
-  "editFrozenNotice": "As {paid} parcelas já pagas continuam como estão: só as pendentes são recalculadas."
+  "editFrozenNotice": "As {paid} parcelas já pagas continuam como estão: só as pendentes são recalculadas.",
+  "deleteDebt": "Excluir dívida",
+  "deleted": "Dívida excluída",
+  "deleteError": "Não foi possível excluir a dívida. Tente de novo.",
+  "restoreError": "Não foi possível desfazer. Tente de novo.",
+  "editPrincipal": "Capital",
+  "editPrincipalHint": "Se você alterar, todo o cronograma é recalculado.",
+  "payAction": "Pagar",
+  "settleAction": "Quitar dívida",
+  "addAction": "Somar à dívida",
+  "linkAction": "Vincular a uma conta",
+  "linkHint": "Para registrar pagamentos como transferências, a dívida precisa de uma conta de empréstimo.",
+  "installmentSheetTitle": "Parcela {number}",
+  "payInstallment": "Pagar parcela",
+  "markPaidWithoutPayment": "Marcar como paga sem registrar pagamento",
+  "markPaidHint": "Não move saldo: use para parcelas que você já pagou fora do app.",
+  "installmentFromCard": "Esta parcela é paga pelo cartão, com Pagar cartão.",
+  "accountMismatch": "A conta vinculada está em outra moeda que a dívida. Vincule uma em {currency} para registrar pagamentos.",
+  "installmentSyncing": "Pagamento registrado, sincronizando",
+  "installmentError": "Não foi possível atualizar a parcela. Tente de novo."
+ },
+ "debtPayment": {
+  "payInstallmentTitle": "Pagar parcela {number}",
+  "payTitle": "Pagar dívida",
+  "settleTitle": "Quitar dívida",
+  "pickSource": "Pagar de qual conta",
+  "noSource": "Você não tem uma conta de onde pagar.",
+  "createAccount": "Criar conta",
+  "principal": "Capital",
+  "interest": "Juros (opcional)",
+  "interestHint": "Entra como despesa na categoria Juros. Deixe em 0 se não pagou juros.",
+  "rate": "Cotação",
+  "rateLine": "1 {from} = {rate} {to}",
+  "noRate": "Sem cotação: informe a taxa para registrar o pagamento.",
+  "total": "Sai de {account}: {amount}",
+  "insufficient": "O saldo de {account} não é suficiente. Escolha outra conta ou pague um valor menor.",
+  "confirm": "Registrar pagamento",
+  "confirmSettle": "Quitar dívida",
+  "paid": "Pagamento registrado",
+  "paidLinkPending": "Pagamento registrado. A parcela é marcada quando terminar de sincronizar.",
+  "error": "Não foi possível registrar o pagamento. Tente de novo.",
+  "interestCategoryName": "Juros",
+  "note": "Pagamento de {name}",
+  "settledArchive": "Dívida quitada. Arquivar a conta do empréstimo?",
+  "archiveAccount": "Arquivar",
+  "addTitle": "Somar à dívida",
+  "addHint": "Registre mais dinheiro recebido. Se foi uma compra feita com a dívida, lance como despesa escolhendo a conta do empréstimo.",
+  "addPickTarget": "Em qual conta entrou o dinheiro?",
+  "addFxHint": "Outra moeda: é convertida pela cotação do dia; sem cotação fica pendente.",
+  "addConfirm": "Somar à dívida",
+  "added": "Dívida atualizada",
+  "addNote": "Mais dinheiro de {name}",
+  "linkTitle": "Vincular a uma conta",
+  "linkCreate": "Criar conta de empréstimo",
+  "linkCreateMeta": "Saldo inicial −{amount}",
+  "linkExisting": "Ou escolha um empréstimo existente",
+  "linkNone": "Não há outras contas de empréstimo em {currency}.",
+  "linked": "Dívida vinculada",
+  "linkError": "Não foi possível vincular a dívida. Tente de novo.",
+  "paidInterestFailed": "O capital foi registrado, mas não foi possível salvar os juros. Lance como despesa em Juros.",
+  "exceeds": "O capital não pode superar o que você deve ({amount}). Reduza ou use Quitar dívida."
  },
  "cardCyclePage": {
   "notFound": "Essa conta não é um cartão de crédito.",
@@ -2059,6 +2188,7 @@
   "suggestedRate": "Taxa: {rate}",
   "confirmSettle": "Confirmar pagamento",
   "settled": "Cartão liquidado",
+  "settledLinkPending": "Pagamento salvo. O extrato é atualizado ao sincronizar",
   "settleError": "Não conseguimos registrar o pagamento. Tente de novo.",
   "noPaymentSource": "Você precisa de uma conta que não seja cartão para pagar dali — crie uma poupança ou dinheiro",
   "createAccount": "Criar uma conta",
@@ -2088,6 +2218,7 @@
   "activePlans": "Planos ativos",
   "installmentMeta": "{left} de {total} parcelas restantes · {monthly} por mês",
   "upcomingCycles": "Próximos resumos",
+  "excludedPlans": "{count, plural, one {# plano em outra moeda sem cotação, fora do total} other {# planos em outra moeda sem cotação, fora do total}}",
   "noEstimate": "Soma só as parcelas já comprometidas. Não estima gastos novos."
  },
  "familyPage": {
@@ -2255,7 +2386,8 @@
   "viewBaseCurrency": "{currency}",
   "pendingFx": "Sem cotação",
   "lastRefreshed": "Valores de mercado, última atualização: {date} às {time}",
-  "excludedNoPrice": "{count, plural, one {# posição sem preço de mercado, não incluída no total} other {# posições sem preço de mercado, não incluídas no total}}"
+  "excludedNoPrice": "{count, plural, one {# posição sem preço de mercado, não incluída no total} other {# posições sem preço de mercado, não incluídas no total}}",
+  "undo": "Desfazer"
  },
  "positionsTablePage": {
   "columnPrice": "Preço",
@@ -2455,5 +2587,8 @@
   "searchPlaceholder": "Busque sua pergunta…",
   "allCategories": "Todas",
   "empty": "Nada corresponde a essa busca — tente outra palavra."
- }
+ },
+  "netWorthSources": {
+    "investmentsUnavailable": "Investimentos indisponíveis: o patrimônio não os inclui."
+  }
 }

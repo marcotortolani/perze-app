@@ -278,6 +278,77 @@ describe("saveDraftAsTransaction", () => {
   });
 });
 
+describe("saveDraftAsTransaction — transferencia entre monedas (#020)", () => {
+  beforeEach(() => {
+    resetDbForTests(`perze-test-save-transfer-xc-${crypto.randomUUID()}`);
+  });
+
+  afterEach(async () => {
+    await getDb().delete();
+  });
+
+  async function makeAccount(name: string, currencyCode: string, openingBalance: bigint) {
+    return accountsRepo.create({
+      householdId: HOUSEHOLD_UYU.id,
+      ownerId: "user-1",
+      name,
+      kind: "checking",
+      institutionId: null,
+      countryCode: "UY",
+      currencyCode,
+      openingBalance,
+      openingDate: "2026-07-01",
+      creditLimit: null,
+      statementDay: null,
+      dueDay: null,
+      interestRate: null,
+      termMonths: null,
+      includeInNetWorth: true,
+      visibility: "household",
+      color: null,
+      icon: null,
+      archivedAt: null,
+      createdBy: "user-1",
+    });
+  }
+
+  it("UYU 7 -> cuenta USD sin cotización: no acredita 1:1, el destino queda en 0", async () => {
+    const from = await makeAccount("Pesos", "UYU", 100_000n);
+    const to = await makeAccount("Dólares", "USD", 0n);
+
+    const tx = await saveDraftAsTransaction({
+      draft: baseDraft({ kind: "transfer", amountExpression: "7", categoryId: null }),
+      household: HOUSEHOLD_UYU,
+      userId: "user-1",
+      account: from,
+      counterAccount: to,
+    });
+
+    expect(tx.counterAmount).toBeNull(); // nunca 700n (USD 7 inventados)
+    expect(tx.counterFxRate).toBeNull();
+    expect(tx.counterCurrencyCode).toBe("USD");
+    expect((await accountsRepo.get(from.id))?.currentBalance).toBe(99_300n);
+    expect((await accountsRepo.get(to.id))?.currentBalance).toBe(0n);
+  });
+
+  it("con cotización: acredita el monto convertido", async () => {
+    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", rateFromInteger(1) / 40n);
+    const from = await makeAccount("Pesos", "UYU", 100_000n);
+    const to = await makeAccount("Dólares", "USD", 0n);
+
+    const tx = await saveDraftAsTransaction({
+      draft: baseDraft({ kind: "transfer", amountExpression: "400", categoryId: null }),
+      household: HOUSEHOLD_UYU,
+      userId: "user-1",
+      account: from,
+      counterAccount: to,
+    });
+
+    expect(tx.counterAmount).toBe(1_000n); // USD 10,00
+    expect((await accountsRepo.get(to.id))?.currentBalance).toBe(1_000n);
+  });
+});
+
 describe("saveDraftAsTransaction — comercio (payeeId)", () => {
   beforeEach(() => {
     resetDbForTests(`perze-test-save-payee-${crypto.randomUUID()}`);

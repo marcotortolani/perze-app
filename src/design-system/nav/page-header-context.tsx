@@ -12,7 +12,7 @@ export interface PageHeaderConfig {
 
 /**
  * Único puente entre una página y el `AppHeader` que vive en
- * `(app)/layout.tsx` — la página nunca renderiza el header, solo declara
+ * `(app)/app-shell.tsx` — la página nunca renderiza el header, solo declara
  * qué le corresponde mostrar (título, volver, slot extra), igual que
  * `generateMetadata` para el `<title>` del documento, pero para UI
  * interactiva que sí necesita handlers.
@@ -21,7 +21,7 @@ export const PageHeaderContext = createContext<(config: PageHeaderConfig | null)
 
 /**
  * Comparación superficial de dos configs. La usa el proveedor
- * (`(app)/layout.tsx`) para no cambiar de estado cuando lo que llega es
+ * (`(app)/app-shell.tsx`) para no cambiar de estado cuando lo que llega es
  * equivalente a lo que ya había.
  *
  * Funciona porque `usePageHeader` pasa SIEMPRE el mismo `onBack` por

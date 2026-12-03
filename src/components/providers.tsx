@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
@@ -10,6 +11,7 @@ import { PagesCacheWarmup } from "@/components/pages-cache-warmup";
 import { DbOwnerSync } from "@/components/db-owner-sync";
 import { PinGate } from "@/components/pin-gate";
 import { PwaInstallListener } from "@/components/pwa-install-listener";
+import { PwaInstallOffer } from "@/components/pwa-install-offer";
 import { useSyncLoop } from "@/lib/offline/use-sync-loop";
 import { useRealtimeSync } from "@/lib/offline/use-realtime-sync";
 import { RecurringMaterializerGate } from "@/lib/recurring/RecurringMaterializerGate";
@@ -68,15 +70,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <MotionProvider>
       <ServiceWorkerRegister />
       <PagesCacheWarmup />
       <PwaInstallListener />
+      <PwaInstallOffer />
       <DbOwnerSync />
       <SyncLoop />
       <RecurringMaterializerGate />
       <PinGate>
         <OnboardingGate>{children}</OnboardingGate>
       </PinGate>
+      </MotionProvider>
       <Toaster richColors position="top-center" />
       {process.env.NODE_ENV === "development" && (
         <ReactQueryDevtools initialIsOpen={false} />

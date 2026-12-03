@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
-import { motion } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useLocale, useTranslations } from 'next-intl'
 import {
   Button,
@@ -33,6 +33,7 @@ import { formatMonthName, numberLocaleForUiLocale, type Locale } from '@/i18n/fo
 import type { RecurringFrequency } from '@/lib/db/schema'
 import { todayIso } from '@/lib/repos/ids'
 import { amountToExpression } from '@/features/capture/AmountStep'
+import { recurringExpressionFromOrigin } from '@/features/recurring/origin-prefill'
 import { CurrencyPickerSheet } from '@/features/capture/CurrencyPickerSheet'
 
 const FREQUENCIES: RecurringFrequency[] = [
@@ -146,7 +147,7 @@ export default function NewRecurringRulePage() {
     setKind(origin.kind === 'income' ? 'income' : 'expense')
     setAccountId(origin.accountId)
     setCategoryId(origin.categoryId)
-    setExpr(String(Math.abs(Number(origin.amount))))
+    setExpr(recurringExpressionFromOrigin(origin.amount, origin.currencyCode, locale))
   }
 
   // Todos los hooks van antes de cualquier `return` condicional — `account`
@@ -233,7 +234,7 @@ export default function NewRecurringRulePage() {
 
   return (
     /* El despeje del FAB vive ACÁ y no en el `padding-bottom` de `<main>`
-       (`(app)/layout.tsx`): el hijo directo de `<main>` mide `height: 100%`
+       (`(app)/app-shell.tsx`): el hijo directo de `<main>` mide `height: 100%`
        (lo necesita el virtualizador de Movimientos), así que en cualquier
        página más alta que el viewport el contenido DESBORDA ese wrapper y
        el padding de `<main>` queda enterrado en el medio del desborde —
@@ -440,7 +441,7 @@ export default function NewRecurringRulePage() {
             {/* "=" + "Guardar" comparten fila, igual que `AmountStep.tsx` en
                 `/add`: 1:3 en reposo, 2:2 mientras hay un operador pendiente. */}
             <div className="flex gap-2">
-              <motion.div
+              <m.div
                 animate={{ flex: pending ? 2 : 1 }}
                 transition={EQUALS_TRANSITION}
                 style={{ minWidth: 0 }}
@@ -470,8 +471,8 @@ export default function NewRecurringRulePage() {
                     }
                   }}
                 />
-              </motion.div>
-              <motion.div
+              </m.div>
+              <m.div
                 animate={{ flex: pending ? 2 : 3 }}
                 transition={EQUALS_TRANSITION}
                 style={{ minWidth: 0 }}
@@ -479,7 +480,7 @@ export default function NewRecurringRulePage() {
                 <Button disabled={!canSave || saving} onClick={handleSave}>
                   {t('common.save')}
                 </Button>
-              </motion.div>
+              </m.div>
             </div>
           </div>
         </div>

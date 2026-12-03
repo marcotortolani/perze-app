@@ -1,8 +1,10 @@
 "use client";
 
+import { countMissingRate } from "@/lib/fx/missing-rate";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { NetWorthSourcesNotice } from "@/components/net-worth-sources-notice";
 import { Card, EmptyState, ErrorState, NeedsFxBanner, Skeleton, StatTile, usePageHeader } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -74,7 +76,8 @@ export default function AnalyticsPage() {
   const closedPeriods = closedPeriodsCount(firstOccurredAt, household.periodStartDay || 1, now);
   const daysUntilClose = daysUntilPeriodCloses(household.periodStartDay || 1, now);
 
-  const needsFxCount = transactions.filter((tx) => tx.kind !== "transfer" && tx.amountBase === null).length;
+  // #053: mismo criterio "sin cotización" que la lista y el Home.
+  const needsFxCount = countMissingRate(transactions);
 
   const hasClosedPeriod = closedPeriods > 0;
   const { start: prevStart, end: prevEnd } = previousClosedPeriodBounds(household.periodStartDay || 1, now);
@@ -147,6 +150,7 @@ export default function AnalyticsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, paddingTop: 8, paddingBottom: 24 }}>
       <NeedsFxBanner count={needsFxCount} onResolve={() => router.push("/accounts/resolve-fx")} style={{ margin: "0 calc(-1 * var(--screen-padding))", borderRadius: 0 }} />
+      <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} style={{ margin: "0 calc(-1 * var(--screen-padding))", borderRadius: 0 }} />
 
       {/* 60/40, no 50/50: "patrimonio neto" es la cifra que más se estira
           (moneda + miles), "tasa de ahorro"/"gasto diario" son casi

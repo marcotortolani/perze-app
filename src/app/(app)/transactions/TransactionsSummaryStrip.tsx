@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
+import { NeedsFxBanner } from "@/design-system";
 import { formatAmountCompact } from "@/lib/money/format";
 import type { Money } from "@/lib/money/money";
 
@@ -9,6 +10,10 @@ export interface TransactionsSummaryStripProps {
   income: Money;
   expense: Money;
   balance: Money;
+  /** Movimientos sin cotización que quedaron fuera de los tres totales (#053). */
+  excludedCount?: number;
+  /** Si viene, el aviso muestra el acceso a resolverlos. */
+  onResolve?: () => void;
   style?: CSSProperties | undefined;
 }
 
@@ -36,22 +41,25 @@ export interface TransactionsSummaryStripProps {
  * con `NeedsFxBanner` — un agregado que los sume como si valieran cero muestra
  * un número falso.
  */
-export function TransactionsSummaryStrip({ income, expense, balance, style }: TransactionsSummaryStripProps) {
+export function TransactionsSummaryStrip({ income, expense, balance, excludedCount = 0, onResolve, style }: TransactionsSummaryStripProps) {
   const t = useTranslations();
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0 12px", borderBottom: "1px solid var(--border)", flexShrink: 0, ...style }}>
-      <div>
-        <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("transactions.list.income")}</div>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--money-positive)" }}>{formatAmountCompact(income, { showSign: false })}</div>
+    <div style={{ borderBottom: "1px solid var(--border)", flexShrink: 0, padding: "8px 0 12px", ...style }}>
+      <div style={{ display: "flex", justifyContent: "space-between" }}>
+        <div>
+          <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("transactions.list.income")}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--money-positive)" }}>{formatAmountCompact(income, { showSign: false })}</div>
+        </div>
+        <div>
+          <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("transactions.list.outflows")}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--text-primary)" }}>{formatAmountCompact(expense, { showSign: false })}</div>
+        </div>
+        <div>
+          <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("transactions.list.balance")}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--text-primary)" }}>{formatAmountCompact(balance, { showSign: true })}</div>
+        </div>
       </div>
-      <div>
-        <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("transactions.list.outflows")}</div>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--text-primary)" }}>{formatAmountCompact(expense, { showSign: false })}</div>
-      </div>
-      <div>
-        <div className="t-caption" style={{ color: "var(--text-muted)" }}>{t("transactions.list.balance")}</div>
-        <div style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--text-primary)" }}>{formatAmountCompact(balance, { showSign: true })}</div>
-      </div>
+      <NeedsFxBanner count={excludedCount} onResolve={onResolve} variant="excluded" style={{ marginTop: 8, paddingInline: 0 }} />
     </div>
   );
 }

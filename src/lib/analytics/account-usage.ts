@@ -106,3 +106,30 @@ export function lastUsedAccount(accounts: AccountRow[], transactions: Pick<Trans
   if (fromUsage) return fromUsage;
   return [...active].sort((a, b) => a.sortOrder - b.sortOrder)[0];
 }
+
+/**
+ * Moneda en que se cargó el último gasto/ingreso de una cuenta — la
+ * `originalCurrency` si el usuario tipeó en otra moneda, o la de la cuenta
+ * (`currencyCode`) si no. Ordena por `createdAt`, no por `occurredAt`, por el
+ * mismo motivo que el resto de este archivo: una carga con fecha atrasada no
+ * debe hacer "saltar" el default. Solo cuentan gasto e ingreso: una
+ * transferencia, un ajuste o una compra de instrumento no dicen en qué moneda
+ * le gusta a la persona cargar sus gastos. `null` = sin historial; el caller
+ * cae a la moneda de la cuenta.
+ */
+export function lastCaptureCurrencyFor(
+  accountId: string,
+  transactions: Pick<TransactionRow, "accountId" | "createdAt" | "kind" | "currencyCode" | "originalCurrency" | "deletedAt">[]
+): string | null {
+  let lastCreatedAt = "";
+  let currency: string | null = null;
+  for (const tx of transactions) {
+    if (tx.accountId !== accountId || tx.deletedAt !== null) continue;
+    if (tx.kind !== "expense" && tx.kind !== "income") continue;
+    if (tx.createdAt > lastCreatedAt) {
+      lastCreatedAt = tx.createdAt;
+      currency = tx.originalCurrency ?? tx.currencyCode;
+    }
+  }
+  return currency;
+}

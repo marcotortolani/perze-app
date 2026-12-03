@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cashFlowNetBase, classifyCashFlow, classifyConsumption } from "./cash-flow";
+import { cashFlowNetBase, classifyCashFlow, classifyConsumption, type CashFlowInput } from "./cash-flow";
+import { countMissingRate } from "@/lib/fx/missing-rate";
 
 describe("classifyCashFlow", () => {
   it("classifies expense as outflow", () => {
@@ -25,6 +26,30 @@ describe("classifyCashFlow", () => {
   it("excludes transfer as structural without touching needsFx", () => {
     expect(classifyCashFlow({ kind: "transfer", amountBase: null })).toEqual({ bucket: "structural", magnitude: 0n });
     expect(classifyCashFlow({ kind: "transfer", amountBase: 100n })).toEqual({ bucket: "structural", magnitude: 0n });
+  });
+
+  it("a pending cross-currency transfer is needsFx with magnitude 0n: counted by banners, never summed (#020)", () => {
+    const pending = { kind: "transfer" as const, amountBase: 700n, currencyCode: "UYU", counterAmount: null, counterCurrencyCode: "USD" };
+    expect(classifyCashFlow(pending)).toEqual({ bucket: "needsFx", magnitude: 0n });
+    expect(classifyConsumption(pending)).toEqual({ bucket: "needsFx", magnitude: 0n });
+    expect(cashFlowNetBase(pending)).toBe(0n);
+  });
+
+  it("a same-currency or resolved transfer stays structural", () => {
+    expect(classifyCashFlow({ kind: "transfer", amountBase: 700n, currencyCode: "UYU", counterAmount: null, counterCurrencyCode: "UYU" })).toEqual({ bucket: "structural", magnitude: 0n });
+    expect(classifyCashFlow({ kind: "transfer", amountBase: 700n, currencyCode: "UYU", counterAmount: 17n, counterCurrencyCode: "USD" })).toEqual({ bucket: "structural", magnitude: 0n });
+  });
+
+  it("Home count (countMissingRate) and list/period count (needsFx buckets) agree", () => {
+    const txs: CashFlowInput[] = [
+      { kind: "expense", amountBase: null },
+      { kind: "expense", amountBase: 100n },
+      { kind: "transfer", amountBase: 700n, currencyCode: "UYU", counterAmount: null, counterCurrencyCode: "USD" },
+      { kind: "transfer", amountBase: 700n, currencyCode: "UYU", counterAmount: null, counterCurrencyCode: "UYU" },
+    ];
+    const bucketCount = txs.filter((t) => classifyCashFlow(t).bucket === "needsFx").length;
+    expect(bucketCount).toBe(2);
+    expect(countMissingRate(txs)).toBe(bucketCount);
   });
 
   it("excludes adjustment as structural without touching needsFx", () => {
@@ -74,5 +99,38 @@ describe("cashFlowNetBase", () => {
   it("is 0n for structural and needsFx rows", () => {
     expect(cashFlowNetBase({ kind: "transfer", amountBase: 100n })).toBe(0n);
     expect(cashFlowNetBase({ kind: "expense", amountBase: null })).toBe(0n);
+  });
+});
+
+describe("gasto capturado sin cotización (#053)", () => {
+  // amount queda en 0 como placeholder; el dato real vive en original_*.
+  const captured = {
+    kind: "expense" as const,
+    amountBase: 0n,
+    fxRate: 1_000_000_000_000n,
+    originalAmount: 18_000n,
+    originalCurrency: "ARS",
+    originalRate: null,
+  };
+
+  it("classifyCashFlow lo manda a needsFx aunque amountBase no sea null", () => {
+    expect(classifyCashFlow(captured)).toEqual({ bucket: "needsFx", magnitude: 0n });
+  });
+
+  it("classifyConsumption también", () => {
+    expect(classifyConsumption(captured).bucket).toBe("needsFx");
+  });
+
+  it("fxRate null cuenta como sin cotización", () => {
+    expect(classifyCashFlow({ kind: "income", amountBase: 5n, fxRate: null }).bucket).toBe("needsFx");
+  });
+
+  it("transferencias y ajustes siguen estructurales", () => {
+    expect(classifyCashFlow({ ...captured, kind: "transfer" }).bucket).toBe("structural");
+    expect(classifyCashFlow({ ...captured, kind: "adjustment" }).bucket).toBe("structural");
+  });
+
+  it("con tasa de captura resuelta sigue siendo flujo normal", () => {
+    expect(classifyCashFlow({ ...captured, originalRate: 1_000n, amountBase: 400n })).toEqual({ bucket: "outflow", magnitude: 400n });
   });
 });

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "../db/client";
-import { DEAD_LETTER_THRESHOLD, nextAttemptAtFor, outbox } from "./outbox";
+import { DEAD_LETTER_THRESHOLD, nextAttemptAtFor, outbox, SYNCING_STALE_AFTER_MS } from "./outbox";
 
 /** Simula que ya pasó la ventana de backoff, sin fake timers (cuelgan las transacciones reales de fake-indexeddb). */
 async function expireBackoff(id: number): Promise<void> {
@@ -51,10 +51,63 @@ describe("outbox", () => {
     expect(await outbox.listPending()).toHaveLength(0);
     expect(await outbox.count()).toBe(0);
 
+    // TEC-07 — solo se recupera si es vieja: se envejece la toma.
+    await getDb().outbox.update(id, { syncingSince: new Date(Date.now() - SYNCING_STALE_AFTER_MS - 1_000).toISOString() });
     await outbox.recoverInterrupted();
 
     expect(await outbox.listPending()).toHaveLength(1);
     expect(await outbox.count()).toBe(1);
+  });
+
+  it("TEC-07 — recoverInterrupted no toca una syncing reciente, sí una vieja o sin syncingSince", async () => {
+    const recent = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-recent", payload: {}, clientRev: 1 });
+    const old = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-old", payload: {}, clientRev: 1 });
+    const legacy = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-legacy", payload: {}, clientRev: 1 });
+    for (const id of [recent, old, legacy]) await outbox.markSyncing(id);
+    expect((await getDb().outbox.get(recent))?.syncingSince).toBeTruthy();
+    await getDb().outbox.update(old, { syncingSince: new Date(Date.now() - SYNCING_STALE_AFTER_MS - 1_000).toISOString() });
+    await getDb().outbox.update(legacy, { syncingSince: undefined });
+
+    expect(await outbox.recoverInterrupted()).toBe(2);
+
+    expect((await getDb().outbox.get(recent))?.status).toBe("syncing");
+    const recovered = await getDb().outbox.get(old);
+    expect(recovered?.status).toBe("pending");
+    expect(recovered?.syncingSince).toBeUndefined();
+    expect((await getDb().outbox.get(legacy))?.status).toBe("pending");
+  });
+
+  it("TEC-07 — markFailed y markConflict limpian syncingSince", async () => {
+    const a = await outbox.enqueue({ table: "accounts", op: "update", entityId: "a", payload: {}, clientRev: 1 });
+    const b = await outbox.enqueue({ table: "accounts", op: "update", entityId: "b", payload: {}, clientRev: 1 });
+    await outbox.markSyncing(a);
+    await outbox.markSyncing(b);
+    await outbox.markFailed(a, "boom");
+    await outbox.markConflict(b);
+    expect((await getDb().outbox.get(a))?.syncingSince).toBeUndefined();
+    expect((await getDb().outbox.get(b))?.syncingSince).toBeUndefined();
+  });
+
+  it("TEC-02 — markSyncing es compare-and-set: devuelve la entrada vigente solo si está pending/failed", async () => {
+    const id = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-cas", payload: { a: 1 }, clientRev: 1 });
+
+    const taken = await outbox.markSyncing(id);
+    expect(taken?.status).toBe("syncing");
+    expect(taken?.payload).toEqual({ a: 1 });
+    // ya tomada: un segundo intento no la vuelve a tomar
+    expect(await outbox.markSyncing(id)).toBeNull();
+
+    await outbox.discard(id);
+    expect(await outbox.markSyncing(id)).toBeNull();
+    // y no resucita la fila borrada
+    expect(await outbox.listAll()).toHaveLength(0);
+  });
+
+  it("TEC-02 — markSyncing rechaza estados terminales (conflict/dead)", async () => {
+    const id = await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-term", payload: {}, clientRev: 1 });
+    await outbox.markConflict(id);
+    expect(await outbox.markSyncing(id)).toBeNull();
+    expect((await outbox.listAll())[0]?.status).toBe("conflict");
   });
 
   // C8 — el orden de llegada (PK autoincremental) se respeta aunque el
@@ -120,5 +173,56 @@ describe("outbox", () => {
     const pending = await outbox.listPending();
     expect(pending).toHaveLength(1);
     expect(pending[0]?.status).toBe("pending");
+  });
+
+  describe("TEC-06 — orden por entidad", () => {
+    const enq = (table: string, entityId: string, clientRev = 1) =>
+      outbox.enqueue({ table, op: "update", entityId, payload: { id: entityId }, clientRev });
+
+    it("una edición nueva no se devuelve mientras la anterior de la misma entidad está en backoff", async () => {
+      const first = await enq("accounts", "acc-1");
+      await outbox.markFailed(first, "network error"); // backoff en el futuro
+      await enq("accounts", "acc-1", 2);
+
+      expect(await outbox.listPending()).toEqual([]);
+    });
+
+    it("tampoco se devuelve si la anterior está pending o syncing", async () => {
+      const first = await enq("accounts", "acc-1");
+      await enq("accounts", "acc-1", 2);
+      expect((await outbox.listPending()).map((e) => e.id)).toEqual([first]);
+
+      await getDb().outbox.update(first, { status: "syncing" });
+      expect(await outbox.listPending()).toEqual([]);
+    });
+
+    it("cuando vence el backoff sale primero la vieja y la nueva espera su turno", async () => {
+      const first = await enq("accounts", "acc-1");
+      await outbox.markFailed(first, "network error");
+      await enq("accounts", "acc-1", 2);
+      await expireBackoff(first);
+
+      expect((await outbox.listPending()).map((e) => e.id)).toEqual([first]);
+    });
+
+    it("entidades distintas (o misma entidad en otra tabla) no se bloquean entre sí", async () => {
+      const a = await enq("accounts", "x");
+      await outbox.markFailed(a, "network error");
+      const b = await enq("accounts", "y");
+      const c = await enq("budgets", "x");
+
+      expect((await outbox.listPending()).map((e) => e.id)).toEqual([b, c]);
+    });
+
+    it("dead y conflict no bloquean a las posteriores de la misma entidad", async () => {
+      const dead = await enq("accounts", "acc-1");
+      await getDb().outbox.update(dead, { status: "dead" });
+      const afterDead = await enq("accounts", "acc-1", 2);
+      const conflict = await enq("accounts", "acc-2");
+      await outbox.markConflict(conflict);
+      const afterConflict = await enq("accounts", "acc-2", 2);
+
+      expect((await outbox.listPending()).map((e) => e.id)).toEqual([afterDead, afterConflict]);
+    });
   });
 });

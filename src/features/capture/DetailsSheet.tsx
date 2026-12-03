@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import { AccountCarousel, Chip, DateStrip, Input, ListRow, Sheet, Switch } from "@/design-system";
+import { useLocale, useTranslations } from "next-intl";
+import { AccountCarousel, Banner, Chip, DateStrip, Icon, Input, ListRow, Sheet, Switch } from "@/design-system";
+import { MonthCalendar } from "@/design-system/charts";
+import { formatDateShort, formatMonthYearHeading, type Locale } from "@/i18n/formatting";
+import { canGoToMonth, isDateAllowed, isFutureDate, shiftMonth, stripDays, toNoonUtcIso } from "@/lib/dates/capture-date";
 import { todayIso as todayIsoLocal } from "@/lib/dates/today";
+import { useWeekStartsOn } from "@/stores/format-preferences-store";
 import type { AccountRow, PayeeRow, TagRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
 import { findExistingTagByName } from "./create-tag";
+import { usePinUnlocked } from "@/components/pin-gate";
 
 export interface DetailsSheetProps {
   open: boolean;
@@ -14,6 +19,8 @@ export interface DetailsSheetProps {
   draft: CaptureDraft;
   accounts: AccountRow[];
   onSetField: <K extends keyof CaptureDraft>(key: K, value: CaptureDraft[K]) => void;
+  /** Cambio de cuenta de origen: limpia overrides de tasa y aplica la moneda de la cuenta (ver `CaptureFlow`). Opcional: la edición de un movimiento (`EditTransactionFlow`) conserva el cambio directo del campo, fuera del alcance de este ticket. */
+  onSelectAccount?: ((account: AccountRow) => void) | undefined;
   /** Ítem 7 — todas las etiquetas del household, para la grilla completa detrás de "Otras". */
   tags: TagRow[];
   /** Top-5 por uso real (`useFrequentTags`, calculado en el caller igual que las categorías). */
@@ -25,24 +32,6 @@ export interface DetailsSheetProps {
   frequentPayees: PayeeRow[];
 }
 
-/**
- * D10 — `centerIso` es una fecha calendario ("YYYY-MM-DD"), no un instante:
- * la aritmética tiene que quedarse en UTC de punta a punta (`Date.UTC` +
- * getters/setters `UTC*`). Mezclar un instante UTC (`new Date("2026-08-01")`
- * = medianoche UTC) con `getDate()`/`setDate()` (hora local del runtime)
- * corría un día entero para cualquier huso horario negativo — América
- * entera — en el borde del mes.
- */
-function isoDaysAround(centerIso: string, span = 3): string[] {
-  const [y, m, d] = centerIso.split("-").map(Number);
-  const center = Date.UTC(y!, m! - 1, d!);
-  return Array.from({ length: span * 2 + 1 }, (_, i) => {
-    const day = new Date(center);
-    day.setUTCDate(day.getUTCDate() - span + i);
-    return day.toISOString().slice(0, 10);
-  });
-}
-
 function dayLabel(iso: string, todayIso: string, labels: { today: string; yesterday: string }): string | undefined {
   if (iso === todayIso) return labels.today;
   const [y, m, d] = todayIso.split("-").map(Number);
@@ -50,6 +39,56 @@ function dayLabel(iso: string, todayIso: string, labels: { today: string; yester
   yesterday.setUTCDate(yesterday.getUTCDate() - 1);
   if (iso === yesterday.toISOString().slice(0, 10)) return labels.yesterday;
   return undefined;
+}
+
+/**
+ * "Otra fecha": calendario de mes en un `Sheet` propio, para fechas fuera de
+ * la tira. Pasado sin límite; futuro hasta hoy + 31 (`capture-date`). Los
+ * días no elegibles van `disabled` y la flecha de mes siguiente se apaga
+ * al llegar al tope.
+ */
+function DatePickerSheet({ open, onClose, value, todayIso, onSelect }: { open: boolean; onClose: () => void; value: string; todayIso: string; onSelect: (date: string) => void }) {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const weekStartsOn = useWeekStartsOn();
+  const [month, setMonth] = useState(value.slice(0, 7));
+  // El mes visible arranca en el de la fecha elegida cada vez que se abre: si
+  // el usuario navegó y cerró sin elegir, no hereda ese mes. Se resetea acá y
+  // no con `key` en el caller para no desmontar el `Sheet` (perdería la
+  // animación de salida).
+  useEffect(() => {
+    // Sincronización genuina con la apertura, no derivable del render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open) setMonth(value.slice(0, 7));
+    // `value` se lee solo al abrir: cambiarlo con el sheet abierto no debe mover el mes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const [y, m] = month.split("-").map(Number);
+  const nextMonth = shiftMonth(month, 1);
+  const arrowStyle = { minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: 0, color: "var(--text-primary)" } as const;
+
+  return (
+    <Sheet open={open} title={t("capture.details_sheet.otherDateTitle")} onClose={onClose} height={520}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <button type="button" aria-label={t("capture.details_sheet.prevMonth")} onClick={() => setMonth(shiftMonth(month, -1))} style={{ ...arrowStyle, cursor: "pointer" }}>
+          <Icon name="chevron-left" size={20} />
+        </button>
+        <span aria-live="polite" style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>
+          {formatMonthYearHeading(locale, new Date(y!, m! - 1, 1))}
+        </span>
+        <button
+          type="button"
+          aria-label={t("capture.details_sheet.nextMonth")}
+          disabled={!canGoToMonth(nextMonth, todayIso)}
+          onClick={() => setMonth(nextMonth)}
+          style={{ ...arrowStyle, cursor: canGoToMonth(nextMonth, todayIso) ? "pointer" : "not-allowed", opacity: canGoToMonth(nextMonth, todayIso) ? 1 : 0.35 }}
+        >
+          <Icon name="chevron" size={20} />
+        </button>
+      </div>
+      <MonthCalendar month={month} value={value} weekStartsOn={weekStartsOn} isDisabled={(date) => !isDateAllowed(date, todayIso)} onSelect={onSelect} />
+    </Sheet>
+  );
 }
 
 /**
@@ -203,12 +242,25 @@ function PayeeField({
 }
 
 /** C3 — detalles colapsados: etiquetas, cuenta, fecha, comercio, nota. Todo con default, ninguna fila obligatoria. */
-export function DetailsSheet({ open, onClose, draft, accounts, onSetField, tags, frequentTags, onCreateTag, payees, frequentPayees }: DetailsSheetProps) {
+export function DetailsSheet({ open, onClose, draft, accounts, onSetField, onSelectAccount, tags, frequentTags, onCreateTag, payees, frequentPayees }: DetailsSheetProps) {
   const t = useTranslations();
+  // UX-02 — la captura es pre-auth con el PIN activo: escribir no revela
+  // nada, leer sí. Mismo criterio que `AccountPickerSheet` (C22): el saldo
+  // va en privacidad y no se ofrecen cuentas archivadas como destino.
+  const pinUnlocked = usePinUnlocked();
+  const activeAccounts = accounts.filter((a) => a.archivedAt === null);
   const todayIso = todayIsoLocal(); // D10 — día calendario local, no UTC
   const dateValue = draft.occurredAt.slice(0, 10);
   const dayLabels = { today: t("capture.details_sheet.today"), yesterday: t("capture.details_sheet.yesterday") };
-  const days = isoDaysAround(todayIso).map((date) => ({ date, label: dayLabel(date, todayIso, dayLabels) }));
+  const locale = useLocale() as Locale;
+  const baseDays = stripDays(todayIso, todayIso);
+  // Una fecha fuera de la tira normal se muestra con el mes ("2 ene") para no confundirse con un día de la tira.
+  const extraLabel = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return formatDateShort(locale, new Date(y!, m! - 1, d!));
+  };
+  const days = stripDays(dateValue, todayIso).map((date) => ({ date, label: dayLabel(date, todayIso, dayLabels) ?? (baseDays.includes(date) ? undefined : extraLabel(date)) }));
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const toggleTag = (id: string) => {
     const current = draft.tagIds;
@@ -224,16 +276,32 @@ export function DetailsSheet({ open, onClose, draft, accounts, onSetField, tags,
             {t("capture.details_sheet.account")}
           </p>
           <AccountCarousel
-            accounts={accounts.map((a) => ({ id: a.id, institution: a.name, name: a.kind, balance: { amount: a.currentBalance, currency: a.currencyCode }, country: a.countryCode ?? undefined }))}
+            accounts={activeAccounts.map((a) => ({ id: a.id, institution: a.name, name: a.kind, balance: { amount: a.currentBalance, currency: a.currencyCode }, country: a.countryCode ?? undefined }))}
             activeId={draft.accountId ?? undefined}
-            onSelect={(id) => onSetField("accountId", id)}
+            privacy={!pinUnlocked}
+            onSelect={(id) => {
+              const selected = activeAccounts.find((a) => a.id === id);
+              if (!selected) return;
+              if (onSelectAccount) onSelectAccount(selected);
+              else onSetField("accountId", id);
+            }}
           />
         </div>
         <div>
           <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
             {t("capture.details_sheet.date")}
           </p>
-          <DateStrip days={days} value={dateValue} onChange={(date) => onSetField("occurredAt", `${date}T12:00:00.000Z`)} />
+          <DateStrip days={days} value={dateValue} onChange={(date) => onSetField("occurredAt", toNoonUtcIso(date))} />
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="t-label"
+            style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, marginTop: 4, padding: "0 4px", background: "none", border: 0, cursor: "pointer", color: "var(--text-secondary)" }}
+          >
+            <Icon name="calendar" size={18} />
+            {t("capture.details_sheet.otherDate")}
+          </button>
+          {isFutureDate(dateValue, todayIso) ? <Banner status="warning" message={t("capture.details_sheet.futureDateNotice")} style={{ padding: "10px 12px", borderRadius: "var(--radius-input)" }} /> : null}
         </div>
         <PayeeField
           payees={payees}
@@ -256,6 +324,16 @@ export function DetailsSheet({ open, onClose, draft, accounts, onSetField, tags,
           <Switch checked={draft.burstMode} onChange={(checked) => onSetField("burstMode", checked)} id="burst-switch" />
         </div>
       </div>
+      <DatePickerSheet
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        value={dateValue}
+        todayIso={todayIso}
+        onSelect={(date) => {
+          onSetField("occurredAt", toNoonUtcIso(date));
+          setPickerOpen(false);
+        }}
+      />
     </Sheet>
   );
 }

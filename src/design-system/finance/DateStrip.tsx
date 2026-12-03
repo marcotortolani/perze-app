@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import { useLocale } from "next-intl";
 import { formatWeekdayNarrow, type Locale } from "@/i18n/formatting";
@@ -30,9 +30,19 @@ export interface DateStripProps {
 export function DateStrip({ days = [], value, onChange, onLongPress, style }: DateStripProps) {
   const locale = useLocale() as Locale;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  // El día seleccionado siempre a la vista: una fecha elegida desde el
+  // calendario se suma al final (o al inicio) de la tira y en 375 px quedaba
+  // fuera de pantalla. `nearest` no mueve la hoja que contiene a la tira.
+  useEffect(() => {
+    if (!value) return;
+    const el = stripRef.current?.querySelector<HTMLElement>(`[data-date="${value}"]`);
+    el?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [value]);
 
   return (
-    <div style={{ display: "flex", gap: 8, overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", ...style }}>
+    <div ref={stripRef} style={{ display: "flex", gap: 8, overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", ...style }}>
       {days.map((d) => {
         const iso = typeof d === "string" ? d : d.date;
         const named = typeof d === "object" ? d.label : undefined;
@@ -42,6 +52,7 @@ export function DateStrip({ days = [], value, onChange, onLongPress, style }: Da
           <button
             key={iso}
             type="button"
+            data-date={iso}
             onClick={() => onChange?.(iso)}
             onPointerDown={() => {
               timer.current = setTimeout(() => onLongPress?.(iso), 500);

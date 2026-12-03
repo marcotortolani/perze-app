@@ -5,12 +5,16 @@ import { TRANSACTIONS_COLUMNS } from "./sync-columns";
 import { transactionFromRow, type RawTransaction } from "./hydrate";
 import { transactionsRepo } from "../repos/transactions-repo";
 import { fromServerTransaction } from "../repos/conflicts-repo";
+import { withSyncLock } from "./sync-mutex";
+import { clearOverwrittenAccounts, markOverwrittenAccounts, readOverwrittenAccounts } from "./terminal-balance";
 
 /** Todo lo que borra un descarte, para poder deshacerlo desde el toast. */
 export interface DiscardSnapshot {
   entries: OutboxEntryRow[];
   localRow: TransactionRow | null;
   conflictRows: ConflictRecordRow[];
+  /** TEC-05: cuentas con el saldo ya pisado por el pull, para que el deshacer no re-sume el efecto local. */
+  overwrittenAccounts: string[];
 }
 
 /**
@@ -23,12 +27,12 @@ export interface DiscardSnapshot {
  * una edición remota o un resync completo. Best-effort a propósito — sin
  * red, el caller cae al `serverPayload` del conflicto si lo hay.
  */
-async function restoreServerTransaction(entityId: string): Promise<boolean> {
+async function restoreServerTransaction(entityId: string, skip: ReadonlySet<string>): Promise<boolean> {
   try {
     const supabase = createClient();
     const { data, error } = await supabase.from("transactions").select(TRANSACTIONS_COLUMNS).eq("id", entityId).maybeSingle();
     if (error || !data) return false;
-    await transactionsRepo.adoptServerRow(transactionFromRow(data as unknown as RawTransaction));
+    await transactionsRepo.adoptServerRow(transactionFromRow(data as unknown as RawTransaction), { skipBalanceAccounts: skip });
     return true;
   } catch {
     return false;
@@ -67,7 +71,14 @@ async function restoreServerTransaction(entityId: string): Promise<boolean> {
  * Devuelve el snapshot para `undoDiscardOutboxEntry`, o `null` si no se
  * pudo tomar la entrada (el caller no debe anunciar el descarte).
  */
-export async function discardOutboxEntry(entry: OutboxEntryRow): Promise<DiscardSnapshot | null> {
+export function discardOutboxEntry(entry: OutboxEntryRow): Promise<DiscardSnapshot | null> {
+  // Bajo el mismo lock que el drain: así no puede colarse entre la foto de
+  // `listPending()` y `markSyncing()`. Los llamadores (pantalla de Más) no
+  // están dentro del lock, no hay riesgo de deadlock.
+  return withSyncLock(() => doDiscardOutboxEntry(entry));
+}
+
+async function doDiscardOutboxEntry(entry: OutboxEntryRow): Promise<DiscardSnapshot | null> {
   if (entry.id === undefined) return null;
   const db = getDb();
 
@@ -91,15 +102,23 @@ export async function discardOutboxEntry(entry: OutboxEntryRow): Promise<Discard
     .filter((c) => c.table === entry.table)
     .toArray();
   let localRow: TransactionRow | null = null;
+  let overwritten = new Set<string>();
 
   if (entry.table === "transactions") {
     localRow = (await db.transactions.get(entry.entityId)) ?? null;
-    await transactionsRepo.discardLocal(entry.entityId);
+    // TEC-05: si el pull ya pisó el saldo, ni revertir lo local ni sumar lo
+    // del servidor — el saldo remoto ya está bien.
+    // Misma transacción para leer la marca, ajustar el saldo y borrarla.
+    await db.transaction("rw", db.transactions, db.accounts, db.meta, async () => {
+      overwritten = await readOverwrittenAccounts(entry.entityId);
+      await transactionsRepo.discardLocal(entry.entityId, { skipBalanceAccounts: overwritten });
+      await clearOverwrittenAccounts(entry.entityId);
+    });
     if (claimed.some((e) => e.op !== "insert")) {
-      const restored = await restoreServerTransaction(entry.entityId);
+      const restored = await restoreServerTransaction(entry.entityId, overwritten);
       if (!restored && conflictRows.length > 0) {
         try {
-          await transactionsRepo.adoptServerRow(fromServerTransaction(conflictRows[conflictRows.length - 1]!.serverPayload));
+          await transactionsRepo.adoptServerRow(fromServerTransaction(conflictRows[conflictRows.length - 1]!.serverPayload), { skipBalanceAccounts: overwritten });
         } catch {
           // payload incompleto de una versión vieja: mejor sin fila (el resync la trae) que abortar el descarte a medias.
         }
@@ -107,7 +126,7 @@ export async function discardOutboxEntry(entry: OutboxEntryRow): Promise<Discard
     }
   }
   if (conflictRows.length) await db.conflicts.bulkDelete(conflictRows.map((c) => c.id));
-  return { entries: claimed, localRow, conflictRows };
+  return { entries: claimed, localRow, conflictRows, overwrittenAccounts: [...overwritten] };
 }
 
 /**
@@ -116,11 +135,19 @@ export async function discardOutboxEntry(entry: OutboxEntryRow): Promise<Discard
  * la hubo), las entradas del outbox con sus ids y estados originales, y las
  * filas de conflicto.
  */
-export async function undoDiscardOutboxEntry(snapshot: DiscardSnapshot): Promise<void> {
+export function undoDiscardOutboxEntry(snapshot: DiscardSnapshot): Promise<void> {
+  // Mismo lock que el descarte y el drain: reponer entradas a mitad de un
+  // drain las dejaría fuera de su foto, o dentro de ella a medio reponer.
+  return withSyncLock(() => doUndoDiscardOutboxEntry(snapshot));
+}
+
+async function doUndoDiscardOutboxEntry(snapshot: DiscardSnapshot): Promise<void> {
   const db = getDb();
   if (snapshot.localRow) {
-    await transactionsRepo.discardLocal(snapshot.localRow.id);
-    await transactionsRepo.adoptServerRow(snapshot.localRow);
+    const overwritten = new Set(snapshot.overwrittenAccounts);
+    await transactionsRepo.discardLocal(snapshot.localRow.id, { skipBalanceAccounts: overwritten });
+    await transactionsRepo.adoptServerRow(snapshot.localRow, { skipBalanceAccounts: overwritten });
+    if (overwritten.size > 0) await markOverwrittenAccounts(snapshot.localRow.id, overwritten);
   }
   await db.outbox.bulkPut(snapshot.entries);
   if (snapshot.conflictRows.length) await db.conflicts.bulkPut(snapshot.conflictRows);

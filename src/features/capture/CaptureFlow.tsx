@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, IconButton } from "@/design-system";
 import { numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
-import { MorphButton } from "@/components/motion";
+import { MorphButton, useHaptics } from "@/components/motion";
 import { ScreenShell } from "@/components/screen-shell";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -18,26 +18,35 @@ import { usePayees } from "@/hooks/use-payees";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
 import { categoriesRepo } from "@/lib/repos/categories-repo";
 import { tagsRepo } from "@/lib/repos/tags-repo";
-import type { AccountRow } from "@/lib/db/schema";
+import type { AccountRow, CategoryRow } from "@/lib/db/schema";
 import { CaptureDraftProvider, useCaptureDraftStore, useCaptureDraftStoreApi, type CaptureKind } from "@/stores/capture-draft-store";
 import { useCaptureRecencyStore } from "@/stores/capture-recency-store";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
-import { draftFromSearchParams } from "./draft-from-search-params";
+import { draftFromSearchParams, isPreloadedDraft } from "./draft-from-search-params";
 import { AccountPickerSheet } from "./AccountPickerSheet";
 import { CurrencyPickerSheet } from "./CurrencyPickerSheet";
-import { AmountStep } from "./AmountStep";
+import { AmountStep, amountToExpression } from "./AmountStep";
+import { buildIncomeDraftForShortfall } from "./insufficient-funds";
 import { CategoryStep } from "./CategoryStep";
 import { DetailsSheet } from "./DetailsSheet";
 import { VoiceCaptureSheet } from "./VoiceCaptureSheet";
 import { computeExpenseDebitAmount, computeTransferDebitAmount, hasNonZeroAmount, resolveAmountCurrency, saveDraftAsTransaction } from "./save-transaction";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { buildNewCategoryInput } from "./create-category";
 import { useFrequentCategories } from "./use-frequent-categories";
 import { dedupeCategoriesByIdentity } from "@/lib/analytics/category-usage";
 import { lastUsedAccount } from "@/lib/analytics/account-usage";
+import { resolveTransferDefaults, sourcePickerAccounts } from "@/lib/analytics/transfer-suggestion";
+import { currencyAfterAccountChange, currencyForAccount } from "./account-currency";
 import { useFrequentTags } from "./use-frequent-tags";
 import { useFrequentPayees } from "./use-frequent-payees";
+import { usePwaStore } from "@/stores/pwa-store";
+import { useSaveGuard } from "./use-save-guard";
+import { buildSavedToast } from "./saved-toast";
+import { money } from "@/lib/money";
+import { useCategoryLabel } from "@/hooks/use-category-label";
 
 type Step = "amount" | "category";
 type SheetKind = "none" | "account" | "counterAccount" | "currency" | "details" | "voice";
@@ -68,14 +77,15 @@ export interface CaptureFlowProps {
 export function CaptureFlow({ onClose }: CaptureFlowProps) {
   const searchParams = useSearchParams();
   const [initialDraft] = useState(() => draftFromSearchParams(searchParams));
+  const preloaded = isPreloadedDraft(initialDraft);
   return (
     <CaptureDraftProvider initial={initialDraft}>
-      <CaptureFlowInner onClose={onClose} />
+      <CaptureFlowInner onClose={onClose} preloaded={preloaded} />
     </CaptureDraftProvider>
   );
 }
 
-function CaptureFlowInner({ onClose }: CaptureFlowProps) {
+function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded: boolean }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const { data: household } = useCurrentHousehold();
@@ -90,6 +100,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   const userId = useEffectiveUserId();
   const { data: accounts = [] } = useAccounts(household?.id);
   const { data: categories = [] } = useCategories(household?.id);
+  const categoryLabel = useCategoryLabel();
   const { data: transactions } = useTransactions(household?.id);
   const { data: tags = [] } = useTags(household?.id);
   const { data: payees = [] } = usePayees(household?.id);
@@ -113,6 +124,12 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   const resetForBurst = useCaptureDraftStore((s) => s.resetForBurst);
   const recordSave = useCaptureRecencyStore((s) => s.recordSave);
   const reset = useCaptureDraftStore((s) => s.reset);
+  const parked = useCaptureDraftStore((s) => s.parked);
+  const parkDraft = useCaptureDraftStore((s) => s.parkDraft);
+  const resumeParked = useCaptureDraftStore((s) => s.resumeParked);
+  const haptic = useHaptics();
+  // #031 — sube con cada chip de categoría rechazado por saldo insuficiente.
+  const [fundsPulse, setFundsPulse] = useState(0);
   const draftStoreApi = useCaptureDraftStoreApi();
 
   const [step, setStep] = useState<Step>("amount");
@@ -151,12 +168,14 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   // pudiendo caer en una cuenta archivada. Se resuelve derivado, nunca
   // escribiendo al store durante el render: si el usuario no eligió
   // ninguna, `doSave` cae a esta misma cuenta por default sin necesidad de
-  // persistirla antes de guardar. En una transferencia NO se aplica este
-  // fallback: elegir el origen es una decisión real de plata (de qué
-  // cuenta sale), nunca un default silencioso — antes `accounts[0]` quedaba
-  // de "origen" sin que el usuario lo hubiera tocado, incluso en flujos
-  // precargados como "pagar tarjeta" donde el pedido es justamente dejarlo
-  // sin elegir.
+  // persistirla antes de guardar. En una transferencia este fallback
+  // derivado tampoco se aplica (antes `accounts[0]` quedaba de "origen"
+  // sin que el usuario lo tocara); el origen se prellena aparte, más
+  // abajo, escribiéndolo al borrador para que se vea y se pueda editar.
+  // Regla de #035: el origen se prellena con la última cuenta usada y el
+  // destino con la sugerida, EXCEPTO en los flujos precargados ("pagar
+  // tarjeta" y otros que ya traen destino o monto), donde el origen queda
+  // vacío: de qué cuenta sale la plata sigue siendo decisión del usuario.
   const defaultAccount = lastUsedAccount(accounts, transactions ?? []);
   const account = accounts.find((a) => a.id === draft.accountId) ?? (draft.kind === "transfer" ? undefined : defaultAccount);
   const counterAccount = accounts.find((a) => a.id === draft.counterAccountId);
@@ -166,33 +185,89 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   // que `AmountStep` lo use para su propia vista previa.
   const suggestedRate = useSuggestedFxRate(household?.id, account?.currencyCode, counterAccount?.currencyCode);
 
-  // Moneda por defecto: mismo criterio que la cuenta arriba (último
-  // movimiento cargado), pero acá sí hay que escribir al store una vez
-  // resueltos los datos, porque `""` es un valor válido y ambiguo —
-  // significa tanto "todavía no se tocó" como "elegí explícitamente la
-  // misma moneda de la cuenta" (`CurrencyPickerSheet`). Sin esta escritura
-  // no hay forma de distinguir los dos casos derivando en cada render, a
-  // diferencia de `accountId` que arranca en `null`. Se aplica una sola vez
-  // por montaje (guardado en el ref) y solo si la última moneda usada fue
-  // distinta a la de la cuenta por defecto — si coinciden, `""` ya resuelve
-  // exactamente lo mismo sin necesidad de fijarla.
+  // Moneda por defecto: la última con la que se cargó un gasto/ingreso en
+  // ESTA cuenta (`currencyForAccount`, por `createdAt`), no el `[0]` global
+  // ordenado por `occurredAt` — con una cuenta en USD y otra en UYU, la
+  // moneda "saltaba" según cuál fuera el último movimiento de cualquiera.
+  // Acá sí hay que escribir al store una vez resueltos los datos, porque
+  // `""` es ambiguo: significa tanto "todavía no se tocó" como "elegí la
+  // misma moneda de la cuenta". Se aplica una sola vez por montaje (el
+  // remontaje por apertura lo hace `Modal`) y solo si difiere de la moneda
+  // de la cuenta — si coinciden, `""` ya resuelve lo mismo.
   const appliedDefaultCurrencyRef = useRef(false);
+  // "Tocada a mano" es estado de UI de esta captura, no del borrador: un
+  // prefill (share target, "pagar tarjeta", voz) o la elección en
+  // `CurrencyPickerSheet` la marcan; cambiar de cuenta ya no la pisa.
+  const currencyTouchedRef = useRef(false);
   useEffect(() => {
     if (appliedDefaultCurrencyRef.current || draft.kind === "transfer") return;
-    // Antes solo esperaba a `transactions` — si `useAccounts` todavía no
-    // había resuelto, `defaultAccount` era `undefined` y la comparación de
-    // abajo pasaba siempre, fijando una moneda de sobra (o, según cómo
-    // cayera la carrera, ninguna). Con las dos queries resueltas, la
-    // comparación contra `defaultAccount?.currencyCode` es siempre la real.
-    if (transactions === undefined || accounts.length === 0) return;
+    // Hay que esperar a las dos queries: sin cuentas no hay contra qué
+    // comparar, y sin movimientos el default sería siempre `""`.
+    if (transactions === undefined || accounts.length === 0 || !account) return;
     appliedDefaultCurrencyRef.current = true;
-    if (draft.currency) return;
-    const last = transactions[0];
-    const lastUsedCurrency = last?.originalCurrency ?? last?.currencyCode;
-    if (lastUsedCurrency && lastUsedCurrency !== defaultAccount?.currencyCode) {
-      setField("currency", lastUsedCurrency);
+    if (draft.currency) {
+      currencyTouchedRef.current = true;
+      return;
     }
-  }, [transactions, accounts.length, draft.currency, draft.kind, defaultAccount, setField]);
+    const remembered = currencyForAccount(account, transactions);
+    if (remembered) setField("currency", remembered);
+  }, [transactions, accounts.length, account, draft.currency, draft.kind, setField]);
+
+  // Transferencia: origen y destino sugeridos. A diferencia del gasto, acá
+  // el default NO se deriva en el render sino que se escribe al borrador
+  // cuando llegan los movimientos: `doSave` y `AmountStep` leen
+  // `draft.accountId`/`counterAccountId`, y así el usuario los puede editar
+  // como cualquier otra elección. No bloquea el primer render (la captura
+  // abre igual, la sugerencia aparece al llegar el historial).
+  //  - Origen: la última cuenta usada, solo si todavía no hay ninguna y el
+  //    flujo no vino precargado (ver `resolveTransferOrigin`).
+  //  - Destino: `suggestTransferDestination` (par más frecuente desde el
+  //    origen → última transferencia → vacío). Se recalcula al cambiar el
+  //    origen únicamente mientras el destino sea el sugerido (o esté vacío):
+  //    uno elegido a mano, o precargado (p. ej. "pagar tarjeta"), no se pisa.
+  const counterSuggestedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (draft.kind !== "transfer" || transactions === undefined || accounts.length === 0) return;
+    const patch = resolveTransferDefaults({
+      accounts,
+      transactions,
+      accountId: draft.accountId,
+      counterAccountId: draft.counterAccountId,
+      suggestedCounterId: counterSuggestedRef.current,
+      preloaded,
+    });
+    if (!patch) return;
+    if ("accountId" in patch) {
+      setField("accountId", patch.accountId);
+      return;
+    }
+    counterSuggestedRef.current = patch.counterAccountId;
+    setField("counterAccountId", patch.counterAccountId);
+    setField("counterFxRateOverride", null);
+  }, [draft.kind, draft.accountId, draft.counterAccountId, accounts, transactions, preloaded, setField]);
+
+  // Único camino para cambiar la cuenta de origen (selector principal y
+  // `DetailsSheet`). Antes `DetailsSheet` hacía `setField("accountId")`
+  // directo y dejaba vivo un `captureFxRateOverride` de otro par.
+  const handleSelectAccount = (selected: AccountRow) => {
+    setField("accountId", selected.id);
+    setField("counterFxRateOverride", null);
+    // Cambiar de cuenta cambia el par de la conversión de captura, así que
+    // un rate tocado a mano deja de aplicar.
+    setField("captureFxRateOverride", null);
+    // Un origen recién elegido en una transferencia precargada (p. ej.
+    // "pagar tarjeta") vuelve a interpretar el monto en SU moneda, no
+    // en la que traía el prefill — evita una doble conversión que
+    // nadie ve (captura→origen silenciosa más origen→destino ajustable).
+    if (draft.kind === "transfer") {
+      setField("currency", "");
+      return;
+    }
+    setField(
+      "currency",
+      currencyAfterAccountChange({ touchedByHand: currencyTouchedRef.current, current: draft.currency, account: selected, transactions: transactions ?? [] })
+    );
+  };
 
   // La OTRA conversión (`CLAUDE.md` § "son dos conversiones, no una"): de
   // la moneda en que se tipeó a la de la cuenta. Solo existe cuando el
@@ -245,12 +320,11 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return false;
     if (draft.kind === "transfer") {
       if (!counterAccount) return false;
-      // Saldo insuficiente: no se permite dejar una cuenta en negativo por
-      // una transferencia a otra cuenta propia — mismo criterio que el
-      // gasto de abajo, salvo que acá no hay excepción por tipo de cuenta:
-      // el origen de una transferencia nunca es una tarjeta de crédito.
+      // Saldo insuficiente: una cuenta de liquidez no puede quedar en
+      // negativo por una transferencia. Un origen pasivo (préstamo,
+      // tarjeta) sí puede: ver `transferBlockedByBalance`.
       const debit = computeTransferDebitAmount(draft, account, counterAccount, suggestedRate.data?.rate ?? null, numberLocaleForUiLocale(locale));
-      if (debit !== null && debit > account.currentBalance) return false;
+      if (transferBlockedByBalance(account, debit)) return false;
       return true;
     }
     if (expenseInsufficientFunds()) return false;
@@ -283,6 +357,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     // B14 — habilita los 60s de edición sin PIN sobre este movimiento puntual.
     recordSave(tx.id);
     lastSavedKind.current = latestDraft.kind;
+    // Alimenta la segunda oferta de instalar la PWA (`PwaInstallOffer`): solo cuentan los gastos.
+    if (latestDraft.kind === "expense") usePwaStore.getState().recordExpenseSaved();
 
     // El toast vive en el `<Toaster>` global (providers.tsx), no en este
     // componente: tiene que sobrevivir a que `CaptureFlow` se desmonte al
@@ -291,8 +367,22 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     // offline al guardar (el mismo movimiento, otra razón) — son dos
     // problemas distintos y el usuario necesita saber cuál es.
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
-    const savedMessage = tx.fxSource === "pending" ? t("capture.savedPendingFx") : offline ? t("capture.savedOffline") : t("capture.saved");
-    toast(savedMessage, {
+    // El resumen muestra lo que el usuario tipeó (moneda capturada si difiere
+    // de la de la cuenta), no el monto ya convertido a la cuenta.
+    const shownAmount = tx.originalAmount !== null && tx.originalCurrency !== null ? money(tx.originalAmount, tx.originalCurrency) : money(tx.amount, tx.currencyCode);
+    const savedCategory = latestDraft.categoryId ? categories.find((c) => c.id === latestDraft.categoryId) : undefined;
+    const { title, description } = buildSavedToast({
+      kind: latestDraft.kind,
+      amount: shownAmount,
+      numberLocale: numberLocaleForUiLocale(locale),
+      categoryName: savedCategory ? categoryLabel(savedCategory) : null,
+      counterAccountName: latestCounterAccount?.name ?? null,
+      pendingFx: tx.fxSource === "pending",
+      offline,
+      t,
+    });
+    toast(title, {
+      description,
       duration: 5000,
       action: {
         label: t("capture.undo"),
@@ -304,7 +394,22 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     });
   };
 
+  // Un solo guardado a la vez (chip + botón comparten la guardia). Si falla,
+  // el aviso propone la salida y NO se toca el borrador: ni reset ni cierre.
+  const runSave = useSaveGuard(() => {
+    toast.error(t("capture.saveFailed"));
+  });
+
   const handleAfterSaveComplete = () => {
+    // #031 — el ingreso que cubría el gasto ya se guardó: vuelve el gasto
+    // estacionado, con todo su borrador, y la captura sigue abierta.
+    // Red de seguridad: cualquier guardado con un gasto estacionado lo
+    // devuelve, nunca se resetea con el gasto adentro.
+    if (parked) {
+      resumeParked();
+      setStep("amount");
+      return;
+    }
     if (draft.burstMode) {
       resetForBurst();
       setStep("amount");
@@ -320,9 +425,40 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     }
   };
 
+  // Camino único de "elegir categoría y guardar": lo usan el chip rápido y,
+  // desde #033, las burbujas de "Otras" (`commitOnPick`). Devuelve true si
+  // guardó; si no (monto en 0 o saldo insuficiente) la categoría queda marcada.
+  const commitCategory = async (category: CategoryRow): Promise<boolean> => {
+    setField("categoryId", category.id);
+    // Atajo rápido: si ya hay un monto tipeado, elegir categoría guarda
+    // directo (ahorra el paso de tocar "Guardar"). Si el monto todavía está
+    // en 0 — categoría elegida ANTES de tipear el monto — no hay nada que
+    // guardar: la categoría queda marcada y `canSave()` habilita el botón
+    // recién cuando el monto deje de ser cero.
+    if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return false;
+    // Mismo gate que el botón "Guardar" — el atajo no puede saltearse el
+    // bloqueo de saldo insuficiente. #031: el tap no puede quedar mudo —
+    // háptico, pulso del aviso y re-anuncio (la categoría queda elegida).
+    if (expenseInsufficientFunds()) {
+      haptic("warning");
+      setFundsPulse((n) => n + 1);
+      return false;
+    }
+    // Sin `await` directo a `doSave`: la guardia evita el doble guardado por
+    // doble tap y atrapa la falla (REC-03 / UX-05).
+    if (!(await runSave(doSave))) return false;
+    handleAfterSaveComplete();
+    return true;
+  };
+
   const handleCancel = () => {
     if (step === "category") {
       setStep("amount");
+      return;
+    }
+    // #031 — cancelar el ingreso estacionado devuelve el gasto, no cierra.
+    if (parked) {
+      resumeParked();
       return;
     }
     reset();
@@ -345,6 +481,20 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
   // y ahí caía siempre a "Guardar": elegir una categoría desde "Otras"
   // disparaba el movimiento en el acto, sin que la persona pudiera
   // completar nota/comercio/fecha ni arrepentirse de cargarlo todavía.
+  // #031 — "Cargar ingreso": el gasto queda estacionado y esta misma captura
+  // pasa a ingreso en la cuenta, con el faltante ya cargado.
+  const handleAddIncome = (shortfall: bigint | null) => {
+    if (!account) return;
+    parkDraft(
+      buildIncomeDraftForShortfall({
+        parked: draftStoreApi.getState().draft,
+        accountId: account.id,
+        amountExpression: shortfall === null ? "" : amountToExpression(shortfall, account.currencyCode, locale),
+      })
+    );
+    setStep("amount");
+  };
+
   const nextOrSaveButton = (
     <MorphButton
       disabled={!canSave()}
@@ -353,8 +503,13 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
           setStep("category");
           return;
         }
-        await doSave();
+        // `runSave` devuelve false si falló (ya avisó) o si había otro
+        // guardado en curso: en ambos casos tiene que lanzar para que el
+        // botón vuelva a idle en vez de animar un éxito que no ocurrió.
+        if (!(await runSave(doSave))) throw new Error("save-not-completed");
       }}
+      // El toast ya salió desde `runSave`; evita relanzar al handler del clic.
+      onError={() => undefined}
       onComplete={handleAfterSaveComplete}
     >
       {step === "amount" && draft.kind !== "transfer" && !draft.categoryId ? t("capture.next") : t("capture.save")}
@@ -378,8 +533,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <IconButton
-          icon={step === "category" ? "chevron-left" : "close"}
-          ariaLabel={step === "category" ? t("capture.back") : t("capture.close")}
+          icon={step === "category" || parked ? "chevron-left" : "close"}
+          ariaLabel={step === "category" ? t("capture.back") : parked ? t("capture.funds.backToExpense") : t("capture.close")}
           onClick={handleCancel}
           style={{ margin: -11 }}
         />
@@ -408,11 +563,17 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
           onAmountKey={handleAmountKey}
           onAmountChange={(expression) => setField("amountExpression", expression)}
           onOpenAccountPicker={() => setSheet("account")}
+          onSelectAccount={handleSelectAccount}
+          onAddIncome={handleAddIncome}
+          parkedDraft={parked}
+          fundsPulse={fundsPulse}
           onOpenCounterAccountPicker={() => setSheet("counterAccount")}
           onInvertTransfer={() => {
             const from = draft.accountId;
             setField("accountId", draft.counterAccountId);
             setField("counterAccountId", from);
+            // El destino ahora es el origen anterior: no es "el sugerido".
+            counterSuggestedRef.current = null;
             // Invertir el par también invierte a qué lado corresponde el
             // rate — más simple y seguro pedirlo de nuevo que arrastrar un
             // ajuste manual que ya no aplica al par nuevo.
@@ -423,20 +584,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
             setField("amountPinnedTo", "account");
           }}
           onQuickCategory={async (category) => {
-            setField("categoryId", category.id);
-            // Atajo rápido: si ya hay un monto tipeado, un chip de
-            // categoría guarda directo (ahorra el paso de tocar
-            // "Guardar"). Si el monto todavía está en 0 — categoría
-            // elegida ANTES de tipear el monto — no hay nada que guardar
-            // todavía: la categoría queda marcada y el botón de abajo
-            // pasa a "Guardar" (ya no "Siguiente", `canSave()` lo
-            // habilita recién cuando el monto deje de ser cero.
-            if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return;
-            // Mismo gate que el botón "Guardar" — el atajo rápido no puede
-            // saltearse el bloqueo de saldo insuficiente.
-            if (expenseInsufficientFunds()) return;
-            await doSave();
-            handleAfterSaveComplete();
+            await commitCategory(category);
           }}
           onOpenCategoryPicker={() => setStep("category")}
           onOpenDetails={() => setSheet("details")}
@@ -450,6 +598,12 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
             selectedId={draft.categoryId}
             onSelect={(c) => setField("categoryId", c.id)}
             onCreate={handleCreateCategory}
+            commitOnPick
+            onCommit={async (category) => {
+              // Si no guardó (monto en 0 o saldo insuficiente) se vuelve al
+              // monto, igual que "Listo": ahí el botón explica el bloqueo.
+              if (!(await commitCategory(category))) setStep("amount");
+            }}
           />
           <div style={{ marginTop: "auto" }}>{categoryConfirmButton}</div>
         </>
@@ -465,6 +619,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         accountCurrency={account?.currencyCode}
         value={draft.currency}
         onChange={(code) => {
+          currencyTouchedRef.current = true;
           setField("currency", code);
           // Cambiar de moneda invalida un rate tocado a mano para el par
           // anterior: dejarlo puesto aplicaría la tasa de USD/UYU a un par
@@ -476,21 +631,10 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
       <AccountPickerSheet
         open={sheet === "account"}
         title={t("capture.accountPicker.sourceTitle")}
-        accounts={accounts.filter((a: AccountRow) => a.id !== draft.counterAccountId)}
+        accounts={sourcePickerAccounts(accounts, draft.kind, draft.counterAccountId)}
         transactions={transactions}
         baseCurrency={household.baseCurrency}
-        onSelect={(a) => {
-          setField("accountId", a.id);
-          setField("counterFxRateOverride", null);
-          // Mismo motivo: cambiar de cuenta cambia el par de la conversión
-          // de captura, así que un rate tocado a mano deja de aplicar.
-          setField("captureFxRateOverride", null);
-          // Un origen recién elegido en una transferencia precargada (p. ej.
-          // "pagar tarjeta") vuelve a interpretar el monto en SU moneda, no
-          // en la que traía el prefill — evita una doble conversión que
-          // nadie ve (captura→origen silenciosa más origen→destino ajustable).
-          if (draft.kind === "transfer") setField("currency", "");
-        }}
+        onSelect={handleSelectAccount}
         onClose={() => setSheet("none")}
       />
       <AccountPickerSheet
@@ -502,6 +646,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         onSelect={(a) => {
           setField("counterAccountId", a.id);
           setField("counterFxRateOverride", null);
+          // Elegido a mano: deja de ser recalculable al cambiar el origen.
+          counterSuggestedRef.current = null;
         }}
         onClose={() => setSheet("none")}
       />
@@ -511,6 +657,7 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         draft={draft}
         accounts={accounts}
         onSetField={setField}
+        onSelectAccount={handleSelectAccount}
         tags={tags}
         frequentTags={frequentTags}
         onCreateTag={handleCreateTag}
@@ -526,7 +673,8 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
         onApply={({ amountExpression, payeeName, kind: voiceKind, categoryId, currencyCode, tagIds }) => {
           if (amountExpression) setField("amountExpression", amountExpression);
           if (payeeName) setField("payeeName", payeeName);
-          if (voiceKind) setKind(voiceKind);
+          // Con un gasto estacionado la voz no cambia el tipo: pisaría el desvío.
+          if (voiceKind && !parked) setKind(voiceKind);
           if (categoryId) setField("categoryId", categoryId);
           if (tagIds.length > 0) setField("tagIds", tagIds);
           // D33 — "ingresaron 2500 dólares de sueldo": si hay UNA sola
@@ -537,6 +685,9 @@ function CaptureFlowInner({ onClose }: CaptureFlowProps) {
           // prefill de "pagar tarjeta"), convertido a la moneda de la
           // cuenta, y el usuario cambia de cuenta a mano si no era esa.
           if (currencyCode && (voiceKind ?? draft.kind) !== "transfer" && currencyCode !== account?.currencyCode) {
+            // La moneda dicha por voz es una elección explícita: cambiar de
+            // cuenta después no la pisa.
+            currencyTouchedRef.current = true;
             const matches = accounts.filter((a: AccountRow) => a.currencyCode === currencyCode);
             if (matches.length === 1) {
               setField("accountId", matches[0]!.id);
