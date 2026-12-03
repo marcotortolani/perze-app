@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.3] — 2026-12-02
+
+### Deshacer al archivar o borrar (UX-10)
+
+- Metas, presupuestos, recurrentes, portafolios, etiquetas y comercios
+  archivaban o borraban con un toast sin acción. Ahora `showUndoToast`
+  (`src/lib/undo-toast.ts`, 6 s) ofrece Deshacer en las 5 pantallas; si
+  deshacer falla, toast de error (`common.undoFailed`).
+- Repos: `unarchive` en goals, budgets y recurring rules (`archivedAt = null`
+  por outbox); `restore` en portfolios (`deleted_at = null`, misma vía directa
+  que `softDelete`); `restore(row)` en tags y payees reinserta la fila con el
+  mismo id (`clientRev` + 2, queda detrás del delete en el outbox).
+- Tests de `unarchive`/`restore`, del helper y de Deshacer por pantalla
+  (repo + invalidación de la query).
+
 ## [0.50.2] — 2026-12-02
 
 ### Metas vinculadas a una cuenta en otra moneda: progreso convertido (TEC-10)

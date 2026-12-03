@@ -29,6 +29,7 @@
  },
  "common": {
   "loading": "Loading…",
+  "undoFailed": "We couldn't undo that. Try again.",
   "retry": "Retry",
   "undo": "Undo",
   "save": "Save",
@@ -1182,7 +1183,10 @@
   "addPayee": "New payee",
   "editTitle": "Edit",
   "newTitle": "New",
-  "name": "Name"
+  "name": "Name",
+  "undo": "Undo",
+  "tagDeleted": "Tag \"{name}\" deleted",
+  "payeeDeleted": "Merchant \"{name}\" deleted"
  },
  "profilePage": {
   "title": "Profile",
@@ -1918,7 +1922,8 @@
    "overBody": "You're over by",
    "action": "View budget",
    "dismiss": "Dismiss"
-  }
+  },
+  "undo": "Undo"
  },
  "goalsPage": {
   "loadError": "We couldn't load your goals.",
@@ -1948,7 +1953,8 @@
   "needsFxHint": "We can't calculate progress until today's rate is available.",
   "needsFxResolve": "Add rate",
   "convertedFrom": "{amount} in {account}, at today's rate",
-  "convertsAtToday": "Converted to {currency} at the day's rate"
+  "convertsAtToday": "Converted to {currency} at the day's rate",
+  "undo": "Undo"
  },
  "recurringPage": {
   "loadError": "We couldn't load your recurring charges.",
@@ -2292,7 +2298,8 @@
   "viewBaseCurrency": "{currency}",
   "pendingFx": "No rate yet",
   "lastRefreshed": "Market values, last updated {date} at {time}",
-  "excludedNoPrice": "{count, plural, one {# position with no market price, excluded from the total} other {# positions with no market price, excluded from the total}}"
+  "excludedNoPrice": "{count, plural, one {# position with no market price, excluded from the total} other {# positions with no market price, excluded from the total}}",
+  "undo": "Undo"
  },
  "positionsTablePage": {
   "columnPrice": "Price",

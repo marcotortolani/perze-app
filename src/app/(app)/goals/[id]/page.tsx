@@ -2,13 +2,13 @@
 
 import { use } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Amount, Button, EmptyState, ProgressBar, Skeleton, StatusBadge, usePageHeader } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useGoals, useInvalidateGoals } from "@/hooks/use-goals";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useTransactions } from "@/hooks/use-transactions";
+import { showUndoToast } from "@/lib/undo-toast";
 import { goalsRepo } from "@/lib/repos/goals-repo";
 import { computeContributionRate, projectArrivalDate } from "@/lib/analytics/goal-projection";
 import { formatDateShort } from "@/i18n/formatting";
@@ -59,7 +59,11 @@ export default function GoalDetailPage({ params }: { params: Promise<{ id: strin
   const handleDelete = async () => {
     await goalsRepo.archive(goal.id);
     invalidateGoals();
-    toast(t("goalsPage.deleted"));
+    // #050 — "Eliminar" ya era un archivo (`archivedAt`), no un hard delete: Deshacer lo restaura.
+    showUndoToast(t("goalsPage.deleted"), t("goalsPage.undo"), async () => {
+      await goalsRepo.unarchive(goal.id);
+      invalidateGoals();
+    }, t("common.undoFailed"));
     // `back()`, no `replace`/`push` — la lista ya está en el historial
     // justo debajo. `replace("/goals")` duplicaba esa misma entrada.
     router.back();

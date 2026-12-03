@@ -58,4 +58,11 @@ export const portfoliosRepo = {
     const { error } = await supabase.from("portfolios").update({ deleted_at: new Date().toISOString() } as never).eq("id", id);
     if (error) throw error;
   },
+
+  /** #050 — Deshacer del borrado: vuelve `deleted_at` a null, por la misma vía directa que `softDelete`. */
+  async restore(id: string): Promise<void> {
+    const supabase = createClient();
+    const { error } = await supabase.from("portfolios").update({ deleted_at: null } as never).eq("id", id);
+    if (error) throw error;
+  },
 };
