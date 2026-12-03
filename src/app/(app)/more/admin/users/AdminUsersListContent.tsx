@@ -214,7 +214,7 @@ function RowSkeleton({ variant, gridColumns }: { variant: "table" | "card"; grid
  * filtro (sin eso, filtrar estando scrolleado abajo deja la lista pareciendo
  * vacía).
  */
-export function AdminUsersListContent({ activeId }: { activeId: string | undefined }) {
+export function AdminUsersListContent({ activeId, headerEnabled = true }: { activeId: string | undefined; headerEnabled?: boolean }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const dateFormat = useDateFormatPreference();
@@ -225,7 +225,7 @@ export function AdminUsersListContent({ activeId }: { activeId: string | undefin
   const filters = useAdminUsersFilters();
   const deferredCriteria = useDeferredValue(filters.criteria);
 
-  usePageHeader({ title: t("adminPage.usersPageTitle"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
+  usePageHeader({ title: t("adminPage.usersPageTitle"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") }, { enabled: headerEnabled });
 
   const requestsQuery = useAccessRequests(ownAccess?.isAppAdmin === true);
   const errorState = useQueryErrorState(requestsQuery, { what: t("adminPage.users.loadError"), next: t("adminPage.users.loadErrorNext") });

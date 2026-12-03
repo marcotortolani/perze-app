@@ -1,46 +1,17 @@
 "use client";
 
-import { type CSSProperties, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { EmptyState, Skeleton, usePageHeader } from "@/design-system";
 import { Modal } from "@/components/modal";
-import { DetailPanelTransition } from "@/components/motion";
+import { MasterDetailSplit } from "@/components/master-detail-split";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
-import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useInvoice } from "@/hooks/use-invoices";
 
 // Carga diferida: con el módulo apagado nada de Facturación llega al cliente (CLAUDE.md, módulos opcionales).
 const InvoicesListContent = dynamic(() => import("./InvoicesListContent").then((m) => m.InvoicesListContent), { loading: () => <Skeleton width="100%" height={200} /> });
 const InvoiceDetailContent = dynamic(() => import("./InvoiceDetailContent").then((m) => m.InvoiceDetailContent), { loading: () => <Skeleton width="100%" height={200} /> });
-
-function SplitGrid({ left, right, overflowing, detailScrollerRef }: { left: ReactNode; right: ReactNode; overflowing: boolean; detailScrollerRef: (node: HTMLDivElement | null) => void }) {
-  return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(340px,504px)] gap-8">
-      <div className="flex min-h-0 min-w-0 flex-col">{left}</div>
-      {/* `pr-3`: sin esto la barra de scroll de esta columna queda pegada contra el borde del contenido — ver la misma nota en `transactions/layout.tsx`.
-          `min-w-0`: sin esto el ítem de grid vale `min-width: auto` y su
-          ancho intrínseco (una cifra héroe larga, el chart) podía forzarlo
-          más ancho que el track — y `overflow-y: auto` sin un `overflow-x`
-          explícito activa `overflow-x: auto` implícito por regla de CSSOM
-          (spec de `overflow`), de ahí el scroll horizontal. `overflow-x-hidden`
-          lo cierra del todo: el contenido de esta columna siempre
-          tiene que entrar en su ancho. Tope subido un 20% (420 → 504). */}
-      {/* `scroll-fade-bottom` en un wrapper propio (no en el scroller): el
-          scroller de abajo ya tiene `overflow-y-auto` sin `position:relative`
-          propio, pero el patrón se mantiene igual que en la lista — el fade
-          necesita un contenedor no-scrolleable como containing block.
-          `pb-8` adentro del scroller: aire real al final para
-          el fade, mismo criterio que el resto. */}
-      <div className="scroll-fade-bottom min-h-0 min-w-0 max-w-126" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "12px" } as CSSProperties}>
-        <div ref={detailScrollerRef} className="h-full min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain border-l border-border pb-8 pl-8 pr-3">
-          {right}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Registra el header del shell para el detalle abierto en desktop (título =
@@ -70,14 +41,13 @@ export default function InvoicesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
-  const { ref: detailScrollerRef, overflowing } = useScrollOverflow<HTMLDivElement>();
 
   const invoiceId = searchParams.get("invoice");
   // Misma query key que usa el detalle: sale del cache, no es un fetch extra.
   const { data: invoice } = useInvoice(invoiceId ?? undefined);
   const title = invoice ? (invoice.number && invoice.number.trim() !== "" ? t("invoicing.list.invoiceTitle", { number: invoice.number.trim() }) : t("invoicing.list.noNumber")) : undefined;
 
-  const list = <InvoicesListContent activeId={invoiceId ?? undefined} />;
+  const list = <InvoicesListContent activeId={invoiceId ?? undefined} headerEnabled={!(isSplit && invoiceId)} />;
   // `key`: al cambiar de factura se remonta el detalle, así el estado local no se arrastra de una a otra.
   const detail = invoiceId ? <InvoiceDetailContent key={invoiceId} id={invoiceId} /> : null;
 
@@ -92,11 +62,10 @@ export default function InvoicesPageContent() {
 
   return (
     <>
-      <SplitGrid
+      <MasterDetailSplit
         left={list}
-        right={<DetailPanelTransition transitionKey={invoiceId ?? "__empty"}>{detail ?? <EmptyState message={t("invoicing.list.selectPrompt")} />}</DetailPanelTransition>}
-        overflowing={overflowing}
-        detailScrollerRef={detailScrollerRef}
+        right={detail ?? <EmptyState message={t("invoicing.list.selectPrompt")} />}
+        transitionKey={invoiceId ?? "__empty"}
       />
       {invoiceId ? <DetailHeaderBridge title={title} backLabel={t("invoicing.list.back")} onClose={() => router.back()} /> : null}
     </>

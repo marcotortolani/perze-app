@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.7] — 2026-12-03
+
+### Refactor: layout master-detail compartido (#080, E10)
+
+Sin cambio visual. Sin cambios de esquema, de dependencias ni de auth.
+
+- **`src/components/master-detail-split.tsx` (nuevo) — `MasterDetailSplit`**: la receta del split de desktop (grilla, columna de detalle con scroller, `scroll-fade-bottom`, `useScrollOverflow` y `DetailPanelTransition` opcional) vive en un solo lugar. `size="default"` (340–504 px, Cuentas, Facturación y Usuarios de admin) y `size="wide"` (360–560 px, Movimientos).
+- Cuentas, Movimientos, Facturación y Usuarios de admin lo usan; los `style={{}}` de tres de esas copias pasan a clases.
+- **Header del detalle**: la lista ya no registra el header mientras el detalle está abierto en el split (`headerEnabled`). Antes ganaba el último en re-renderizar, y al entrar por URL a `/accounts?account=<id>` el título volvía a "Cuentas".
+- Verificado contra la base con capturas en demo: 0 % de píxeles distintos a 1440 y a 375 en todas las pantallas, salvo el header corregido.
+
+---
+
 ## [0.58.6] — 2026-12-03
 
 ### Docs: contrato de los componentes de Facturación y el caption como nivel tipográfico (#078, E10)
