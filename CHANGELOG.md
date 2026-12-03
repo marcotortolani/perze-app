@@ -6,6 +6,59 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.52.0] — 2026-12-03
+
+### Facturación: esquema de datos (#065, E7-1)
+
+Solo base de datos y docs: no hay cambios de código de la app ni nada visible
+para quien usa PERZE (por eso sin `CHANGELOG-PUBLIC`). Los tipos de Supabase y
+el cliente van en #066.
+
+- **Migración `20261203090000_invoicing.sql`** (la aplica Marco, después de
+  `20261202090000` de #018; consultas previas A–G de solo lectura, rollback
+  completo y nota de despliegue en el encabezado):
+  - Tablas `invoice_partners` e `invoices` (Patrón A, `client_rev`, soft delete,
+    `household_id`/`created_by` inmutables por trigger) con CHECKs de montos y
+    de socio que aplican solo fuera de borrador (C04) e `invoices.tax_overridden`.
+  - `transactions.invoice_id` + `invoice_leg` (`own`/`tax`/`partner`, pareados) y
+    el índice único de pata viva `transactions_invoice_leg_uniq`: garantía del
+    servidor contra el doble cobro (C03).
+  - `accounts.kind` suma `'payable'` (el CHECK inline se busca en `pg_constraint`
+    y se recrea como `accounts_kind_check`) y `enabled_modules_valid` suma
+    `'invoicing'` (séptimo módulo).
+  - RLS con `USING` y `WITH CHECK` reales y pertenencia al hogar de las FK; el
+    SELECT no filtra `deleted_at` (C01). `tx_insert` y `tx_update` validan que
+    `invoice_id` sea del mismo hogar, y el trigger `transactions_invoice_immutable`
+    impide cambiar `invoice_id`/`invoice_leg` una vez seteados (solo NULL → valor).
+  - La cuenta de cobro tiene que ser compartida (`visibility = 'household'`,
+    decisión de Marco) y la moneda de la factura la de la cuenta (trigger).
+    Cualquier writer edita y anula facturas ajenas (decisión 9); deshacer un
+    cobro es solo del autor u owner/admin (cliente y `tx_update`).
+  - Índices parciales de FK: `transactions.invoice_id`, `invoices.partner_id`,
+    `account_id` y `client_tag_id`.
+  - El `DO` que reemplaza el CHECK de `accounts.kind` aborta si no encuentra
+    exactamente uno.
+  - Purga: `purge_household_data_step` borra facturas y socios en el paso
+    `'transactions'` (C09). Move: `check_move_accounts_preconditions` rechaza
+    cuentas `payable`, cuentas con cualquier factura (anulada o borrada) y
+    cuentas con cualquier movimiento con `invoice_id` (borrado incluido).
+- **pgTAP `36_invoicing`** (61 aserciones): aislamiento A/B (también socios),
+  viewer contra writer, soft delete de un escritor, CHECKs, pata viva única,
+  `tx_update` entre hogares e inmutabilidad de la pata, cuenta privada, moneda,
+  tag borrado, purga y move.
+- **Docs:** `CLAUDE.md` (siete módulos, `kind = 'payable'`, `invoice_id`/
+  `invoice_leg`, excepción acotada de UUID v5 para los pasivos de Facturación),
+  `README.md` (siete módulos) y `docs/01-arquitectura-datos.md` (§ 2.3, § 2.5,
+  § 2.10 nueva, § 3, § 7).
+- **Desvíos del plan v2:** el move bloquea por cualquier factura y no solo las
+  vivas; el helper de move que se reemplaza es
+  `check_move_accounts_preconditions` (`20260808120000`; `20260812090000` no
+  redefine `move_accounts_to_household`), así preflight y ejecución fallan
+  igual; el `WITH CHECK` de UPDATE no usa la tautología
+  `household_id = (SELECT t.household_id)` sino el criterio real del `USING`.
+
+---
+
 ## [0.51.1] — 2026-12-03
 
 ### Dólar tarjeta del día: una sola regla de tasa y solo para tarjetas (#018)
