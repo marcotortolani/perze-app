@@ -14,6 +14,7 @@ import { useEmailField } from "@/hooks/use-email-field";
 import { purgeNavigationCaches } from "@/lib/pwa/navigation-caches";
 import { createClient } from "@/lib/supabase/client";
 import { parseAuthHash } from "@/lib/auth/hash-tokens";
+import { AUTH_ERROR_MESSAGE_KEY, mapAuthError } from "@/lib/auth/auth-error";
 import { resolveOnboardingDestination } from "@/lib/onboarding/resolve-destination";
 import { getPendingInviteCode } from "@/lib/onboarding/pending-invite";
 import { hasSeenWelcome } from "@/lib/onboarding/welcome-flag";
@@ -159,7 +160,7 @@ export default function OnboardingAuthPage() {
       provider,
       options: { redirectTo: `${window.location.origin}/auth/callback?next=/onboarding/profile` },
     });
-    if (error) toast.error(error.message);
+    if (error) toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
   };
 
   const handleMagicLink = async () => {
@@ -181,7 +182,7 @@ export default function OnboardingAuthPage() {
         },
       });
       if (error) {
-        toast.error(error.message);
+        toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
         return;
       }
       setField("email", email.value);

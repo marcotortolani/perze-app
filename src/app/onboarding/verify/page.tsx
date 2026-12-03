@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -10,6 +10,8 @@ import { useOnboardingStore } from "@/stores/onboarding-store";
 import { createClient } from "@/lib/supabase/client";
 import { resolveOnboardingDestination } from "@/lib/onboarding/resolve-destination";
 import { getPendingInviteCode } from "@/lib/onboarding/pending-invite";
+import { AUTH_ERROR_MESSAGE_KEY, mapAuthError } from "@/lib/auth/auth-error";
+import type { AuthErrorKind } from "@/lib/auth/auth-error";
 
 /** B10 — el mismo cooldown que la Edge Function ya exige del lado servidor (rate limit de `signInWithOtp`); acá es solo para no dejar tocar "Reenviar" en loop y quemar los reintentos sin que el usuario se entere por qué. */
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -27,8 +29,17 @@ export default function OnboardingVerifyPage() {
   const router = useRouter();
   const email = useOnboardingStore((s) => s.draft.email);
   const [code, setCode] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  // Tipo de error de la última verificación. Solo `otpExpired` e `invalidCode`
+  // marcan el código como malo; `network` lo conserva para reintentar (UX-08).
+  const [verifyError, setVerifyError] = useState<AuthErrorKind | null>(null);
+  // UX-16: cada error refoca la primera casilla (el input queda disabled al verificar y pierde el foco).
+  const [focusKey, setFocusKey] = useState(0);
+  const invalid = verifyError === "otpExpired" || verifyError === "invalidCode";
   const [verifying, setVerifying] = useState(false);
+  // Guard síncrono contra doble tap: `verifying` (estado) recién se aplica en el
+  // próximo render, y un segundo `verifyOtp` con el mismo código vuelve con un
+  // falso "venció" porque el primero ya lo consumió.
+  const inFlight = useRef(false);
   // Arranca en cooldown: llegar acá ya implica que se mandó un código recién (A2).
   // `handleResend` lo vuelve a poner en `RESEND_COOLDOWN_SECONDS` directo
   // (evento de usuario, no un efecto) — el único trabajo del efecto es
@@ -42,21 +53,31 @@ export default function OnboardingVerifyPage() {
     return () => clearInterval(timer);
   }, []);
 
-  const handleChange = async (value: string) => {
+  const handleChange = (value: string) => {
     setCode(value);
-    setInvalid(false);
+    setVerifyError(null);
     if (value.length !== 6) return;
+    void verify(value);
+  };
+
+  const verify = async (value: string) => {
     if (!/^\d{6}$/.test(value)) {
-      setInvalid(true);
+      setVerifyError("invalidCode");
       return;
     }
 
+    if (inFlight.current) return;
+    inFlight.current = true;
     setVerifying(true);
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.verifyOtp({ email, token: value, type: "email" });
       if (error) {
-        setInvalid(true);
+        const kind = mapAuthError(error);
+        setVerifyError(kind);
+        setFocusKey((k) => k + 1);
+        // Rate limit y error genérico no dicen nada del código: aviso aparte.
+        if (kind === "rateLimit" || kind === "generic") toast.error(t(AUTH_ERROR_MESSAGE_KEY[kind]));
         return;
       }
 
@@ -91,6 +112,7 @@ export default function OnboardingVerifyPage() {
         toast.error(t("onboarding.auth.checkError"));
       }
     } finally {
+      inFlight.current = false;
       setVerifying(false);
     }
   };
@@ -105,7 +127,7 @@ export default function OnboardingVerifyPage() {
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
       },
     });
-    if (error) toast.error(error.message);
+    if (error) toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
     else {
       toast(t("onboarding.verify.resent"));
       setCooldown(RESEND_COOLDOWN_SECONDS);
@@ -129,12 +151,27 @@ export default function OnboardingVerifyPage() {
       </div>
 
       <div style={{ display: "flex", justifyContent: "center" }}>
-        <OtpInput value={code} onChange={handleChange} invalid={invalid} disabled={verifying} />
+        <OtpInput value={code} onChange={handleChange} invalid={invalid} disabled={verifying} autoFocus focusKey={focusKey} />
       </div>
-      {invalid ? (
-        <p className="t-label" style={{ color: "var(--critical)", textAlign: "center" }}>
-          {t("onboarding.verify.invalidCode")}
+      {verifyError === "otpExpired" || verifyError === "invalidCode" || verifyError === "network" ? (
+        <p role="alert" className="t-label" style={{ color: "var(--critical)", textAlign: "center" }}>
+          {t(AUTH_ERROR_MESSAGE_KEY[verifyError])}
         </p>
+      ) : null}
+      {verifyError === "network" ? (
+        // El código sigue cargado: reintentar no gasta otro mail.
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <button
+            type="button"
+            onClick={() => {
+              setVerifyError(null);
+              void verify(code);
+            }}
+            style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 12px", background: "none", border: 0, cursor: "pointer", color: "var(--primary-ink)", fontSize: 14, fontWeight: 600 }}
+          >
+            {t("onboarding.authError.retry")}
+          </button>
+        </div>
       ) : null}
       {verifying ? (
         <div style={{ display: "flex", justifyContent: "center" }}>
