@@ -3,6 +3,19 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import noExcessPrimaryFill from "./eslint-rules/no-excess-primary-fill.mjs";
 
+// C10 — `INVOICE_OP` salta la guarda de movimientos generados por una factura (`transactions-repo.ts`). Importarlo
+// desde una pantalla o un hook anularía la garantía: solo `invoices-repo.ts` (y los tests) lo usan.
+const INVOICE_OP_PATTERN = {
+  group: ["**/transactions-repo"],
+  importNames: ["INVOICE_OP"],
+  message: "INVOICE_OP solo se importa desde src/lib/repos/invoices-repo.ts: salta la guarda de movimientos generados por una factura (C10).",
+};
+
+const DND_KIT_PATTERN = {
+  group: ["@dnd-kit/*", "@dnd-kit"],
+  message: "@dnd-kit solo se importa desde src/features/home/edit/** — ver el comentario sobre lazy-load en HomeBlocksLayout.tsx.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -68,19 +81,19 @@ const eslintConfig = defineConfig([
     // cualquier otro archivo del home (o de cualquier bloque) haría que
     // el bundler lo siga y el chunk termine llegando a mobile igual.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/features/home/edit/**", "**/*.test.{ts,tsx}"],
+    // `invoices-repo.ts` es el único que usa `INVOICE_OP` (y `transactions-repo.ts` lo define): sus
+    // restricciones de abajo no aplican a esos dos archivos.
+    ignores: ["src/features/home/edit/**", "**/*.test.{ts,tsx}", "src/lib/repos/invoices-repo.ts", "src/lib/repos/transactions-repo.ts"],
     rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["@dnd-kit/*", "@dnd-kit"],
-              message: "@dnd-kit solo se importa desde src/features/home/edit/** — ver el comentario sobre lazy-load en HomeBlocksLayout.tsx.",
-            },
-          ],
-        },
-      ],
+      "no-restricted-imports": ["error", { patterns: [DND_KIT_PATTERN, INVOICE_OP_PATTERN] }],
+    },
+  },
+  {
+    // `src/features/home/edit/**` sí importa @dnd-kit, pero `INVOICE_OP` sigue prohibido ahí.
+    files: ["src/features/home/edit/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [INVOICE_OP_PATTERN] }],
     },
   },
   {

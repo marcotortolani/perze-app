@@ -15,6 +15,7 @@ import { useConflicts } from "@/hooks/use-conflicts";
 import { useCategories } from "@/hooks/use-categories";
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useInvalidateAfterTransactionWrite } from "@/hooks/use-transactions";
+import { InvoicingConflictError } from "@/features/invoices/invoice-conflicts";
 import { conflictsRepo } from "@/lib/repos/conflicts-repo";
 import type { ConflictRecordRow } from "@/lib/db/schema";
 import { formatAmountCompact } from "@/lib/money/format";
@@ -77,6 +78,10 @@ export default function SyncPage() {
       invalidateTransactions();
       await refresh();
       toast(t("conflictsPage.resolved"));
+    } catch (e) {
+      // M1/B4 de Facturación: el conflicto se bloquea con un motivo que la persona puede leer.
+      if (e instanceof InvoicingConflictError) toast(t(`invoicing.errors.${e.code}`));
+      else throw e;
     } finally {
       setResolving(null);
     }

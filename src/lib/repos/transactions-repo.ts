@@ -21,6 +21,46 @@ async function enqueueTransaction(op: "insert" | "update" | "delete", row: Trans
   await outbox.enqueue({ table: "transactions", op, entityId: row.id, payload: row, clientRev: row.clientRev });
 }
 
+/**
+ * C10 — flag interno que se saltea la guarda de movimientos generados por una factura. Solo lo usa
+ * `invoicesRepo` (deshacer, anular, rehacer, reescribir la nota). Un símbolo exportado y no un
+ * booleano: ninguna pantalla lo pasa por accidente desde un objeto de datos.
+ */
+export const INVOICE_OP: unique symbol = Symbol("invoice-op");
+
+export interface InvoiceOpOptions {
+  invoiceOp?: typeof INVOICE_OP;
+}
+
+/**
+ * C10 — la pata de una factura no cambia monto, cuenta, fecha ni tipo, ni se borra, por ningún camino
+ * de la app: el cobro es lo que garantiza que cuenta, ingresos y pasivos cuadren. La UI solo captura
+ * este error y muestra el motivo (con link a la factura si el módulo está prendido).
+ */
+export class GeneratedTransactionLockedError extends Error {
+  constructor(
+    readonly transactionId: string,
+    readonly invoiceId: string
+  ) {
+    super(`El movimiento ${transactionId} lo generó la factura ${invoiceId}: se cambia desde la factura.`);
+    this.name = "GeneratedTransactionLockedError";
+  }
+}
+
+/** Campos que una pata de factura no puede cambiar. Categoría, nota, tags y los campos de FX sí. */
+const INVOICE_LOCKED_FIELDS = ["amount", "accountId", "counterAccountId", "occurredAt", "kind", "currencyCode", "counterAmount", "counterCurrencyCode", "counterFxRate", "status", "invoiceId", "invoiceLeg", "deletedAt"] as const;
+
+/**
+ * Guarda única (C10) para `update`, `softDelete` y `restore`. Rige con el módulo prendido o apagado.
+ * Rechaza solo valores que CAMBIAN: un parche completo que repite el monto actual no es un cambio.
+ * No aplica a `adoptServerRow`/`discardLocal` (sync: la verdad la tiene el servidor).
+ */
+function assertNotGenerated(existing: TransactionRow, patch: Partial<TransactionRow> | null, opts: InvoiceOpOptions): void {
+  if (existing.invoiceId === null || opts.invoiceOp === INVOICE_OP) return;
+  const touches = patch === null || INVOICE_LOCKED_FIELDS.some((f) => patch[f] !== undefined && patch[f] !== existing[f]);
+  if (touches) throw new GeneratedTransactionLockedError(existing.id, existing.invoiceId);
+}
+
 export type NewTransactionInput = Omit<
   TransactionRow,
   "id" | "createdAt" | "updatedAt" | "deletedAt" | "clientRev" | "syncState" | "syncError" | "recurringOccurrenceDate" | "tradeId" | "invoiceId" | "invoiceLeg"
@@ -155,13 +195,14 @@ export const transactionsRepo = {
     return row;
   },
 
-  async update(id: string, patch: Partial<TransactionRow>): Promise<TransactionRow> {
+  async update(id: string, patch: Partial<TransactionRow>, opts: InvoiceOpOptions = {}): Promise<TransactionRow> {
     const db = getDb();
     let updated!: TransactionRow;
 
     await db.transaction("rw", db.transactions, db.accounts, db.outbox, async () => {
       const existing = await db.transactions.get(id);
       if (!existing) throw new Error(`Movimiento ${id} no encontrado`);
+      assertNotGenerated(existing, patch, opts);
 
       updated = { ...existing, ...patch, updatedAt: nowIso(), clientRev: existing.clientRev + 1 };
 
@@ -180,12 +221,13 @@ export const transactionsRepo = {
   },
 
   /** Borrado reversible (swipe + "Deshacer" 5s) — nunca un diálogo de confirmación. */
-  async softDelete(id: string): Promise<void> {
+  async softDelete(id: string, opts: InvoiceOpOptions = {}): Promise<void> {
     const db = getDb();
     let updated: TransactionRow | undefined;
     await db.transaction("rw", db.transactions, db.accounts, db.outbox, async () => {
       const existing = await db.transactions.get(id);
       if (!existing || existing.deletedAt !== null) return;
+      assertNotGenerated(existing, null, opts);
 
       const patch = { deletedAt: nowIso(), updatedAt: nowIso(), clientRev: existing.clientRev + 1 };
       await db.transactions.update(id, patch);
@@ -263,12 +305,13 @@ export const transactionsRepo = {
   },
 
   /** Deshacer el borrado — reaplica el efecto original. */
-  async restore(id: string): Promise<void> {
+  async restore(id: string, opts: InvoiceOpOptions = {}): Promise<void> {
     const db = getDb();
     let restored: TransactionRow | undefined;
     await db.transaction("rw", db.transactions, db.accounts, db.outbox, async () => {
       const existing = await db.transactions.get(id);
       if (!existing || existing.deletedAt === null) return;
+      assertNotGenerated(existing, null, opts);
 
       const patch = { deletedAt: null, updatedAt: nowIso(), clientRev: existing.clientRev + 1 };
       await db.transactions.update(id, patch);

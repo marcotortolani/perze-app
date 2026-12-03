@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getDb, resetDbForTests } from "../db/client";
 import type { AccountRow, InvoiceLeg } from "../db/schema";
 import { accountsRepo } from "../repos/accounts-repo";
-import { transactionsRepo, type NewTransactionInput } from "../repos/transactions-repo";
+import { INVOICE_OP, transactionsRepo, type NewTransactionInput } from "../repos/transactions-repo";
 import { transactionTagsRepo } from "../repos/transaction-tags-repo";
 import { DEAD_LETTER_THRESHOLD, outbox } from "./outbox";
 import { drainOutbox } from "./sync-worker";
@@ -282,7 +282,7 @@ describe("sync-worker — Facturación (#066)", () => {
       transactions: [serverLeg(oldLeg.id, "inv-1", "own", own.id)],
     });
     // Deshacer: soft delete local, con su update atrasado (backoff) en el outbox.
-    await transactionsRepo.softDelete(oldLeg.id);
+    await transactionsRepo.softDelete(oldLeg.id, { invoiceOp: INVOICE_OP });
     const pendingDelete = (await outbox.listAll()).find((e) => e.entityId === oldLeg.id)!;
     await outbox.markFailed(pendingDelete.id!, "network error");
     // Volver a cobrar: pata nueva.
@@ -414,7 +414,7 @@ describe("sync-worker — Facturación (#066)", () => {
         invoices: [serverInvoice("inv-1", 1)],
         transactions: [serverLeg(oldLeg.id, "inv-1", "own", own.id)],
       });
-      await transactionsRepo.softDelete(oldLeg.id);
+      await transactionsRepo.softDelete(oldLeg.id, { invoiceOp: INVOICE_OP });
       const del = (await outbox.listAll()).find((e) => e.entityId === oldLeg.id)!;
       await park(del.id!);
       expect((await outbox.listAll()).find((e) => e.id === del.id)?.status).toBe(status);

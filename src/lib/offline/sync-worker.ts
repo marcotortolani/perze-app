@@ -1,3 +1,4 @@
+import { LiabilityAccountOwnershipError, assertLiabilityRowSameHousehold } from "@/features/invoices/liability-accounts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OutboxEntryRow } from "../db/schema";
 import { getDb } from "../db/client";
@@ -105,7 +106,12 @@ async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
           conflictCount++;
           continue;
         }
-        await outbox.markFailed(entry.id!, errorMessage(error));
+        if (error instanceof LiabilityAccountOwnershipError) {
+          // M2 — terminal: reintentar no cambia de quién es esa fila. Queda `dead` con el motivo, visible en Sync.
+          await outbox.markDead(entry.id!, errorMessage(error));
+        } else {
+          await outbox.markFailed(entry.id!, errorMessage(error));
+        }
         failedCount++;
       }
     }
@@ -264,13 +270,13 @@ async function syncOne(
   if (config.conflictSensitive && entry.op === "update") {
     const { data: serverRow, error: fetchError } = await supabase
       .from(config.supabaseTable)
-      .select("*")
+      .select(config.conflictColumns ?? "*")
       .eq("id", entry.entityId)
       .maybeSingle();
     if (fetchError) throw fetchError;
-    const serverRev = (serverRow as Record<string, unknown> | null)?.client_rev as number | undefined;
+    const serverRev = (serverRow as unknown as Record<string, unknown> | null)?.client_rev as number | undefined;
     if (detectRevisionConflict(entry.clientRev, serverRev ?? null)) {
-      throw new SyncConflictError(serverRow as Record<string, unknown>);
+      throw new SyncConflictError(serverRow as unknown as Record<string, unknown>);
     }
   }
 
@@ -322,6 +328,7 @@ async function syncOne(
       await transactionsRepo.discardLocal(entry.entityId);
       return;
     }
+    const isLiabilityInsert = entry.table === "accounts" && payload.kind === "payable";
     if (error && error.code === "23505") {
       // La idempotencia asume que el 23505 es "ya sincronizada por un
       // intento anterior" — pero esa fila tiene que existir de verdad. Sin
@@ -353,13 +360,18 @@ async function syncOne(
               return data;
             })()
           : await (async () => {
-              const { data, error: checkError } = await supabase.from(config.supabaseTable).select("id").eq("id", entry.entityId).maybeSingle();
+              // Un pasivo de Facturación (id v5 predecible) también trae `household_id` para verificar de quién es.
+              const { data, error: checkError } = await supabase.from(config.supabaseTable).select(isLiabilityInsert ? "id, household_id, kind, currency_code" : "id").eq("id", entry.entityId).maybeSingle();
               if (checkError) throw checkError;
               return data;
             })();
       if (!serverRow) {
         console.error(`[sync] 23505 en insert de ${entry.table}/${entry.entityId} pero la fila no existe en el servidor — no se descarta`, error);
         throw error;
+      }
+      // #065/#067 — el id v5 de un pasivo es predecible: el 23505 solo es éxito si la fila existente es de ESTE hogar.
+      if (isLiabilityInsert) {
+        assertLiabilityRowSameHousehold(serverRow as { household_id?: unknown; kind?: unknown; currency_code?: unknown }, { householdId: String(payload.householdId), currencyCode: String(payload.currencyCode) }, entry.entityId);
       }
       return;
     }

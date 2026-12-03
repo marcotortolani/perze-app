@@ -3,7 +3,8 @@
 -- (`20261203090000_invoicing.sql`).
 --
 -- Se corre con `supabase db query --linked -f` (no `supabase test db`: sin Docker), DESPUÉS de
--- aplicar la migración, y lo corre Marco: pega contra la única base. Todo corre dentro de una
+-- aplicar la migración y la de endurecimiento (`20261204090000_invoicing_hardening.sql`: los pasivos
+-- `payable` de abajo usan el id v5), y lo corre Marco: pega contra la única base. Todo corre dentro de una
 -- transacción que se revierte al final.
 BEGIN;
 SELECT tests.reset_log();
@@ -29,7 +30,8 @@ VALUES (tests.get('d_household_id'), tests.get('a_profile_id'), 'member', 'activ
 -- Fixtures de A: cuenta, pasivo, tag, socio.
 SELECT tests.stash('a_account_id', gen_random_uuid());
 SELECT tests.stash('a_account2_id', gen_random_uuid());
-SELECT tests.stash('a_payable_id', gen_random_uuid());
+-- El pasivo de impuestos tiene id determinista (`20261204090000_invoicing_hardening.sql`, D2).
+SELECT tests.stash('a_payable_id', public.perze_uuid_v5('invoice-tax:' || tests.get('a_household_id') || ':ARS'));
 INSERT INTO public.accounts (id, household_id, owner_id, name, kind, currency_code, created_by) VALUES
   (tests.get('a_account_id'), tests.get('a_household_id'), tests.get('a_profile_id'), 'Cobro A', 'checking', 'ARS', tests.get('a_profile_id')),
   (tests.get('a_account2_id'), tests.get('a_household_id'), tests.get('a_profile_id'), 'Cobro A2', 'checking', 'ARS', tests.get('a_profile_id'));
@@ -404,7 +406,7 @@ SELECT tests.log(is(
 -- 6. Purga de un hogar con facturas (todos los pasos, en orden)
 -- ---------------------------------------------------------------------------
 SELECT tests.stash('p_account_id', gen_random_uuid());
-SELECT tests.stash('p_payable_id', gen_random_uuid());
+SELECT tests.stash('p_payable_id', public.perze_uuid_v5('invoice-tax:' || tests.get('p_household_id') || ':ARS'));
 INSERT INTO public.accounts (id, household_id, owner_id, name, kind, currency_code, created_by) VALUES
   (tests.get('p_account_id'), tests.get('p_household_id'), tests.get('p_profile_id'), 'Cobro P', 'checking', 'ARS', tests.get('p_profile_id')),
   (tests.get('p_payable_id'), tests.get('p_household_id'), tests.get('p_profile_id'), 'Impuesto P', 'payable', 'ARS', tests.get('p_profile_id'));

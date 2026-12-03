@@ -14,6 +14,7 @@
  */
 
 import { formatRate } from "../fx/rate";
+import { INVOICES_COLUMNS, INVOICE_PARTNERS_COLUMNS } from "./sync-columns";
 
 export type SyncOp = "insert" | "update" | "delete";
 
@@ -36,6 +37,12 @@ export interface SyncTableConfig {
    * segundo miembro puede editar de verdad — por ahora, `transactions`.
    */
   conflictSensitive?: boolean;
+  /**
+   * Columnas del `select` que trae la fila del servidor para detectar un conflicto. Sin esto es `*`, y
+   * los `bigint` llegan como números JSON: los mappers de `hydrate.ts` esperan `::text` y los montos
+   * grandes perderían precisión. Obligatorio en las tablas con montos (Facturación).
+   */
+  conflictColumns?: string;
 }
 
 function bigintToString(value: unknown): string | null {
@@ -293,6 +300,7 @@ export const SYNC_TABLES: Record<string, SyncTableConfig> = {
     supabaseTable: "invoice_partners",
     deletedAtColumn: "deleted_at",
     conflictSensitive: true,
+    conflictColumns: INVOICE_PARTNERS_COLUMNS,
     toRow: (p) => ({
       id: p.id,
       household_id: p.householdId,
@@ -311,6 +319,7 @@ export const SYNC_TABLES: Record<string, SyncTableConfig> = {
     supabaseTable: "invoices",
     deletedAtColumn: "deleted_at",
     conflictSensitive: true,
+    conflictColumns: INVOICES_COLUMNS,
     toRow: (p) => ({
       id: p.id,
       household_id: p.householdId,

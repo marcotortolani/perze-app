@@ -34,9 +34,13 @@ export const tagsRepo = {
 
   async remove(id: string): Promise<void> {
     const db = getDb();
-    await db.transaction("rw", db.tags, db.outbox, async () => {
+    await db.transaction("rw", db.tags, db.invoices, db.outbox, async () => {
       const existing = await db.tags.get(id);
       await db.tags.delete(id);
+      // C08 — en el servidor la FK `invoices.client_tag_id ON DELETE SET NULL` limpia el cliente. Acá se
+      // replica en local SIN encolar ni tocar `clientRev`: no es una edición del usuario, y el pull
+      // trae la fila ya limpia. La factura sigue emitida/cobrada y la UI muestra "Sin cliente".
+      await db.invoices.filter((i) => i.clientTagId === id).modify({ clientTagId: null });
       // tags no tiene deleted_at (no lleva significado financiero): el
       // worker traduce este "delete" a un DELETE real contra Supabase.
       await outbox.enqueue({ table: "tags", op: "delete", entityId: id, payload: {}, clientRev: (existing?.clientRev ?? 0) + 1 });

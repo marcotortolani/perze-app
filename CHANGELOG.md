@@ -6,6 +6,84 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.54.0] — 2026-12-03
+
+### Facturación: cálculos, cobro, pasivos y guarda de movimientos generados (#067, E7-2b)
+
+Lógica y repos, sin pantallas (E7-3 en adelante): sin `CHANGELOG-PUBLIC`.
+
+- **`invoice-math.ts`** (`features/invoices`, puro, `bigint`): impuesto half-even en bps, `total = neto +
+  impuesto` exacto, impuesto corregido a mano (`tax_overridden`) que se descarta al cambiar neto o tasa
+  (`applyTaxChange` avisa cuándo), parte del socio half-even con `propio + socio = neto` (puede dar 0, C04),
+  presets 22 / 10 / 0 y tasas a medida reutilizables, y completitud (`missingForIssue`): un borrador vale con
+  número, cliente o neto (decisión de Marco).
+- **`liability-accounts.ts`**: ids UUID v5 de los pasivos (`invoice-tax:{hogar}:{moneda}` /
+  `invoice-partner:{socio}:{moneda}`) con el namespace `PERZE_UUID_NAMESPACE` (constante nueva, fija) y
+  `ensureLiabilityAccount`: crea, desarchiva o restaura, nunca un `add` a ciegas (C07).
+  `assertLiabilityRowSameHousehold` cierra el pendiente de seguridad de #065 y `sync-worker` lo aplica tras un
+  23505 de una cuenta `payable`.
+- **`collection.ts`**: `buildCollection` arma las patas (ingreso propio + transferencias desde cada pasivo,
+  `structural` en `classifyCashFlow`), con el mismo rate congelado y `pending` sin cotización; `diffLegs` compara
+  lo esperado con lo vivo.
+- **`invoicesRepo`** (nuevo): alta/edición/borrado/lista con la cuenta compartida y la moneda de la cuenta
+  validadas como la base; `collect` en UNA transacción Dexie con el outbox; `undoCollect` valida ANTES de
+  escribir (autor u owner/admin, C11 opción A) y lanza `UndoCollectNotAllowedError`; anular y deshacer la
+  anulación; `checkLegs` + `redoCollect`; cambiar el número de una cobrada reescribe la nota de las patas (C19);
+  `hasInvoicesForAccount` para que #069 bloquee pasar a privada una cuenta con facturas.
+- **`invoicePartnersRepo`** (nuevo): CRUD sin borrado; archivar con saldo distinto de 0 en algún pasivo
+  se bloquea, con saldo 0 archiva al socio y sus pasivos.
+- **`accountsRepo`**: `create` con `id` opcional, `restore`, y guarda de las cuentas `payable` (no se borran,
+  se archivan solo con saldo 0): `PayableAccountProtectedError`.
+- **`transactionsRepo` (C10)**: guarda única en `update`, `softDelete` y `restore` para filas con `invoiceId`
+  (rechaza monto, cuenta, contracuenta, fecha, tipo, moneda y borrado; permite categoría, nota y tags), con el
+  flag `INVOICE_OP` solo para `invoicesRepo`. Error tipado `GeneratedTransactionLockedError`. No rige para el
+  sync (`adoptServerRow`, `discardLocal`). Los tests de #066 que simulaban el deshacer con `softDelete` pasan
+  `INVOICE_OP`.
+- **`tagsRepo.remove`**: deja `clientTagId = null` en las facturas locales, sin encolar (C08).
+- **`conflictsRepo`**: `keepLocal`/`keepServer` para `invoices` e `invoice_partners`, y
+  `listInvoicingForHousehold`. La pantalla de Sync todavía no los lista (E7-3/4).
+- **`ensureInvoiceIncomeCategory`**: categoría de ingreso "Facturación" al primer cobro (patrón de "Intereses").
+- **Hooks**: `use-invoices.ts` (keys tipadas) e `invoice-sync-status.ts` (C06: estado de sync de la factura, sus
+  patas y sus pasivos, leído del outbox).
+- **i18n** ES/EN/PT: `invoicing.*` (nombres de categoría y pasivos, nota de las patas y un mensaje por código de
+  error).
+
+#### Ronda 2: correcciones de QA y seguridad, migración de endurecimiento
+
+- **Conflictos de facturas**: el fetch del servidor usa `INVOICES_COLUMNS` / `INVOICE_PARTNERS_COLUMNS`
+  (`conflictColumns` en `sync-config`) y el mapper normaliza montos que lleguen como número; antes
+  `keepServer` rompía con `bigint`. `keepLocal` con el servidor ya cobrado se bloquea
+  (`InvoicingConflictError`) y, si los dos están cobrados, estado, `collected_at`, montos, socio, cuenta y
+  moneda salen del servidor. Se valida que el id y el hogar del conflicto coincidan antes de escribir.
+- **Sync**: `LiabilityAccountOwnershipError` es terminal (`outbox.markDead`, sin reintentos) y el chequeo tras
+  un 23505 exige `kind = 'payable'`, mismo hogar y misma moneda.
+- **`redoCollect`**: valida el permiso ANTES de `prepareCollection` (y de nuevo adentro de la transacción),
+  reusa el FX congelado de las patas viejas y deriva el día con `localDayIso` en vez de cortar el timestamp.
+  La categoría "Facturación" se crea dentro de la transacción del cobro: si falla, no queda. Test de
+  atomicidad con una falla a mitad del cobro.
+- **`ensureLiabilityAccount`** restaura con `accountsRepo.restore`.
+- **`invoice-math`**: bps no enteros o fuera de 0..10000 lanzan `InvalidBpsError`; tests de empates con 825 bps
+  y neto grande. Una factura emitida que queda sin cliente sigue emitida.
+- **Socios**: el error de socio archivado propone desarchivarlo, y archivar un socio con facturas emitidas sin
+  cobrar se bloquea (`partnerHasPendingInvoices`).
+- **ESLint**: `INVOICE_OP` solo se importa desde `invoices-repo.ts` y `transactions-repo.ts` (y tests).
+- **Migración `20261204090000_invoicing_hardening.sql`** (solo triggers, OK de Marco; revisada por seguridad y
+  por el crítico antes de aplicarse):
+  - Factura cobrada: no cambia de estado ni se borra con patas vivas, y no cambia montos, tasa, fechas, socio,
+    cuenta ni moneda.
+  - Pasivos `payable`: solo con su id v5 (`perze_uuid_v5`, con `pgcrypto`) en INSERT y UPDATE de
+    kind/id/moneda/hogar; no dejan de ser `payable`; ningún otro tipo de cuenta puede usar un id v5 (I01).
+  - Patas de factura: inmutables en monto, cuentas, tipo, moneda, contramoneda, estado (`status`, I02) y fecha.
+  - Las consultas previas incluyen la verificación del v5 contra Postgres real. Se documentó que un patch de
+    factura rechazado se reintenta 8 veces y queda `dead`, y cómo se recupera.
+  - pgTAP `37_invoicing_hardening.sql` verifica SQLSTATE y mensaje de cada trigger y cubre el patch de fila
+    completa; `36_invoicing.sql` usa el id v5 en sus pasivos.
+- **Sync (más → sincronización)**: resolver un conflicto de factura bloqueado (`keepLocalBlocked`,
+  `conflictMismatch`) muestra el motivo en un aviso en vez de fallar en silencio. `transactionsRepo` también
+  bloquea `status`, `counterCurrencyCode` y `counterFxRate` de las patas (paridad con el servidor).
+
+---
+
 ## [0.53.0] — 2026-12-03
 
 ### Facturación: tipos, Dexie v14 y sync de facturas y socios (#066, E7-2a)
