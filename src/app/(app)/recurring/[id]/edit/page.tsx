@@ -123,6 +123,8 @@ export default function EditRecurringRulePage({
     household?.id,
     crossCurrencyRule ? ruleCurrency : undefined,
     crossCurrencyRule ? accountEarly.currencyCode : undefined,
+    // #018 — con una cuenta tarjeta, la vista previa usa la tasa de tarjeta del día (la misma que el cron).
+    { scope: accountEarly?.kind === 'credit_card' ? 'credit_card' : undefined },
   )
 
   // Con `cacheComponents: true` (Next 16), `router.back()` no desmonta esta

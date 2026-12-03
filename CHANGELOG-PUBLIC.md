@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.51.1 — 3 de diciembre de 2026
+
+- Si ajustás la cotización de un gasto con tarjeta, esa tasa queda para el resto del día en todos tus dispositivos y solo para tarjetas. Si preferís la cotización normal, tocá "Usar la habitual".
+
 ## 0.51.0 — 3 de diciembre de 2026
 
 - El modo demo ahora funciona completamente en tu dispositivo: no se conecta a ningún servidor mientras probás la app.

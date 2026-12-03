@@ -441,6 +441,8 @@
   "currencySheetSearchPlaceholder": "Search another currency…",
   "changeCurrency": "Change the amount's currency",
   "captureRatePending": "No rate yet: it saves anyway and stays pending",
+  "cardRateForDay": "Card rate for this day",
+  "useMarketRate": "Use the usual rate",
   "captureRateSetManually": "No rate yet — tap to set the exchange rate",
   "editDebit": "How much leaves the account",
   "savedOffline": "Saved on your phone. It'll go out once you're back online.",

@@ -87,7 +87,11 @@ export function ChargeRecurringPreviewSheet({ open, household, rule, targetAccou
   const [debitedExpr, setDebitedExpr] = useState('')
   const [inverted, setInverted] = useState(() => targetAccount.currencyCode === 'USD' && rule.currencyCode !== 'USD')
 
-  const suggestedQuery = useSuggestedFxRate(household.id, rule.currencyCode, targetAccount.currencyCode)
+  // #018 — misma tasa que va a usar `resolveChargeAccount`: con una tarjeta, la de tarjeta del día
+  // (`effectiveRate` entra como `rateOverride` y gana, así que acá se decide la tasa real de "Cargar ahora").
+  const suggestedQuery = useSuggestedFxRate(household.id, rule.currencyCode, targetAccount.currencyCode, {
+    scope: targetAccount.kind === 'credit_card' ? 'credit_card' : undefined,
+  })
   const suggestedRate = suggestedQuery.data?.rate ?? null
   const effectiveRate = rateOverride ?? suggestedRate
 

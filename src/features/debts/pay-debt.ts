@@ -28,6 +28,7 @@ function baseDraft(overrides: Partial<CaptureDraft>): CaptureDraft {
     counterAccountId: null,
     counterFxRateOverride: null,
     captureFxRateOverride: null,
+    captureRateScope: "card",
     amountPinnedTo: "account",
     categoryId: null,
     occurredAt: new Date().toISOString(),

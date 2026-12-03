@@ -478,11 +478,16 @@ fx_overrides (
   rate numeric(24,12) NOT NULL,
   valid_from date NOT NULL,
   valid_to date NULL,                        -- NULL = vigente
+  scope text NOT NULL DEFAULT 'all',         -- 'all' | 'credit_card'
   reason text NULL, created_by uuid, created_at timestamptz default now()
 )
 
 CREATE INDEX ON fx_overrides (household_id, base_currency, quote_currency, valid_from DESC);
 ```
+
+**Alcance (`scope`) y tasa de tarjeta del día.** `'all'` es el override general del hogar (el de `/currencies`). `'credit_card'` es la tasa ajustada en la captura de un gasto o ingreso con una cuenta tarjeta en otra moneda ("dólar tarjeta"): vale **solo para tarjetas**, nunca para otras cuentas, patrimonio ni inversiones, y solo para la primera conversión (moneda tipeada → cuenta), nunca para cuenta → base. Una fila `'credit_card'` es siempre de un día (`CHECK`: `valid_to IS NOT NULL AND valid_to <= valid_from`): `valid_to = valid_from` está vigente y `valid_to = valid_from - 1` está anulada (deshacer el gasto). `rate` va acotado por `CHECK` a `1e-9 ≤ rate ≤ 1e9` (así la inversa `round(1/rate, 12)` entra en `numeric(24,12)` y un valor absurdo no aborta el cron de recurrentes). `scope`, el par, `rate`, `valid_from` y `created_at` son inmutables; `valid_to`, `reason` y `created_by` no.
+
+**Regla de desempate (única, `public.fx_override_rate`).** Para resolver `from → to` en el día `D` con alcance `S`: candidatas del par en **cualquiera de las dos direcciones**, `rate > 0`, vigentes en `D`, con `scope IN ('all', S)`. Orden: alcance específico primero (tarjeta gana a una general aunque ésta sea más nueva), `valid_from DESC`, `created_at DESC`, `id DESC`. La inversa devuelve `1 / rate` a 12 decimales. **Redondeo:** SQL `round()` es half-up y `invertRate` en TS (`lib/fx/rate.ts`) es half-even; solo difieren en un empate EXACTO en el decimal 13 (diferencia de 1 en el 12.º decimal, sin efecto práctico en montos enteros menores), y no hay fixture que lo pise a propósito. La función devuelve **texto** para no perder precisión por PostgREST. La usan el cron de recurrentes, `/api/fx` y el cliente. `created_at` lo decide el reloj del dispositivo que inserta: un celular atrasado unos minutos pierde contra la PC aunque su ajuste sea más nuevo (aceptado). Un trigger `BEFORE INSERT` acota `created_at` a `now()`: un reloj adelantado no gana siempre el desempate (uno atrasado se respeta y pierde).
 
 **Regla de oro:** el cliente **nunca** llama a la API externa. Un Route Handler `/api/fx` (o Edge Function) consulta la tabla; si no hay dato del día, va a la fuente, lo guarda y lo devuelve. Un cron diario precarga los pares que el household usa.
 
@@ -862,7 +867,7 @@ Las que no entran en las dos listas de § 2. La regla: **raíz** lleva `househol
 | `household_invites` | Raíz (Patrón A) | `created_at`, `expires_at`, `revoked_at`, `accepted_by` |
 | `visibility_grants` | Raíz (Patrón A) | `granted_by`, `granted_at`, `revoked_at` — el ciclo entero |
 | `household_fx_preferences` | Raíz (Patrón A), PK compuesta con `household_id` | `created_at`, `updated_at` |
-| `fx_overrides` | Raíz (Patrón A) | `created_by`, `created_at`. `valid_from`/`valid_to` hacen de bitácora inmutable: un cambio crea fila nueva, no pisa la anterior |
+| `fx_overrides` | Raíz (Patrón A) | `created_by`, `created_at`. `valid_from`/`valid_to` hacen de bitácora inmutable: un cambio crea fila nueva, no pisa la anterior. `scope` (`'all'` \| `'credit_card'`): la de tarjeta es de un día (§ 2.6) |
 | `rules` | Raíz (Patrón A) | Las cuatro: las crea y edita el usuario |
 | `insights` | Raíz (Patrón A) | `created_at`, `dismissed_at`. **Sin `created_by`**: las genera el sistema |
 | `audit_log` | Raíz (Patrón A), solo lectura | `at` y `actor_id` son `created_at` y `created_by` con otro nombre. **Sin `updated_at` ni `deleted_at`**: append-only |

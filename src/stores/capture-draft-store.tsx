@@ -36,6 +36,15 @@ export interface CaptureDraft {
    */
   captureFxRateOverride: bigint | null;
   /**
+   * #018 — de dónde sale la tasa sugerida de la conversión de captura con
+   * una cuenta tarjeta. `"card"` (default) usa la tasa de tarjeta del día si
+   * el hogar ya ajustó una; `"market"` ("Usar la habitual") resuelve sin
+   * alcance y vale SOLO para este movimiento: el override del día no se
+   * toca. Se resetea a `"card"` en cada borrador nuevo y al cambiar de
+   * cuenta, moneda o tipo.
+   */
+  captureRateScope: "card" | "market";
+  /**
    * Solo `transfer`. A qué cuenta corresponde la moneda del monto tipeado
    * — `"account"` (origen) es el comportamiento de siempre: se tipea en la
    * moneda de origen y el destino se deriva. `"counterAccount"` (destino)
@@ -96,6 +105,7 @@ function emptyDraft(): CaptureDraft {
     counterAccountId: null,
     counterFxRateOverride: null,
     captureFxRateOverride: null,
+    captureRateScope: "card",
     amountPinnedTo: "account",
     categoryId: null,
     occurredAt: `${todayIso()}T12:00:00.000Z`,
@@ -125,10 +135,12 @@ function createCaptureDraftStateStore(initial?: Partial<CaptureDraft>): StoreApi
         const base = s.parked ?? s.draft;
         return {
           parked: null,
+          // `captureRateScope` vuelve a "card": cambiar de tipo es un movimiento
+          // nuevo a efectos de la tasa (#018), "Usar la habitual" no se arrastra.
           draft:
             kind === "transfer"
-              ? { ...base, kind }
-              : { ...base, kind, counterAccountId: null, counterFxRateOverride: null, amountPinnedTo: "account" },
+              ? { ...base, kind, captureRateScope: "card" }
+              : { ...base, kind, captureRateScope: "card", counterAccountId: null, counterFxRateOverride: null, amountPinnedTo: "account" },
         };
       }),
 

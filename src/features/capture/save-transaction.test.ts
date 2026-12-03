@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/lib/db/client";
 import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { payeesRepo } from "@/lib/repos/payees-repo";
-import { fxRepo } from "@/lib/repos/fx-repo";
-import { rateFromInteger } from "@/lib/fx/rate";
+import { seedManualOverride } from "@/lib/fx/__fixtures__/seed-manual-override";
+import { invertRate, rateFromInteger } from "@/lib/fx/rate";
 import type { HouseholdRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
-import { computeExpenseDebitAmount, hasNonZeroAmount, saveDraftAsTransaction } from "./save-transaction";
+import { computeExpenseDebitAmount, hasNonZeroAmount, saveDraftAsTransaction, saveDraftWithDetails } from "./save-transaction";
 
 describe("hasNonZeroAmount — elegir categoría antes de tipear el monto no debería poder guardar en $0", () => {
   it("expresión vacía no es un monto válido", () => {
@@ -56,6 +56,7 @@ function baseDraft(overrides: Partial<CaptureDraft> = {}): CaptureDraft {
     counterAccountId: null,
     counterFxRateOverride: null,
     captureFxRateOverride: null,
+    captureRateScope: "card",
     amountPinnedTo: "account",
     categoryId: "cat-1",
     occurredAt: "2026-07-27T12:00:00.000Z",
@@ -134,7 +135,7 @@ describe("saveDraftAsTransaction", () => {
       createdBy: "user-1",
     });
 
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "USD", "UYU", rateFromInteger(40));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "USD", "UYU", rateFromInteger(40));
 
     const tx = await saveDraftAsTransaction({ draft: baseDraft({ amountExpression: "10" }), household: HOUSEHOLD_UYU, userId: "user-1", account });
 
@@ -332,7 +333,7 @@ describe("saveDraftAsTransaction — transferencia entre monedas (#020)", () => 
   });
 
   it("con cotización: acredita el monto convertido", async () => {
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", rateFromInteger(1) / 40n);
+    await seedManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", rateFromInteger(1) / 40n);
     const from = await makeAccount("Pesos", "UYU", 100_000n);
     const to = await makeAccount("Dólares", "USD", 0n);
 
@@ -480,7 +481,7 @@ describe("moneda de captura distinta a la de la cuenta", () => {
 
   it("convierte a la moneda de la cuenta y preserva lo tipeado en original_*", async () => {
     const account = await usdAccount();
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", UYU_PER_USD_40);
+    await seedManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", UYU_PER_USD_40);
 
     const tx = await saveDraftAsTransaction({
       draft: baseDraft({ amountExpression: "4200", currency: "UYU" }),
@@ -500,7 +501,7 @@ describe("moneda de captura distinta a la de la cuenta", () => {
 
   it("una tasa tocada a mano le gana a la resuelta", async () => {
     const account = await usdAccount();
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", UYU_PER_USD_40);
+    await seedManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", UYU_PER_USD_40);
 
     const tx = await saveDraftAsTransaction({
       draft: baseDraft({ amountExpression: "4200", currency: "UYU", captureFxRateOverride: UYU_PER_USD_50 }),
@@ -564,5 +565,87 @@ describe("computeExpenseDebitAmount", () => {
 
   it("sin rate devuelve null en vez de un numero comparable con el saldo", () => {
     expect(computeExpenseDebitAmount(baseDraft({ amountExpression: "4200", currency: "UYU" }), account, null, "es-UY")).toBeNull();
+  });
+});
+
+describe("saveDraftAsTransaction — tasa de tarjeta del día (#018)", () => {
+  // UYU tipeado en una tarjeta USD, hogar en UYU. Tarjeta del día: 1 USD = 42 UYU;
+  // habitual (override general del hogar): 1 USD = 40 UYU.
+  const DAY = "2026-07-27";
+  const CARD_UYU_TO_USD = invertRate(rateFromInteger(42));
+  const GENERAL_UYU_TO_USD = rateFromInteger(1) / 40n;
+  const GENERAL_USD_TO_UYU = rateFromInteger(40);
+
+  beforeEach(() => {
+    resetDbForTests(`perze-test-save-card-${crypto.randomUUID()}`);
+  });
+
+  afterEach(async () => {
+    await getDb().delete();
+  });
+
+  async function usdAccountOfKind(kind: "credit_card" | "savings") {
+    return accountsRepo.create({
+      householdId: HOUSEHOLD_UYU.id, ownerId: "user-1", name: "Cuenta USD", kind, institutionId: null, countryCode: "UY",
+      currencyCode: "USD", openingBalance: 0n, openingDate: "2026-07-01", creditLimit: null, statementDay: null, dueDay: null,
+      interestRate: null, termMonths: null, includeInNetWorth: true, visibility: "household", color: null, icon: null,
+      archivedAt: null, createdBy: "user-1",
+    });
+  }
+
+  async function seed() {
+    await seedManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", GENERAL_UYU_TO_USD);
+    await seedManualOverride(HOUSEHOLD_UYU.id, "USD", "UYU", GENERAL_USD_TO_UYU);
+    await getDb().fxCardOverrides.put({
+      id: "card-1", householdId: HOUSEHOLD_UYU.id, base: "USD", quote: "UYU", day: DAY, rate: rateFromInteger(42),
+      createdAt: "2026-07-27T10:00:00.000Z", voided: false,
+    });
+  }
+
+  it("tarjeta USD, tipeado UYU, override del día: originalRate = tarjeta y fxRate (cuenta -> base) = general", async () => {
+    const account = await usdAccountOfKind("credit_card");
+    await seed();
+
+    const { transaction: tx, resolvedCaptureRate } = await saveDraftWithDetails({
+      draft: baseDraft({ amountExpression: "1000", currency: "UYU" }), household: HOUSEHOLD_UYU, userId: "user-1", account,
+    });
+
+    expect(tx.originalRate).toBe(CARD_UYU_TO_USD);
+    expect(resolvedCaptureRate).toBe(CARD_UYU_TO_USD);
+    expect(tx.fxRate).toBe(GENERAL_USD_TO_UYU); // la tasa de tarjeta nunca entra en la 2ª conversión
+  });
+
+  it("captureRateScope 'market': usa la habitual y no toca el override", async () => {
+    const account = await usdAccountOfKind("credit_card");
+    await seed();
+
+    const tx = await saveDraftAsTransaction({
+      draft: baseDraft({ amountExpression: "1000", currency: "UYU", captureRateScope: "market" }), household: HOUSEHOLD_UYU, userId: "user-1", account,
+    });
+
+    expect(tx.originalRate).toBe(GENERAL_UYU_TO_USD);
+    expect((await getDb().fxCardOverrides.toArray())).toHaveLength(1);
+  });
+
+  it("cuenta que no es tarjeta: ignora la tasa de tarjeta", async () => {
+    const account = await usdAccountOfKind("savings");
+    await seed();
+
+    const tx = await saveDraftAsTransaction({
+      draft: baseDraft({ amountExpression: "1000", currency: "UYU" }), household: HOUSEHOLD_UYU, userId: "user-1", account,
+    });
+
+    expect(tx.originalRate).toBe(GENERAL_UYU_TO_USD);
+  });
+
+  it("otra fecha: no aplica la tasa de otro día", async () => {
+    const account = await usdAccountOfKind("credit_card");
+    await seed();
+
+    const tx = await saveDraftAsTransaction({
+      draft: baseDraft({ amountExpression: "1000", currency: "UYU", occurredAt: "2026-07-28T12:00:00.000Z" }), household: HOUSEHOLD_UYU, userId: "user-1", account,
+    });
+
+    expect(tx.originalRate).toBe(GENERAL_UYU_TO_USD);
   });
 });

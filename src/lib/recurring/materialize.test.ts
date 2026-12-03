@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/lib/db/client";
 import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { recurringRulesRepo } from "@/lib/repos/recurring-rules-repo";
-import { fxRepo } from "@/lib/repos/fx-repo";
+import { seedManualOverride } from "@/lib/fx/__fixtures__/seed-manual-override";
 import { RATE_SCALE, rateFromAmounts, rateFromInteger } from "@/lib/fx/rate";
 import { money } from "@/lib/money/money";
 import type { AccountRow, HouseholdRow, RecurringRuleRow } from "@/lib/db/schema";
@@ -122,7 +122,7 @@ describe("resolveChargeAccount — a dónde postea 'Cargar ahora'", () => {
     const primary = await makeAccount({ currencyCode: "UYU", openingBalance: 0n });
     const fallback = await makeAccount({ currencyCode: "USD", openingBalance: 100_000n });
     const rule = makeRule({ accountId: primary.id, fallbackAccountId: fallback.id, currencyCode: "UYU", expectedAmount: 40_000n });
-    await fxRepo.setManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // 1 UYU = 0.025 USD
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // 1 UYU = 0.025 USD
 
     const result = await resolveChargeAccount(HOUSEHOLD.id, rule, primary, fallback, "2026-08-08");
 
@@ -130,6 +130,23 @@ describe("resolveChargeAccount — a dónde postea 'Cargar ahora'", () => {
     expect(result.usedFallback).toBe(true);
     expect(result.amount.amount).toBe(1000n); // UYU 400,00 * 0,025 = USD 10,00 (1.000 unidades mínimas, 2 decimales)
     expect(result.original).toEqual({ originalAmount: 40_000n, originalCurrency: "UYU", originalRate: rateFromInteger(1) / 40n });
+  });
+
+  it("#018 — cuenta tarjeta: la primera conversión usa la tasa de tarjeta del día; una caja de ahorro, no", async () => {
+    const card = await makeAccount({ kind: "credit_card", currencyCode: "USD", openingBalance: 0n });
+    const savings = await makeAccount({ kind: "savings", currencyCode: "USD", openingBalance: 0n });
+    const rule = makeRule({ accountId: card.id, currencyCode: "UYU", expectedAmount: 40_000n });
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // general: 1 USD = 40 UYU
+    await getDb().fxCardOverrides.put({
+      id: "card-1", householdId: HOUSEHOLD.id, base: "USD", quote: "UYU", day: "2026-08-08", rate: rateFromInteger(50),
+      createdAt: "2026-08-08T10:00:00.000Z", voided: false,
+    });
+
+    const onCard = await convertRuleAmountToAccount(HOUSEHOLD.id, rule, card, "2026-08-08");
+    const onSavings = await convertRuleAmountToAccount(HOUSEHOLD.id, rule, savings, "2026-08-08");
+
+    expect(onCard.original?.originalRate).toBe(rateFromInteger(1) / 50n); // 1 USD = 50 UYU (tarjeta)
+    expect(onSavings.original?.originalRate).toBe(rateFromInteger(1) / 40n);
   });
 
   it("otra moneda, principal sin fondos, sin cotización: se queda en la principal y avisa", async () => {
@@ -159,7 +176,7 @@ describe("resolveChargeAccount — a dónde postea 'Cargar ahora'", () => {
     const primary = await makeAccount({ currencyCode: "UYU", openingBalance: 0n });
     const fallback = await makeAccount({ currencyCode: "USD", openingBalance: 100_000n });
     const rule = makeRule({ accountId: primary.id, fallbackAccountId: fallback.id, currencyCode: "UYU", expectedAmount: 40_000n });
-    await fxRepo.setManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // sugerida: 1 UYU = 0,025 USD
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // sugerida: 1 UYU = 0,025 USD
     const userOverride = rateFromInteger(1) / 39n + 1n; // valor distinto, "lo que dio el banco de verdad"
 
     const result = await resolveChargeAccount(HOUSEHOLD.id, rule, primary, fallback, "2026-08-08", userOverride);
@@ -187,7 +204,7 @@ describe("resolveChargeAccount — a dónde postea 'Cargar ahora'", () => {
   it("regla en otra moneda que la PRINCIPAL, sin respaldo, con cotización: convierte y guarda el original — caso nuevo (alquiler en UYU pagado desde cuenta USD)", async () => {
     const primary = await makeAccount({ currencyCode: "USD", openingBalance: 1_000_000n });
     const rule = makeRule({ accountId: primary.id, fallbackAccountId: null, currencyCode: "UYU", expectedAmount: 40_000n });
-    await fxRepo.setManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // 1 UYU = 0,025 USD
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n); // 1 UYU = 0,025 USD
 
     const result = await resolveChargeAccount(HOUSEHOLD.id, rule, primary, null, "2026-08-08");
 
@@ -225,7 +242,7 @@ describe("resolveChargeAccount — a dónde postea 'Cargar ahora'", () => {
     const primary = await makeAccount({ currencyCode: "USD", openingBalance: 0n });
     const fallback = await makeAccount({ currencyCode: "UYU", openingBalance: 1_000_000n });
     const rule = makeRule({ accountId: primary.id, fallbackAccountId: fallback.id, currencyCode: "UYU", expectedAmount: 40_000n });
-    await fxRepo.setManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n);
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n);
 
     const result = await resolveChargeAccount(HOUSEHOLD.id, rule, primary, fallback, "2026-08-08");
 
@@ -328,7 +345,7 @@ describe("needsChargePreview — cuándo mostrar la preview editable antes de ca
     const withoutRate = await resolveChargeAccount(HOUSEHOLD.id, rule, primary, fallback, "2026-08-08");
     expect(withoutRate.fallbackSkippedNoRate).toBe(true);
 
-    await fxRepo.setManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n);
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n);
     const withRate = await resolveChargeAccount(HOUSEHOLD.id, rule, primary, fallback, "2026-08-08");
     expect(withRate.usedFallback).toBe(true);
     expect(withRate.original).not.toBeNull();
@@ -421,7 +438,7 @@ describe("chargeRecurringNow — integración con el respaldo", () => {
       endDate: null,
       createdBy: "user-1",
     });
-    await fxRepo.setManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n);
+    await seedManualOverride(HOUSEHOLD.id, "UYU", "USD", rateFromInteger(1) / 40n);
 
     const created = await materializeDueRecurring(HOUSEHOLD, "user-1", "2026-08-08");
 

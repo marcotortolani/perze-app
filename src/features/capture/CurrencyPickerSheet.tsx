@@ -23,6 +23,13 @@ export interface CurrencyPickerSheetProps {
   /** `""` = misma que la cuenta (sin conversión de captura). */
   value: string;
   onChange: (currency: string) => void;
+  /**
+   * #018 (C07) — fecha del movimiento y alcance con que el paso de monto
+   * resuelve la tasa. Con una cuenta tarjeta, el selector muestra la MISMA
+   * tasa que ve el usuario un toque después (la de tarjeta del día si la hay).
+   */
+  rateDate?: string | undefined;
+  rateScope?: "credit_card" | undefined;
 }
 
 /**
@@ -49,7 +56,7 @@ export interface CurrencyPickerSheetProps {
  * bandera es del país, no de la moneda, y se rompe sola con el dólar o el
  * euro.
  */
-export function CurrencyPickerSheet({ open, onClose, householdId, baseCurrency, accounts, transactions, accountCurrency, value, onChange }: CurrencyPickerSheetProps) {
+export function CurrencyPickerSheet({ open, onClose, householdId, baseCurrency, accounts, transactions, accountCurrency, value, onChange, rateDate, rateScope }: CurrencyPickerSheetProps) {
   const t = useTranslations();
   const locale = useLocale();
   const [query, setQuery] = useState("");
@@ -110,6 +117,8 @@ export function CurrencyPickerSheet({ open, onClose, householdId, baseCurrency, 
                   householdId={householdId}
                   selected={selected === code}
                   onClick={() => pick(code)}
+                  rateDate={rateDate}
+                  rateScope={rateScope}
                 />
               ))}
             </>
@@ -139,15 +148,19 @@ function TrackedCurrencyRow({
   householdId,
   selected,
   onClick,
+  rateDate,
+  rateScope,
 }: {
   code: string;
   quote: string | undefined;
   householdId: string | undefined;
   selected: boolean;
   onClick: () => void;
+  rateDate: string | undefined;
+  rateScope: "credit_card" | undefined;
 }) {
   const t = useTranslations();
-  const rate = useSuggestedFxRate(householdId, code, quote);
+  const rate = useSuggestedFxRate(householdId, code, quote, { date: rateDate, scope: rateScope });
   // Ancla en la moneda que vale más, no siempre en `code` — "1 ARS =
   // 0,000643 USD" es ilegible; "1 USD = 1547,70 ARS" se lee al toque.
   // `shouldInvertRateForDisplay` (`lib/fx/rate.ts`) decide con el valor

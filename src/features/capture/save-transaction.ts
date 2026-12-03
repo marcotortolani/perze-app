@@ -10,6 +10,7 @@ import { transactionTagsRepo } from "@/lib/repos/transaction-tags-repo";
 import { categorizationRulesRepo } from "@/lib/repos/categorization-rules-repo";
 import { evaluateCategorizationRules } from "@/lib/analytics/categorization-rules";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
+import { captureScopeFor } from "./card-rate-override";
 import { resolvePayeeId } from "./resolve-payee";
 
 export interface ResolvedFx {
@@ -196,7 +197,23 @@ export function computeExpenseDebitAmount(
  * no hay tipo de cambio, el movimiento se guarda igual, sin conversión
  * (`needs_fx`), nunca se bloquea.
  */
-export async function saveDraftAsTransaction({ draft, household, userId, account, counterAccount, numberLocale = "es-UY" }: SaveDraftParams): Promise<TransactionRow> {
+export async function saveDraftAsTransaction(params: SaveDraftParams): Promise<TransactionRow> {
+  return (await saveDraftWithDetails(params)).transaction;
+}
+
+export interface SavedDraft {
+  transaction: TransactionRow;
+  /**
+   * #018 — el rate que la cadena resolvió para la primera conversión (moneda
+   * tipeada → cuenta), SIN el ajuste manual del usuario, con el alcance del
+   * borrador. `null` si no hubo conversión o no había cotización. Sirve para
+   * decidir si el ajuste difiere de lo sugerido (`cardOverrideFromSave`).
+   */
+  resolvedCaptureRate: bigint | null;
+}
+
+/** Igual que `saveDraftAsTransaction`, pero devuelve además el rate de captura resuelto (ver `SavedDraft`). */
+export async function saveDraftWithDetails({ draft, household, userId, account, counterAccount, numberLocale = "es-UY" }: SaveDraftParams): Promise<SavedDraft> {
   const date = draft.occurredAt.slice(0, 10);
   // "Pagar tarjeta" y flujos parecidos: el monto tipeado es un dato fijo
   // del lado del DESTINO (`counterAccount`), no del origen — se resuelve
@@ -215,6 +232,7 @@ export async function saveDraftAsTransaction({ draft, household, userId, account
   // derivarla de `amount` (que es al revés de lo normal en este caso).
   let pinnedCounterAmount: bigint | null = null;
   let pinnedCounterFxRate: bigint | null = null;
+  let resolvedCaptureRate: bigint | null = null;
 
   if (pinnedToCounter) {
     const counterAmountMoney = evaluateKeypadExpression(draft.amountExpression || "0", counterAccount!.currencyCode, numberLocale);
@@ -249,7 +267,11 @@ export async function saveDraftAsTransaction({ draft, household, userId, account
         base: capturedCurrency,
         quote: account.currencyCode,
         date,
+        // #018 — solo la primera conversión de una cuenta tarjeta mira la
+        // tasa de tarjeta del día, y solo si el usuario no pidió "la habitual".
+        ...(captureScopeFor(account, draft) ? { scope: "credit_card" as const } : {}),
       });
+      resolvedCaptureRate = captureResolution.rate;
       // Un rate tocado a mano en la captura gana sobre el resuelto, igual
       // que `counterFxRateOverride` en la transferencia. Y gana INCLUSO si
       // no hubo cotización: si el usuario escribió la tasa (o el monto
@@ -372,7 +394,7 @@ export async function saveDraftAsTransaction({ draft, household, userId, account
       ...fx,
     });
     if (draft.tagIds.length > 0) await transactionTagsRepo.setForTransaction(tx.id, draft.tagIds);
-    return tx;
+    return { transaction: tx, resolvedCaptureRate };
   }
 
   const tx = await transactionsRepo.create({
@@ -387,5 +409,5 @@ export async function saveDraftAsTransaction({ draft, household, userId, account
     ...fx,
   });
   if (draft.tagIds.length > 0) await transactionTagsRepo.setForTransaction(tx.id, draft.tagIds);
-  return tx;
+  return { transaction: tx, resolvedCaptureRate };
 }

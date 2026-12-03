@@ -20,6 +20,9 @@ import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { usePinUnlocked } from "@/components/pin-gate";
 import { VISUALLY_HIDDEN_STYLE } from "@/design-system/money/KeypadKey";
 import { FundsShortfallNotice } from "./FundsShortfallNotice";
+import { CardRateNotice } from "./CardRateNotice";
+import { captureScopeFor, shouldShowCardRateNotice } from "./card-rate-override";
+import { useCardOverridesSync } from "./use-card-overrides-sync";
 import { computeFundsShortfall, pickAlternativeAccount } from "./insufficient-funds";
 import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 
@@ -61,6 +64,8 @@ export interface AmountStepProps {
   onCounterFxRateChange: (rate: bigint) => void;
   /** Override de la conversión de CAPTURA (moneda tipeada → moneda de la cuenta). */
   onCaptureFxRateChange: (rate: bigint) => void;
+  /** #018 — "Usar la habitual": la conversión de captura de ESTE movimiento ignora la tasa de tarjeta del día. */
+  onUseMarketRate: () => void;
   onOpenCurrencyPicker: () => void;
   onKindChange: (kind: CaptureKind) => void;
   onAmountKey: (key: string) => void;
@@ -138,6 +143,7 @@ export function AmountStep({
   transactions,
   onCounterFxRateChange,
   onCaptureFxRateChange,
+  onUseMarketRate,
   onOpenCurrencyPicker,
   onKindChange,
   onAmountKey,
@@ -221,7 +227,9 @@ export function AmountStep({
   // cualquier otra conversión — mostrado y ajustable, no resuelto en
   // silencio como pasaba hasta ahora en este paso.
   const crossCurrencyTransfer = isTransfer && !!account && !!counterAccount && account.currencyCode !== counterAccount.currencyCode;
-  const suggestedRate = useSuggestedFxRate(householdId, account?.currencyCode, counterAccount?.currencyCode);
+  // #018 — siempre con la fecha del borrador (el override de un día no rige en otro).
+  const rateDate = draft.occurredAt.slice(0, 10);
+  const suggestedRate = useSuggestedFxRate(householdId, account?.currencyCode, counterAccount?.currencyCode, { date: rateDate });
   // El rate interno siempre es "unidades de destino por 1 de origen"
   // (`convert(monto_en_origen, destino, rate)`) — para un par USD/ARS eso
   // da "1 ARS = 0,00066 USD", ilegible. Se ancla en la moneda que vale más
@@ -252,7 +260,19 @@ export function AmountStep({
   // otra distinta de la de la transferencia. Solo existe cuando se tipeó en
   // una moneda que no es la de la cuenta.
   const capturedCrossCurrency = !isTransfer && !!account && currency !== account.currencyCode;
-  const captureRate = useSuggestedFxRate(householdId, capturedCrossCurrency ? currency : undefined, capturedCrossCurrency ? account.currencyCode : undefined);
+  const captureRate = useSuggestedFxRate(householdId, capturedCrossCurrency ? currency : undefined, capturedCrossCurrency ? account.currencyCode : undefined, {
+    date: rateDate,
+    scope: captureScopeFor(account, draft),
+  });
+  useCardOverridesSync({ householdId, enabled: capturedCrossCurrency && account?.kind === "credit_card", day: rateDate, rateTouched: draft.captureFxRateOverride !== null });
+  // El aviso aparece mientras la tasa mostrada es la de tarjeta del día (la sugerida, o la ya
+  // preseleccionada al editar un movimiento) — no si el usuario escribió otra a mano.
+  const showCardRateNotice = shouldShowCardRateNotice({
+    capturedCrossCurrency,
+    overrideScope: captureRate.data?.overrideScope,
+    suggestedRate: captureRate.data?.rate,
+    captureFxRateOverride: draft.captureFxRateOverride,
+  });
   // El rate efectivo: lo que el usuario tocó gana sobre lo resuelto.
   const effectiveCaptureRate = draft.captureFxRateOverride ?? captureRate.data?.rate ?? null;
   // Cuánto se debita de la cuenta. Es lo que hoy el usuario tiene que ir a
@@ -374,7 +394,7 @@ export function AmountStep({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: noticeVisible ? 6 : 20, flex: 1 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: noticeVisible || showCardRateNotice ? 6 : 20, flex: 1 }}>
       <SegmentedControl options={KIND_OPTIONS} value={draft.kind} onChange={(id) => onKindChange(id as CaptureKind)} />
 
       <div style={{ textAlign: "center", display: "flex", justifyContent: "center" }}>
@@ -460,6 +480,10 @@ export function AmountStep({
       <span role="status" aria-live="polite" style={VISUALLY_HIDDEN_STYLE}>
         {announcement}
       </span>
+
+      {/* #018 — nunca coincide con el aviso de saldo insuficiente: ese se excluye para tarjetas
+          (LIABILITY_ACCOUNT_KINDS) y este solo existe con una cuenta `credit_card`. */}
+      {showCardRateNotice ? <CardRateNotice onUseMarketRate={onUseMarketRate} /> : null}
 
       {parkedAmountLabel && account ? (
         // Sin `t-caption`: esa clase va en mayúsculas y esto es una frase.
