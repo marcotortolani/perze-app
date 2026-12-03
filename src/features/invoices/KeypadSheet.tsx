@@ -38,8 +38,8 @@ export function KeypadSheet({ open, title, onClose, hero, caption, error, above,
         {above}
         <div className="flex flex-col items-center gap-1 text-center">
           {hero}
-          {caption ? <div className="t-label text-text-muted">{caption}</div> : null}
-          {error ? <div className="t-label text-text-secondary">{error}</div> : null}
+          {caption ? <div role="status" className="t-label text-text-muted">{caption}</div> : null}
+          {error ? <div role="alert" className="t-label text-text-secondary">{error}</div> : null}
         </div>
         <Keypad operators={false} onKey={onKey} onClear={onClear} {...(announceValue !== undefined ? { announceValue } : {})} />
         <div className="flex flex-col gap-2">

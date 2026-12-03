@@ -197,10 +197,10 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
         <div className="flex flex-col gap-4">
           <div className="flex flex-col items-center gap-1 text-center">
             <Amount value={money(amount, currency)} size="hero-xl" showSign={false} polarity="neutral" fit />
-            {issue?.kind !== "exceeds" ? <div className="t-label text-text-muted">{t("invoicing.pay.remaining", { amount: fmt(remaining) })}</div> : null}
-            {issue?.kind === "exceeds" ? <div className="t-label text-text-secondary">{t("invoicing.pay.exceeds", { owed: fmt(issue.owed) })}</div> : null}
+            {issue?.kind !== "exceeds" ? <div role="status" className="t-label text-text-muted">{t("invoicing.pay.remaining", { amount: fmt(remaining) })}</div> : null}
+            {issue?.kind === "exceeds" ? <div role="alert" className="t-label text-text-secondary">{t("invoicing.pay.exceeds", { owed: fmt(issue.owed) })}</div> : null}
           </div>
-          <Keypad operators={false} onKey={pressAmountKey} onClear={() => { setAmountExpr(""); setPristine(false); }} />
+          <Keypad operators={false} announceValue={fmt(amount)} onKey={pressAmountKey} onClear={() => { setAmountExpr(""); setPristine(false); }} />
           <div className="flex flex-col gap-2">
             {issue?.kind === "exceeds" && issue.owed > 0n ? (
               <Button variant="secondary" size="lg" onClick={() => setAmount(issue.owed)}>{t("invoicing.pay.payUpTo", { amount: fmt(issue.owed) })}</Button>
@@ -218,7 +218,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
       <Sheet open title={t("invoicing.pay.rateTitle")} onClose={leaveRate} style={SHEET_STYLE}>
         <div className="flex flex-col gap-4">
           <div className="t-body text-center font-mono text-text-primary">{rateDigits || "0"}</div>
-          <Keypad operators={false} onKey={(key) => setRateDigits((s) => appendKeypadRateDigit(s, key, decimalSeparator))} onClear={() => setRateDigits("")} />
+          <Keypad operators={false} announceValue={rateDigits || "0"} onKey={(key) => setRateDigits((s) => appendKeypadRateDigit(s, key, decimalSeparator))} onClear={() => setRateDigits("")} />
           <Button size="lg" disabled={typedRate === null} onClick={leaveRate}>{t("invoicing.pay.done")}</Button>
         </div>
       </Sheet>
@@ -230,7 +230,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-start gap-1">
           <span className="t-caption text-text-muted">{t("invoicing.pay.amount")}</span>
-          <button type="button" onClick={() => { setPristine(true); setStep("amount"); }} aria-label={t("invoicing.pay.editAmount")} className="min-h-11 max-w-full border-0 bg-transparent p-0 text-text-primary">
+          <button type="button" onClick={() => { setPristine(true); setStep("amount"); }} aria-label={`${t("invoicing.pay.editAmount")}: ${fmt(amount)}`} className="min-h-11 max-w-full border-0 bg-transparent p-0 text-text-primary">
             <Amount value={money(amount, currency)} size="hero" showSign={false} polarity="neutral" fit />
           </button>
           <span className="t-label text-text-muted">{amount > 0n && amount < owed ? t("invoicing.pay.remaining", { amount: fmt(owed - amount) }) : t("invoicing.pay.owes", { amount: fmt(owed) })}</span>
@@ -251,15 +251,15 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
           <ListRow label={t("invoicing.pay.date")} variant="value" value={dateLabel} chevron onClick={() => setStep("date")} />
         </div>
 
-        {issue?.kind === "exceeds" ? <p className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.exceeds", { owed: fmt(issue.owed) })}</p> : null}
-        {issue?.kind === "noRate" && source ? <p className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.noRate", { from: source.currencyCode, to: currency })}</p> : null}
+        {issue?.kind === "exceeds" ? <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.exceeds", { owed: fmt(issue.owed) })}</p> : null}
+        {issue?.kind === "noRate" && source ? <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.noRate", { from: source.currencyCode, to: currency })}</p> : null}
         {issue?.kind === "insufficient" && source ? (
-          <p className="t-label m-0 flex items-start gap-2 text-text-secondary">
+          <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary">
             <Icon name="alert" size={16} />
             {issue.available > 0n ? t("invoicing.pay.insufficient", { account: source.name, balance: fmt(source.currentBalance, source.currencyCode), available: fmt(issue.available) }) : t("invoicing.pay.insufficientNone", { account: source.name })}
           </p>
         ) : null}
-        {!online && canPay ? <p className="t-label m-0 text-text-muted">{t("invoicing.pay.offline")}</p> : null}
+        {!online && canPay ? <p role="status" className="t-label m-0 text-text-muted">{t("invoicing.pay.offline")}</p> : null}
 
         <div className="flex flex-col gap-1">
           {issue === null ? (

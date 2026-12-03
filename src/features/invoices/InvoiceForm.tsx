@@ -177,7 +177,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
             <>
               <div className="flex flex-col items-start gap-1">
                 {label(t("invoicing.form.net"))}
-                <button type="button" onClick={openNet} aria-label={t("invoicing.form.netSheetTitle")} className="min-h-11 max-w-full border-0 bg-transparent p-0">
+                <button type="button" onClick={openNet} aria-label={`${t("invoicing.form.netSheetTitle")}: ${fmt(state.netAmount ?? 0n)}`} className="min-h-11 max-w-full border-0 bg-transparent p-0">
                   <Amount value={money(state.netAmount ?? 0n, currency)} size="hero" showSign={false} polarity="neutral" fit />
                 </button>
                 {state.netAmount === null ? <span className="t-label text-text-muted">{t("invoicing.form.netHint")}</span> : null}

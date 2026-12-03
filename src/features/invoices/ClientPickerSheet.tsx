@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { Input, ListRow, SelectableRow, Sheet } from "@/design-system";
 import { findExistingTagByName } from "@/features/capture/create-tag";
@@ -43,6 +44,8 @@ export function ClientPickerSheet({ open, onClose, tags, selectedId, onSelect, o
     try {
       const created = await onCreate(query.trim());
       choose(created.id);
+    } catch {
+      toast.error(t("invoicing.form.saveFailed"));
     } finally {
       setCreating(false);
     }
@@ -51,7 +54,7 @@ export function ClientPickerSheet({ open, onClose, tags, selectedId, onSelect, o
   return (
     <Sheet open={open} title={t("invoicing.form.rows.clientSheetTitle")} onClose={close} height={520}>
       <div className="flex flex-col gap-3">
-        <Input placeholder={t("invoicing.form.rows.clientSearch")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input label={t("invoicing.form.rows.client")} placeholder={t("invoicing.form.rows.clientSearch")} value={query} onChange={(e) => setQuery(e.target.value)} />
         {canCreate ? <ListRow icon="plus" variant="action" label={t("invoicing.form.rows.clientCreate", { name: query.trim() })} disabled={creating} onClick={() => void create()} /> : null}
         {tags.length === 0 && !canCreate ? <p className="t-body text-text-secondary">{t("invoicing.form.rows.clientEmpty")}</p> : null}
         <div role="radiogroup" aria-label={t("invoicing.form.rows.clientSheetTitle")} className="flex flex-col gap-1">

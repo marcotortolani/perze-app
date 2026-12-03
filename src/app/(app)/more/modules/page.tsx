@@ -11,6 +11,8 @@ import { householdsRepo } from "@/lib/repos/households-repo";
 import { useHouseholdMembers } from "@/hooks/use-household-members";
 import type { EnabledModule } from "@/lib/db/schema";
 import { useInvoiceCount } from "@/features/invoices/account-visibility-guard";
+import { useInvalidateInvoices } from "@/hooks/use-invoices";
+import { ensureDemoDbFlag, isLocalDemoData } from "@/lib/demo/demo-session";
 
 type ListedModule = EnabledModule;
 
@@ -26,6 +28,7 @@ export default function ModulesPage() {
   const { data: transactions } = useTransactions(household?.id);
   const { data: members } = useHouseholdMembers(household?.id);
   const invoiceCount = useInvoiceCount(household?.id);
+  const invalidateInvoices = useInvalidateInvoices(household?.id);
   const [confirmModule, setConfirmModule] = useState<ListedModule | null>(null);
   usePageHeader({ title: t("morePage.modules"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
 
@@ -62,6 +65,26 @@ export default function ModulesPage() {
     const next = on ? [...new Set([...household.enabledModules, module])] : household.enabledModules.filter((m) => m !== module);
     await householdsRepo.update(household.id, { enabledModules: next });
     invalidateHousehold();
+    // Solo en la demo local: los datos de ejemplo de Facturación se siembran al prenderla, una única vez.
+    if (on && module === "invoicing") {
+      await ensureDemoDbFlag();
+      if (isLocalDemoData()) {
+        try {
+          const { seedDemoInvoicing } = await import("@/lib/seed/demo-invoicing");
+          const seeded = await seedDemoInvoicing(household, {
+            incomeCategoryName: t("invoicing.incomeCategoryName"),
+            taxLiabilityName: t("invoicing.taxLiabilityName"),
+            partnerLiabilityName: (name) => t("invoicing.partnerLiabilityName", { name }),
+            legNote: (n) => t("invoicing.legNote", { number: n }),
+          });
+          // El cobro de ejemplo tocó movimientos, cuentas y categorías además de las facturas.
+          if (seeded) invalidateInvoices();
+        } catch (error) {
+          // Los datos de ejemplo son un extra: si fallan, el módulo queda prendido y vacío.
+          console.error("[demo] no se pudieron sembrar las facturas de ejemplo", error);
+        }
+      }
+    }
   };
 
   const handleToggle = (module: ListedModule, on: boolean) => {

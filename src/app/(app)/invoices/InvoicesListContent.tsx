@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Amount, Banner, Button, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, usePageHeader } from "@/design-system";
+import { Amount, Banner, Button, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useInvoicePartners, useInvoiceSyncMap, useInvoices } from "@/hooks/use-invoices";
@@ -98,9 +98,19 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
     const state = syncMap[i.id];
     return state === "syncing" ? `${meta} · ${t("invoicing.list.syncPending")}` : state === "attention" ? `${meta} · ${t("invoicing.list.syncAttention")}` : meta;
   };
+  // M3 — la antigüedad de una pendiente sale por `StatusBadge`: el umbral de escalamiento vive ahí, no acá.
+  const ageBadge = (i: InvoiceRow) => {
+    const days = i.status === "issued" && i.issuedOn ? daysSince(i.issuedOn, today) : 0;
+    return days >= 1 ? (
+      <div className="pb-2 pl-4">
+        <StatusBadge status="neutral" ageDays={days} icon="clock">{t("invoicing.detail.badgePendingAge", { days })}</StatusBadge>
+      </div>
+    ) : null;
+  };
   const row = (i: InvoiceRow, meta: string, value: bigint | null) => (
     <div key={i.id} className={i.id === activeId ? "rounded-card bg-selection-surface" : undefined}>
       <ListRow label={title(i)} meta={withSync(i, meta)} value={amountOf(i, value)} variant="value" chevron onClick={() => open(i.id)} />
+      {ageBadge(i)}
     </div>
   );
 
@@ -111,8 +121,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
   };
   const pendingMeta = (i: InvoiceRow) => {
     const date = i.issuedOn ? dayLabel(i.issuedOn) : "";
-    const days = i.issuedOn ? daysSince(i.issuedOn, today) : 0;
-    return days >= 7 ? t("invoicing.list.pendingAge", { client: clientName(i), date, days }) : t("invoicing.list.pendingMeta", { client: clientName(i), date });
+    return t("invoicing.list.pendingMeta", { client: clientName(i), date });
   };
 
   const collectedShown = showAllCollected ? groups.collected : groups.collected.slice(0, COLLECTED_PREVIEW);
