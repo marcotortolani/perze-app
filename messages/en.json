@@ -2440,6 +2440,8 @@
    "saveDraft": "Save draft",
    "saveInvoice": "Save invoice",
    "saveChanges": "Save changes",
+   "collectedBadge": "Collected on {date}",
+   "undoCollect": "Undo collection",
    "willBeDraft": "Saved as a draft",
    "willBeIssued": "Saved as pending",
    "missingFor": "To issue it you still need: {fields}.",

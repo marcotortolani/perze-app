@@ -143,6 +143,17 @@ export function submitPlan(state: InvoiceFormState, wasIssued = false): SubmitPl
 }
 
 /**
+ * Estado que muestra el resumen. Una factura cobrada ya no se "guarda como" nada: `submitPlan` da borrador por
+ * los datos que faltan en el formulario bloqueado, y decirlo sería falso (#081).
+ */
+export type SummaryStatus = "collected" | "issued" | "draft";
+
+export function summaryStatus(invoiceStatus: InvoiceRow["status"] | undefined, plan: SubmitPlan): SummaryStatus {
+  if (invoiceStatus === "collected") return "collected";
+  return plan.kind === "issued" ? "issued" : "draft";
+}
+
+/**
  * Aviso (no bloquea el guardado): ya existe otra factura viva con el mismo número y el mismo cliente. Sin
  * número o sin cliente no hay con qué comparar. Compara sin distinguir mayúsculas ni acentos.
  */
