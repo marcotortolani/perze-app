@@ -3,7 +3,7 @@ import type { AccountRow, HouseholdRole, HouseholdRow, InvoiceRow, InvoiceStatus
 import { outbox } from "../offline/outbox";
 import { money } from "../money/money";
 import { resolveFxForAccountCurrency, type ResolvedFx } from "@/features/capture/save-transaction";
-import { buildCollection, diffLegs, planLegs, toCollectableInvoice, type CollectableInvoice, type LegDifference, type LiabilityIds } from "@/features/invoices/collection";
+import { buildCollection, describeLegDifferences, diffLegs, planLegs, toCollectableInvoice, type CollectableInvoice, type LegDifference, type LegDifferenceRow, type LiabilityIds } from "@/features/invoices/collection";
 import { InvoiceError, UndoCollectNotAllowedError } from "@/features/invoices/invoice-errors";
 import { ensureInvoiceIncomeCategory } from "@/features/invoices/ensure-invoice-income-category";
 import {
@@ -83,6 +83,8 @@ export interface RedoCollectParams {
 export interface InvoiceLegsCheck {
   consistent: boolean;
   differences: LegDifference[];
+  /** Cada diferencia con el monto esperado y el actual, para el aviso de "Rehacer cobro". */
+  rows: LegDifferenceRow[];
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -463,13 +465,15 @@ export const invoicesRepo = {
   async checkLegs(invoiceId: string): Promise<InvoiceLegsCheck> {
     const invoice = await requireInvoice(invoiceId);
     const collectable = toCollectableInvoice(invoice);
-    if (invoice.status !== "collected" || !collectable || invoice.collectedAt === null) return { consistent: true, differences: [] };
+    if (invoice.status !== "collected" || !collectable || invoice.collectedAt === null) return { consistent: true, differences: [], rows: [] };
     const ids: LiabilityIds = {
       tax: taxLiabilityId(collectable.householdId, collectable.currencyCode),
       partner: collectable.partnerId === null ? null : partnerLiabilityId(collectable.partnerId, collectable.currencyCode),
     };
-    const differences = diffLegs(planLegs(collectable, ids, invoice.collectedAt), await liveLegs(invoiceId));
-    return { consistent: differences.length === 0, differences };
+    const expected = planLegs(collectable, ids, invoice.collectedAt);
+    const live = await liveLegs(invoiceId);
+    const differences = diffLegs(expected, live);
+    return { consistent: differences.length === 0, differences, rows: describeLegDifferences(differences, expected, live) };
   },
 
   /**

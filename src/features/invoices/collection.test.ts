@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { InvoiceRow } from "@/lib/db/schema";
 import type { ResolvedFx } from "@/features/capture/save-transaction";
-import { buildCollection, diffLegs, planLegs, toCollectableInvoice, type CollectableInvoice, type LiabilityIds } from "./collection";
+import { buildCollection, describeLegDifferences, diffLegs, planCollection, planLegs, toCollectableInvoice, type CollectableInvoice, type LiabilityIds } from "./collection";
 
 const invoice: CollectableInvoice = {
   id: "inv-1", householdId: "hh-1", number: "A-1", accountId: "bank", currencyCode: "UYU", clientTagId: "tag-1", partnerId: "p-1",
@@ -95,5 +95,45 @@ describe("diffLegs", () => {
 describe("toCollectableInvoice", () => {
   it("un borrador (campos nulos) no es cobrable", () => {
     expect(toCollectableInvoice({ number: null, accountId: null, currencyCode: null, netAmount: null, taxAmount: null, totalAmount: null, partnerId: null } as unknown as InvoiceRow)).toBeNull();
+  });
+});
+
+describe("planCollection (vista previa de la hoja \"Se cobró\")", () => {
+  it("las patas de la vista previa son las mismas que arma buildCollection", () => {
+    const { legs, summary } = planCollection(invoice, ids, WHEN);
+    const built = buildCollection({ invoice, ids, baseCurrency: "UYU", fx: identityFx, createdBy: "u", occurredAt: WHEN, incomeCategoryId: "cat", note: "x" });
+    expect(built.map((b) => ({ leg: b.leg, kind: b.input.kind, accountId: b.input.accountId, counterAccountId: b.input.counterAccountId, amount: b.input.amount }))).toEqual(
+      legs.map((l) => ({ leg: l.leg, kind: l.kind, accountId: l.accountId, counterAccountId: l.counterAccountId, amount: l.amount }))
+    );
+    expect(summary).toEqual({ accountTotal: 122_000n, own: 50_000n, tax: 22_000n, partner: 50_000n });
+  });
+
+  it("sin impuesto ni socio: solo el ingreso propio, y la cuenta sube el total", () => {
+    const plain = { ...invoice, partnerId: null, partnerAmount: 0n, taxAmount: 0n, totalAmount: 100_000n };
+    expect(planCollection(plain, { tax: "t", partner: null }, WHEN).summary).toEqual({ accountTotal: 100_000n, own: 100_000n, tax: null, partner: null });
+  });
+});
+
+describe("describeLegDifferences (aviso de rehacer)", () => {
+  const expected = planLegs(invoice, ids, WHEN);
+  const live = (leg: "own" | "tax" | "partner", amount: bigint) => ({ invoiceLeg: leg, kind: "transfer" as const, accountId: "x", counterAccountId: null, amount, counterAmount: null, currencyCode: "UYU", occurredAt: WHEN });
+
+  it("monto esperado y actual por cada pata que cambió; nada para las que coinciden", () => {
+    const actual = [
+      { ...live("own", 50_000n), kind: "income" as const, accountId: "bank" },
+      { ...live("tax", 11_000n), accountId: "liab-tax", counterAccountId: "bank", counterAmount: 11_000n },
+    ];
+    const rows = describeLegDifferences(diffLegs(expected, actual), expected, actual);
+    expect(rows).toEqual([
+      { leg: "tax", reason: "changed", expected: 22_000n, actual: 11_000n },
+      { leg: "partner", reason: "missing", expected: 50_000n, actual: null },
+    ]);
+  });
+
+  it("una pata que no corresponde: sin esperado", () => {
+    const solo = planLegs({ ...invoice, taxAmount: 0n, totalAmount: 100_000n }, ids, WHEN);
+    const actual = [live("tax", 5n)];
+    const rows = describeLegDifferences(diffLegs(solo, actual), solo, actual);
+    expect(rows).toContainEqual({ leg: "tax", reason: "unexpected", expected: null, actual: 5n });
   });
 });

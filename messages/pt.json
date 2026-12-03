@@ -2257,6 +2257,17 @@
    "syncPending": "falta sincronizar",
    "syncAttention": "não foi possível sincronizar"
   },
+  "collectSheet": {
+   "title": "Fatura {number} recebida",
+   "whichDay": "Em que dia foi recebida?",
+   "whatHappens": "O que acontece ao receber",
+   "accountAdds": "{account} soma",
+   "own": "Sua receita ({category})",
+   "tax": "Imposto a pagar",
+   "partner": "A pagar a {name}",
+      "partnerUnknown": "A pagar ao sócio",
+   "confirm": "Confirmar"
+  },
   "detail": {
    "back": "Voltar",
    "errorWhat": "Não conseguimos abrir a fatura.",
@@ -2295,7 +2306,6 @@
    "unvoided": "Anulação desfeita.",
    "draftDeleted": "Rascunho apagado.",
    "actionFailed": "Não conseguimos fazer isso. Tente de novo.",
-   "collectDate": "Data do recebimento",
    "collect": "Recebi",
    "collectedToast": "Fatura {number} recebida: {account} soma {amount}.",
    "collectUndone": "Recebimento da fatura {number} desfeito.",
@@ -2304,6 +2314,8 @@
    "redoCollect": "Refazer recebimento",
    "undoBlockedNames": "Somente {names} ou um admin podem desfazer este recebimento. Peça a um deles.",
    "undoBlockedAdmin": "Somente quem recebeu ou um admin podem desfazer este recebimento. Peça a um dos dois.",
+   "legsDiffRow": "Deveria ser {expected} · agora {actual}",
+   "legsDiffNone": "nenhum",
    "legsChangedBadge": "Os lançamentos desta fatura mudaram",
    "legsChangedHint": "Alguém mudou o recebimento fora da fatura. Refazê-lo o deixa como a fatura diz.",
    "badgeCollectedBy": "Recebida em {date} por {name}",

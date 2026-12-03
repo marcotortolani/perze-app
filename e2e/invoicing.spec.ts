@@ -95,6 +95,11 @@ test("facturación en demo: datos de ejemplo, cobro, pago parcial del IVA, desha
   // 3. Se cobró: el IVA a pagar suma el de la factura nueva (4.400 de ejemplo + 220).
   await page.getByRole("button", { name: /^Factura 0003/ }).click();
   await page.getByRole("button", { name: "Se cobró" }).click();
+  // La hoja informa qué pasa en las cuentas (con el IVA de la factura nueva) y "Confirmar" cobra.
+  const sheet = page.getByRole("dialog", { name: /Se cobró la factura 0003/ });
+  await expect(sheet.getByText("IVA a pagar")).toBeVisible();
+  await expect(sheet.getByText("+ $U 220,00", { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Confirmar" }).click();
   await expect(page.getByText(/Factura 0003 cobrada/)).toBeVisible();
   await page.goBack();
 

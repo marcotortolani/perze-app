@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
-import { Amount, Banner, Button, EmptyState, ErrorState, Icon, ListRow, Skeleton, SkeletonRow, StatusBadge } from "@/design-system";
+import { Amount, Banner, Button, EmptyState, ErrorState, Icon, Skeleton, SkeletonRow, StatusBadge } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
@@ -24,7 +24,9 @@ import { daysSince } from "@/features/invoices/invoice-list";
 import { invoiceErrorKey } from "@/features/invoices/invoice-errors";
 import { missingForIssue } from "@/features/invoices/invoice-math";
 import { undoAccess } from "@/features/invoices/undo-access";
-import { InvoiceDateSheet } from "@/features/invoices/InvoiceDateSheet";
+import { toCollectableInvoice, type LiabilityIds } from "@/features/invoices/collection";
+import { partnerLiabilityId, taxLiabilityId } from "@/features/invoices/liability-accounts";
+import { CollectSheet } from "@/features/invoices/CollectSheet";
 
 /**
  * M1 — detalle de una factura (solo lectura). No llama a `usePageHeader`: en desktop lista y detalle están
@@ -55,8 +57,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
   const { data: legsCheck } = useInvoiceLegsCheck(isCollected ? id : undefined);
   const { data: sync } = useInvoiceSyncStatus(invoice && invoice.status !== "draft" ? id : undefined);
   const [busy, setBusy] = useState(false);
-  const [collectDate, setCollectDate] = useState(() => todayIso());
-  const [dateOpen, setDateOpen] = useState(false);
+  const [collectOpen, setCollectOpen] = useState(false);
   const errorState = useQueryErrorState(query, { what: t("invoicing.detail.errorWhat"), next: t("invoicing.detail.errorNext") });
 
   if (errorState) return <ErrorState {...errorState} />;
@@ -121,19 +122,15 @@ export function InvoiceDetailContent({ id }: { id: string }) {
     partnerLiabilityName: (name) => t("invoicing.partnerLiabilityName", { name }),
     legNote: (n) => t("invoicing.legNote", { number: n }),
   };
+  const collectable = invoice.status === "issued" ? toCollectableInvoice(invoice) : null;
+  const liabilityIds: LiabilityIds = {
+    tax: taxLiabilityId(invoice.householdId, currency),
+    partner: invoice.partnerId === null ? null : partnerLiabilityId(invoice.partnerId, currency),
+  };
+  // Nombre de cada pata en el aviso de "Rehacer cobro" (mismos textos que la hoja "Se cobró").
+  const legLabel = (leg: "own" | "tax" | "partner") =>
+    leg === "own" ? t("invoicing.collectSheet.own", { category: t("invoicing.incomeCategoryName") }) : leg === "tax" ? t("invoicing.collectSheet.tax") : t("invoicing.collectSheet.partner", { name: partner?.name ?? "" });
   const fmt = (value: bigint | null) => formatAmount(money(value ?? 0n, currency), { showSign: false });
-  const collectHint = (() => {
-    if (invoice.status !== "issued") return null;
-    const total = fmt(invoice.totalAmount);
-    const hasTax = (invoice.taxAmount ?? 0n) > 0n;
-    const hasPartner = invoice.partnerId !== null && (invoice.partnerAmount ?? 0n) > 0n && !!partner;
-    const partnerName = partner?.name ?? "";
-    if (hasTax && hasPartner) return t("invoicing.form.collectHintBoth", { total, partner: partnerName });
-    if (hasPartner) return t("invoicing.form.collectHintPartner", { total, partner: partnerName });
-    if (hasTax) return t("invoicing.form.collectHintTax", { total });
-    return t("invoicing.form.collectHintPlain", { total });
-  })();
-
   // C06 — estado de sync de la factura (y, si está cobrada, de sus movimientos y pasivos), leído del outbox.
   const syncLine = (() => {
     if (!sync) return null;
@@ -184,12 +181,12 @@ export function InvoiceDetailContent({ id }: { id: string }) {
 
   // "Se cobró": optimista (todo es local, el outbox lo sube), con toast y Deshacer. Deshacer del cobro recién
   // hecho lo pasa por `undoCollect` con el mismo actor: si fuera otro, el repo lo rechaza antes de escribir.
-  const collect = () =>
+  const collect = (collectedOn: string) =>
     run(async () => {
       if (typeof userId !== "string" || actor === null) throw new Error("sin sesión");
-      await invoicesRepo.collect(invoice.id, { household, userId, collectedOn: collectDate, labels });
+      await invoicesRepo.collect(invoice.id, { household, userId, collectedOn, labels });
       invalidate();
-      setCollectDate(todayIso());
+      setCollectOpen(false);
       showUndoToast(
         t("invoicing.detail.collectedToast", { number, account: accountName, amount: fmt(invoice.totalAmount) }),
         t("common.undo"),
@@ -301,10 +298,8 @@ export function InvoiceDetailContent({ id }: { id: string }) {
           <>
             {canWrite ? (
               <>
-                {/* Fecha del cobro: hoy por defecto. Es un dato, no una confirmación: "Se cobró" ejecuta directo. */}
-                <ListRow label={t("invoicing.detail.collectDate")} meta={collectDate === todayIso() ? t("invoicing.form.rows.todayDate", { date: dayLabel(collectDate) }) : dayLabel(collectDate)} chevron onClick={() => setDateOpen(true)} />
-                {collectHint ? <span className="t-label text-text-muted">{collectHint}</span> : null}
-                <Button size="lg" disabled={busy} onClick={() => void collect()}>{t("invoicing.detail.collect")}</Button>
+                {/* La fecha y la vista previa de las patas viven en la hoja: el botón la abre, "Confirmar" cobra. */}
+                <Button size="lg" disabled={busy} onClick={() => setCollectOpen(true)}>{t("invoicing.detail.collect")}</Button>
               </>
             ) : null}
             {/* Un solo violeta: con "Se cobró" como primaria, Editar y Anular son dos ghost lado a lado debajo (M3). */}
@@ -320,6 +315,17 @@ export function InvoiceDetailContent({ id }: { id: string }) {
               <div className="flex flex-col items-start gap-2 pb-1">
                 <StatusBadge status="warning" icon="alert">{t("invoicing.detail.legsChangedBadge")}</StatusBadge>
                 <span className="t-label text-text-secondary">{t("invoicing.detail.legsChangedHint")}</span>
+                {legsCheck.rows.map((row) => (
+                  <div key={row.leg} className="flex w-full flex-col gap-0.5 py-1">
+                    <span className="t-label text-text-primary">{legLabel(row.leg)}</span>
+                    <span className="t-label text-text-secondary">
+                      {t("invoicing.detail.legsDiffRow", {
+                        expected: row.expected === null ? t("invoicing.detail.legsDiffNone") : fmt(row.expected),
+                        actual: row.actual === null ? t("invoicing.detail.legsDiffNone") : fmt(row.actual),
+                      })}
+                    </span>
+                  </div>
+                ))}
               </div>
             ) : null}
             {legs === undefined || actor === null ? null : access.allowed ? (
@@ -345,7 +351,9 @@ export function InvoiceDetailContent({ id }: { id: string }) {
         {invoice.status === "void" ? <Button variant="secondary" disabled={busy} onClick={() => void unvoidInvoice()}>{t("invoicing.detail.unvoid")}</Button> : null}
       </div>
 
-      <InvoiceDateSheet open={dateOpen} onClose={() => setDateOpen(false)} value={collectDate} onSelect={setCollectDate} />
+      {collectable && collectOpen ? (
+        <CollectSheet open invoice={collectable} ids={liabilityIds} accountName={accountName} partnerName={partner?.name ?? ""} busy={busy} onClose={() => setCollectOpen(false)} onConfirm={(date) => void collect(date)} />
+      ) : null}
     </div>
   );
 }

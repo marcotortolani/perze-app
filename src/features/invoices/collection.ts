@@ -198,3 +198,47 @@ export function diffLegs(expected: readonly LegSpec[], actual: readonly ActualLe
   for (const leg of byLeg.keys()) diffs.push({ leg, reason: "unexpected" });
   return diffs;
 }
+
+/** Lo que el cobro deja en cada lado, en la moneda de la factura. `null` = esa pata no se genera. */
+export interface CollectionSummary {
+  /** Lo que sube la cuenta de cobro: la suma de todas las patas. */
+  accountTotal: bigint;
+  /** Ingreso propio ("Facturación"). */
+  own: bigint | null;
+  /** IVA a pagar. */
+  tax: bigint | null;
+  /** Parte del socio. */
+  partner: bigint | null;
+}
+
+/** Resume las patas de `planLegs`; es la única fuente de los montos que muestra la hoja "Se cobró". */
+export function summarizeLegs(legs: readonly LegSpec[]): CollectionSummary {
+  const amountOf = (leg: InvoiceLeg): bigint | null => legs.find((l) => l.leg === leg)?.amount ?? null;
+  return { accountTotal: legs.reduce((sum, l) => sum + l.amount, 0n), own: amountOf("own"), tax: amountOf("tax"), partner: amountOf("partner") };
+}
+
+/**
+ * Vista previa del cobro: pasa por `planLegs`, la MISMA función que usa `buildCollection` (y por lo tanto
+ * `invoicesRepo.collect`) y `checkLegs`. Así la hoja no puede mostrar algo distinto de lo que se guarda.
+ */
+export function planCollection(invoice: CollectableInvoice, ids: LiabilityIds, occurredAt: string): { legs: LegSpec[]; summary: CollectionSummary } {
+  const legs = planLegs(invoice, ids, occurredAt);
+  return { legs, summary: summarizeLegs(legs) };
+}
+
+/** Una pata que cambió, con el monto esperado y el que hay vivo (`null` = no existe / no corresponde). */
+export interface LegDifferenceRow {
+  leg: InvoiceLeg;
+  reason: LegDifferenceReason;
+  expected: bigint | null;
+  actual: bigint | null;
+}
+
+/** Para el aviso de "Rehacer cobro": los montos esperados salen de `planLegs`, los actuales de las patas vivas. */
+export function describeLegDifferences(differences: readonly LegDifference[], expected: readonly LegSpec[], actual: readonly ActualLeg[]): LegDifferenceRow[] {
+  return differences.map((d) => {
+    const exp = expected.find((s) => s.leg === d.leg)?.amount ?? null;
+    const live = actual.filter((a) => a.invoiceLeg === d.leg);
+    return { leg: d.leg, reason: d.reason, expected: exp, actual: live.length === 0 ? null : live.reduce((sum, a) => sum + a.amount, 0n) };
+  });
+}

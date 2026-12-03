@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.2] — 2026-12-03
+
+### Facturación: hoja "Se cobró" con vista previa y montos en "Rehacer cobro" (#074, E8)
+
+Sin cambios de esquema, de dependencias ni de auth. La lógica de `collect` no cambia.
+
+- **`CollectSheet`** (`features/invoices/`): "Se cobró" del detalle abre una hoja con la fecha (`DateStrip`, hoy por defecto, "Otra fecha" con el calendario) y la vista previa de las patas: lo que suma la cuenta de cobro, el ingreso propio ("Facturación"), el IVA a pagar y la parte del socio. "Confirmar" es el único primario; al confirmar, toast con Deshacer como antes. Ancho acotado en desktop (`--content-max-width`, como `CategorySheet`).
+- **Una sola fuente de montos**: `planCollection` (nuevo, `collection.ts`) pasa por `planLegs`, la misma función que usan `buildCollection` (y por lo tanto `invoicesRepo.collect`) y `checkLegs`. La vista previa no puede diferir de lo guardado.
+- **Detalle**: se sacan la fila de fecha y la línea de resumen, que quedaron duplicadas con la hoja.
+- **Rehacer cobro**: `checkLegs` devuelve además `rows` (`describeLegDifferences`): por cada pata que cambió, el monto esperado y el actual. El aviso del detalle los muestra.
+- **i18n** ES/EN/PT (`invoicing.collectSheet.*`, `invoicing.detail.legsDiff*`); se quita `invoicing.detail.collectDate`.
+- **Tests**: `planCollection` coincide con las patas que escribe `collect`; `describeLegDifferences` y `checkLegs.rows`. `e2e/invoicing.spec.ts` toca "Se cobró" y confirma en la hoja.
+
+---
+
 ## [0.58.1] — 2026-12-03
 
 ### Facturación: pagar de más queda a favor (#073)
