@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.8 — 2 de diciembre de 2026
+
+- Las cuotas de una tarjeta en otra moneda se suman en la moneda de la tarjeta, convertidas con la cotización del día.
+
 ## 0.50.7 — 2 de diciembre de 2026
 
 - El separador decimal que elegiste en Ajustes ahora se respeta en todas las pantallas.

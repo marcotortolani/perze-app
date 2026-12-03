@@ -2139,6 +2139,7 @@
   "activePlans": "Planos ativos",
   "installmentMeta": "{left} de {total} parcelas restantes · {monthly} por mês",
   "upcomingCycles": "Próximos resumos",
+  "excludedPlans": "{count, plural, one {# plano em outra moeda sem cotação, fora do total} other {# planos em outra moeda sem cotação, fora do total}}",
   "noEstimate": "Soma só as parcelas já comprometidas. Não estima gastos novos."
  },
  "familyPage": {

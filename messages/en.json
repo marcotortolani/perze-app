@@ -2139,6 +2139,7 @@
   "activePlans": "Active plans",
   "installmentMeta": "{left} of {total} installments left · {monthly} per month",
   "upcomingCycles": "Upcoming statements",
+  "excludedPlans": "{count, plural, one {# plan in another currency without a rate, left out of the total} other {# plans in another currency without a rate, left out of the total}}",
   "noEstimate": "Only adds up what's already committed. Doesn't estimate new spending."
  },
  "familyPage": {

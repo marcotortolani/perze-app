@@ -2139,6 +2139,7 @@
   "activePlans": "Planes activos",
   "installmentMeta": "{left} de {total} cuotas pendientes · {monthly} por mes",
   "upcomingCycles": "Próximos resúmenes",
+  "excludedPlans": "{count, plural, one {# plan en otra moneda sin cotización, fuera del total} other {# planes en otra moneda sin cotización, fuera del total}}",
   "noEstimate": "Suma solo las cuotas ya comprometidas. No estima consumos nuevos."
  },
  "familyPage": {

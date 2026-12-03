@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.8] — 2026-12-02
+
+### Cuotas de tarjeta en otra moneda: totales en la moneda de la tarjeta
+
+- `/accounts/[id]/installments` sumaba planes en moneda base con montos de
+  una tarjeta en USD. Decisión de Marco: los totales van en la moneda de la
+  tarjeta. `convertScheduleForProjection` (`installment-projection.ts`)
+  convierte principal e interés (bigint, half-even) con la cotización de hoy
+  (`useLiveFxRates`, un par por moneda distinta).
+- Sin cotización (o deuda sin moneda conocida) el plan queda fuera del total,
+  con aviso "N planes en otra moneda sin cotización"; nunca rate 1. Si quedan
+  todos fuera, el total es "—" y no se dibuja el gráfico.
+- Las filas de cada plan siguen en la moneda de su deuda.
+- Tests: misma moneda, conversión, sin tasa, distinta precisión (JPY, BTC),
+  half-even y dirección del par. Sigue de #045.
+
 ## [0.50.7] — 2026-12-02
 
 ### Separador decimal coherente en todas las pantallas (REC-07)
