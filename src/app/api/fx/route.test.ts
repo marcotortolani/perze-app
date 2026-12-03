@@ -8,7 +8,11 @@ import { describe, expect, it, vi } from "vitest";
  * configurado para esa tabla al ser awaited (`.then`), como hace
  * PostgREST-js de verdad.
  */
-function makeSupabaseMock(opts: { user: { id: string } | null; tableResults?: Record<string, { data: unknown; error: unknown }> }) {
+function makeSupabaseMock(opts: {
+  user: { id: string } | null;
+  tableResults?: Record<string, { data: unknown; error: unknown }>;
+  rpcResult?: { data: unknown; error: unknown };
+}) {
   const tableResults = opts.tableResults ?? {};
 
   function builderFor(table: string) {
@@ -31,6 +35,7 @@ function makeSupabaseMock(opts: { user: { id: string } | null; tableResults?: Re
   return {
     auth: { getUser: async () => ({ data: { user: opts.user } }) },
     from: (table: string) => builderFor(table),
+    rpc: async () => opts.rpcResult ?? { data: null, error: null },
   };
 }
 
@@ -119,6 +124,28 @@ describe("GET /api/fx (B5)", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("#018: el override sale de la RPC `fx_override_rate` y conserva los 12 decimales (texto, nunca number)", async () => {
+    const { createClient } = await import("@/lib/supabase/server");
+    vi.mocked(createClient).mockResolvedValue(
+      makeSupabaseMock({
+        user: { id: "u1" },
+        tableResults: {
+          currencies: { data: [{ code: "USD" }, { code: "ARS" }], error: null },
+          fx_rates: { data: [], error: null },
+        },
+        rpcResult: { data: "41.123456789012", error: null },
+      }) as never
+    );
+    const { GET } = await import("./route");
+
+    const res = await GET(new Request("http://localhost/api/fx?base=USD&quote=ARS&date=2026-07-27&householdId=0194f3a0-0000-7000-8000-000000000001"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.source).toBe("manual");
+    expect(body.rate).toBe("41.123456789012");
   });
 
   // Punto 6 del reporte de bugs: una cuenta en BTC no entraba al

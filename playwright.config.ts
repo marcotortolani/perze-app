@@ -58,6 +58,8 @@ export default defineConfig({
       testMatch: PWA_TESTS,
     },
   ],
+  // `PW_ONLY_DEV=1` omite el servidor PWA (build de producción en :3101): los
+  // e2e herméticos (p. ej. `demo-no-supabase.spec.ts`) solo necesitan el dev server.
   webServer: [
     {
       command: `next dev --port ${PORT}`,
@@ -66,13 +68,17 @@ export default defineConfig({
       timeout: 60_000,
       env: serverEnv,
     },
-    {
-      // El build entero, así que el timeout no puede ser el de un `dev`.
-      command: `next build && next start --port ${PWA_PORT}`,
-      url: pwaBaseURL,
-      reuseExistingServer: !process.env.CI,
-      timeout: 600_000,
-      env: serverEnv,
-    },
+    ...(process.env.PW_ONLY_DEV
+      ? []
+      : [
+          {
+            // El build entero, así que el timeout no puede ser el de un `dev`.
+            command: `next build && next start --port ${PWA_PORT}`,
+            url: pwaBaseURL,
+            reuseExistingServer: !process.env.CI,
+            timeout: 600_000,
+            env: serverEnv,
+          },
+        ]),
   ],
 });

@@ -4,11 +4,12 @@ import { getDb, resetDbForTests } from "../db/client";
 import { outbox } from "./outbox";
 
 const drainOutbox = vi.fn();
-const isDemoModeActive = vi.fn(() => false);
+const isLocalDemoData = vi.fn(() => false);
 
 vi.mock("./sync-worker", () => ({ drainOutbox: (...args: unknown[]) => drainOutbox(...args) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
-vi.mock("@/lib/demo/demo-mode", () => ({ isDemoModeActive: () => isDemoModeActive() }));
+// #052 — la guarda usa la señal FUERTE (base de demo confirmada), no la cookie sola.
+vi.mock("@/lib/demo/demo-session", () => ({ isLocalDemoData: () => isLocalDemoData() }));
 
 import { ensureTransactionOnServer } from "./ensure-on-server";
 
@@ -24,7 +25,7 @@ describe("ensureTransactionOnServer", () => {
   beforeEach(() => {
     resetDbForTests(`perze-test-ensure-${crypto.randomUUID()}`);
     drainOutbox.mockReset();
-    isDemoModeActive.mockReturnValue(false);
+    isLocalDemoData.mockReturnValue(false);
   });
 
   afterEach(async () => {
@@ -76,7 +77,7 @@ describe("ensureTransactionOnServer", () => {
   });
 
   it("en modo demo devuelve false sin tocar el outbox ni la red", async () => {
-    isDemoModeActive.mockReturnValue(true);
+    isLocalDemoData.mockReturnValue(true);
     await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-1", payload: {}, clientRev: 1 });
 
     expect(await ensureTransactionOnServer("tx-1")).toBe(false);

@@ -121,6 +121,11 @@ describe("buildIncomeDraftForShortfall", () => {
     expect(next.burstMode).toBe(false);
   });
 
+  it("#018: el ingreso que cubre el gasto arranca con la tasa de tarjeta (captureRateScope 'card'), aunque el gasto hubiera pedido la habitual", () => {
+    const next = buildIncomeDraftForShortfall({ parked: { ...parked, captureRateScope: "market" }, accountId: "itau", amountExpression: "3760" });
+    expect(next.captureRateScope).toBe("card");
+  });
+
   it("sin faltante prefijado (PIN bloqueado) el monto queda vacío", () => {
     expect(buildIncomeDraftForShortfall({ parked, accountId: "itau", amountExpression: "" }).amountExpression).toBe("");
   });

@@ -140,25 +140,27 @@ export async function GET(request: Request) {
   }
 
   // Paso 1 de la cadena: override manual vigente del household, a la
-  // fecha del movimiento (no "el último"). `rate::text` evita que
-  // PostgREST serialice el numeric(24,12) como JSON number y le vuele
-  // precisión — se parsea siempre desde texto, nunca desde `number`.
+  // fecha del movimiento (no "el último"). #018: la regla de desempate
+  // vive en UN solo lugar, `public.fx_override_rate` (ambas direcciones,
+  // `valid_from`/`created_at`/`id` desc), la misma que usa el cron de
+  // recurrentes y espeja `pickOverride` en el cliente. Devuelve TEXTO: un
+  // `numeric(24,12)` como JSON number le volaría precisión, así que se
+  // parsea siempre desde texto, nunca desde `number`. Alcance `'all'`: la
+  // tasa de tarjeta es del cliente (captura con una cuenta tarjeta), no
+  // de esta ruta, y su resultado manual no lo consume el cliente igual
+  // (`fxRepo.resolve` solo usa la respuesta si trae `provider`).
   let manualOverride: FxManualOverride | null = null;
   if (householdId && base !== quote) {
-    const { data } = await supabase
-      .from("fx_overrides")
-      .select("rate::text, valid_from, valid_to")
-      .eq("household_id", householdId)
-      .eq("base_currency", base)
-      .eq("quote_currency", quote)
-      .lte("valid_from", date)
-      .or(`valid_to.is.null,valid_to.gte.${date}`)
-      .order("valid_from", { ascending: false })
-      .limit(1)
-      .maybeSingle<{ rate: string; valid_from: string; valid_to: string | null }>();
+    const { data } = await supabase.rpc("fx_override_rate" as never, {
+      p_household_id: householdId,
+      p_from: base,
+      p_to: quote,
+      p_day: date,
+      p_scope: "all",
+    } as never);
 
-    if (data) {
-      manualOverride = { rate: parseRate(data.rate), quoteKind: "custom" };
+    if (typeof data === "string" && data !== "") {
+      manualOverride = { rate: parseRate(data), quoteKind: "custom" };
     }
   }
 

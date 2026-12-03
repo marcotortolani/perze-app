@@ -1,5 +1,6 @@
 "use client";
 
+import { withAuthPassthrough } from "@/lib/supabase/demo-fetch";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -71,7 +72,7 @@ export default function OnboardingVerifyPage() {
     setVerifying(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.verifyOtp({ email, token: value, type: "email" });
+      const { error } = await withAuthPassthrough(() => supabase.auth.verifyOtp({ email, token: value, type: "email" }));
       if (error) {
         const kind = mapAuthError(error);
         setVerifyError(kind);
@@ -120,13 +121,15 @@ export default function OnboardingVerifyPage() {
   const handleResend = async () => {
     if (cooldown > 0) return;
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
-      },
-    });
+    const { error } = await withAuthPassthrough(() =>
+      supabase.auth.signInWithOtp({
+        email,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+        },
+      }),
+    );
     if (error) toast.error(t(AUTH_ERROR_MESSAGE_KEY[mapAuthError(error)]));
     else {
       toast(t("onboarding.verify.resent"));

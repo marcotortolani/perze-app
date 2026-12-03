@@ -34,6 +34,12 @@ export interface FxResolution {
    * pueda ofrecer un picker en vez de una sola cotización fija.
    */
   availableQuoteKinds?: Array<{ quoteKind: string; rate: ScaledRate; asOf: string; provider: string }> | undefined;
+  /**
+   * #018 — presente solo cuando el rate es la tasa de tarjeta del día
+   * (`fx_overrides.scope = 'credit_card'`). La UI lo usa para avisar que no
+   * es la cotización habitual.
+   */
+  overrideScope?: "all" | "credit_card" | undefined;
 }
 
 const PENDING: FxResolution = {

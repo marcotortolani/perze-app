@@ -6,6 +6,62 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.51.1] — 2026-12-03
+
+### Dólar tarjeta del día: una sola regla de tasa y solo para tarjetas (#018)
+
+- **Migración `20261202090000_fx_overrides_scope_tiebreak.sql`** (la aplica
+  Marco; consultas previas A–D de solo lectura en el encabezado):
+  `fx_overrides.scope` (`'all'` | `'credit_card'`), CHECK `rate > 0` y de rango
+  `1e-9..1e9` (`NOT VALID`, validados si no hay filas fuera), tarjeta = override
+  de un día, trigger de inmutabilidad extendido, `created_at` acotado a `now()`,
+  policy de UPDATE con `USING` y `WITH CHECK` reales, y `fx_override_rate()` en
+  SQL como **único desempate** (scope específico → `valid_from` → `created_at` →
+  `id`). El cron de recurrentes usa esa regla y aísla cada regla con
+  `EXCEPTION` (una rota ya no frena a las demás). pgTAP `35_fx_overrides_scope`.
+- **Cliente:** `pickOverride` (`src/lib/fx/override-pick.ts`) replica la regla,
+  probado con el mismo fixture F01–F09 que el pgTAP. `fxRepo.resolve({ scope })`;
+  la tasa de tarjeta solo entra si la cuenta es `credit_card`
+  (`captureScopeFor`): nunca otras cuentas, patrimonio ni inversiones.
+- **Captura y edición:** ajustar la tasa en una tarjeta guarda el override del
+  día para el hogar (`setCardDayOverride`, Dexie v13 `fxCardOverrides`); el
+  aviso `CardRateNotice` ofrece **"Usar la habitual"**. En cuentas que no son
+  tarjeta, el ajuste sigue siendo solo de ese movimiento (#054).
+- **Cambios de comportamiento:** un override local de hoy ya no rige en fechas
+  pasadas; entre las dos direcciones gana la más reciente. `/api/fx` lee el
+  override por la RPC.
+- Con la migración sin aplicar el cliente degrada (los overrides no
+  sincronizan) sin bloquear la captura: **aplicar la migración antes de
+  desplegar**. Después: `pnpm db:types` y quitar los casts `SCOPE_COLUMN`.
+- Fuera: #059 (recurrentes con tarjeta sin override del día), #054.
+
+## [0.51.0] — 2026-12-03
+
+### Modo demo sin ningún pedido a Supabase (#052)
+
+- **Guardia en el fetch** del cliente (`src/lib/supabase/demo-fetch.ts`) con
+  dos señales (`src/lib/demo/demo-session.ts`): **fuerte** (cookie de demo, sin
+  cookie de sesión, base `"perze"` y todos los households del usuario demo) y
+  **débil** (solo cookie). Con la fuerte, un GET a `/rest/v1` devuelve `200 []`
+  (o 406 si pide objeto) y el resto `400 PERZE_DEMO`; con la débil sola el
+  pedido sale (fail-open) y se registra una vez. Sin cookie de demo,
+  passthrough puro.
+- `withAuthPassthrough` deja salir `/auth/v1/*` solo durante las acciones del
+  usuario (pedir/verificar código, link del mail), con timeout de 30 s.
+- Con la señal fuerte: el tick del sync no drena ni hace pull y limpia los
+  restos con `clearDemoOutboxLeftovers` (revalida en su transacción);
+  `pullFromRemote`/`hydrateFromRemote` no tocan Dexie (calculan la marca antes
+  con `ensureDemoDbFlag`); Realtime no abre canal; `fx-repo`, monedas, precios
+  e instrumentos no llaman a `/api`. `outbox.enqueue` encola **siempre** (nunca
+  descarta: un caché viejo no puede perder un dato real).
+- `pending-card-links`, `pending-debt-links`, `ensure-on-server` y la guarda
+  del sync loop pasan a la señal fuerte: un usuario real con una cookie de demo
+  vieja ya no pierde vínculos pendientes.
+- E2E hermético `e2e/demo-no-supabase.spec.ts` (URL ficticia, corta HTTP y
+  websockets; aborta si la URL es real) y `PW_ONLY_DEV=1` en
+  `playwright.config.ts` para no levantar el servidor PWA.
+- Fuera: deudas y resúmenes locales en demo (#052b).
+
 ## [0.50.13] — 2026-12-03
 
 ### Pagar una deuda con transferencia, interés como gasto y sumar a la deuda (decisión de Marco)

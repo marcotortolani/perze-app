@@ -8,6 +8,7 @@ import type {
   ConflictRecordRow,
   CountryRow,
   CurrencyRow,
+  FxCardOverrideRow,
   FxRateRow,
   GoalRow,
   HouseholdFxPreferenceRow,
@@ -58,6 +59,8 @@ export class PerzeDatabase extends Dexie {
   settlements!: EntityTable<SettlementRow, "id">;
   /** Clave compuesta `[base+quote+asOf+provider+quoteKind]`. */
   fxRates!: Table<FxRateRow>;
+  /** #018 — tasa de tarjeta del día. */
+  fxCardOverrides!: EntityTable<FxCardOverrideRow, "id">;
   /** Clave compuesta `[householdId+currencyPair]`. */
   householdFxPreferences!: Table<HouseholdFxPreferenceRow>;
   outbox!: EntityTable<OutboxEntryRow, "id">;
@@ -278,6 +281,11 @@ export class PerzeDatabase extends Dexie {
             budget.rolloverSince ??= null;
           });
       });
+
+    /** #018 — tasa de tarjeta del día (`fx_overrides.scope = 'credit_card'`), local por hogar y día. */
+    this.version(13).stores({
+      fxCardOverrides: "id, householdId, [householdId+day]",
+    });
   }
 }
 

@@ -30,6 +30,7 @@ import { useFrequentPayees } from "@/features/capture/use-frequent-payees";
 import { updateTransactionFromDraft } from "./update-transaction";
 import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { hasNonZeroAmount } from "@/features/capture/save-transaction";
+import { captureScopeFor } from "@/features/capture/card-rate-override";
 
 export interface EditTransactionFlowProps {
   transaction: TransactionRow;
@@ -256,6 +257,10 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
           transactions={transactions}
           onCounterFxRateChange={(rate) => setField("counterFxRateOverride", rate)}
           onCaptureFxRateChange={(rate) => setField("captureFxRateOverride", rate)}
+          onUseMarketRate={() => {
+            setField("captureRateScope", "market");
+            setField("captureFxRateOverride", null);
+          }}
           onOpenCurrencyPicker={() => setSheet("currency")}
           onKindChange={setKind}
           onAmountKey={(key) => (key === "clear" ? clearAmount() : key === "backspace" ? backspaceAmount() : appendToAmount(key === "," ? "," : key))}
@@ -298,7 +303,10 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
         onChange={(code) => {
           setField("currency", code);
           setField("captureFxRateOverride", null);
+          setField("captureRateScope", "card");
         }}
+        rateDate={draft.occurredAt.slice(0, 10)}
+        rateScope={captureScopeFor(account, draft)}
       />
 
       <AccountPickerSheet
@@ -321,6 +329,8 @@ function EditTransactionFlowInner({ transaction, household, accounts, categories
             setField("captureFxRateOverride", null);
             setField("counterFxRateOverride", null);
           }
+          // Cambiar de cuenta (p. ej. de tarjeta a otra) deja atrás un "Usar la habitual" pedido antes.
+          setField("captureRateScope", "card");
           setField("accountId", a.id);
         }}
         onClose={() => setSheet("none")}

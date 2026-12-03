@@ -109,6 +109,13 @@ describe("setKind", () => {
     expect(result.current.draft.amountPinnedTo).toBe("account");
   });
 
+  it("#018: cambiar de tipo vuelve captureRateScope a 'card' ('Usar la habitual' no se arrastra)", () => {
+    const { result } = renderHook(() => useCaptureDraftStore((s) => s), { wrapper: wrapperWith() });
+    act(() => result.current.setField("captureRateScope", "market"));
+    act(() => result.current.setKind("income"));
+    expect(result.current.draft.captureRateScope).toBe("card");
+  });
+
   it("cambiar a transfer no toca el destino", () => {
     const { result } = renderHook(() => useCaptureDraftStore((s) => s), { wrapper: wrapperWith({ counterAccountId: "b" }) });
     act(() => result.current.setKind("transfer"));
@@ -135,6 +142,21 @@ describe("borrador estacionado (#031)", () => {
     expect(result.current.draft.categoryId).toBe("cat");
     expect(result.current.draft.note).toBe("nota");
     expect(result.current.parked).toBeNull();
+  });
+
+  it("#018: el borrador estacionado conserva captureRateScope tal cual al volver", () => {
+    const { result } = renderHook(() => ({ ...useTestStore(), park: useCaptureDraftStore((s) => s.parkDraft), resume: useCaptureDraftStore((s) => s.resumeParked) }), {
+      wrapper: wrapperWith({ amountExpression: "12000", captureRateScope: "market" }),
+    });
+    act(() => result.current.park({ ...result.current.draft, kind: "income", captureRateScope: "card" }));
+    act(() => result.current.resume());
+    expect(result.current.draft.captureRateScope).toBe("market");
+  });
+
+  it("#018: resetForBurst vuelve a 'card'", () => {
+    const { result } = renderHook(() => ({ ...useTestStore(), burst: useCaptureDraftStore((s) => s.resetForBurst) }), { wrapper: wrapperWith({ captureRateScope: "market" }) });
+    act(() => result.current.burst());
+    expect(result.current.draft.captureRateScope).toBe("card");
   });
 
   it("un segundo parkDraft no pisa el gasto ya estacionado", () => {

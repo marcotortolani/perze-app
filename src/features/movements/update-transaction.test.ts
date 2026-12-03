@@ -2,8 +2,8 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/lib/db/client";
 import { accountsRepo } from "@/lib/repos/accounts-repo";
-import { fxRepo } from "@/lib/repos/fx-repo";
-import { rateFromInteger } from "@/lib/fx/rate";
+import { seedManualOverride } from "@/lib/fx/__fixtures__/seed-manual-override";
+import { invertRate, rateFromInteger } from "@/lib/fx/rate";
 import { saveDraftAsTransaction } from "@/features/capture/save-transaction";
 import type { AccountRow, HouseholdRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
@@ -34,6 +34,7 @@ function baseDraft(overrides: Partial<CaptureDraft> = {}): CaptureDraft {
     counterAccountId: null,
     counterFxRateOverride: null,
     captureFxRateOverride: null,
+    captureRateScope: "card",
     amountPinnedTo: "account",
     categoryId: "cat-1",
     occurredAt: "2026-07-27T12:00:00.000Z",
@@ -83,14 +84,14 @@ describe("updateTransactionFromDraft", () => {
 
   it("A4 — congela fx_rate ya resuelto: editar la nota no lo toca aunque la cotización cambie", async () => {
     const account = await makeArsAccount();
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
     const tx = await saveDraftAsTransaction({ draft: baseDraft(), household: HOUSEHOLD_UYU, userId: "user-1", account });
     expect(tx.fxRate).not.toBeNull();
     const frozenRate = tx.fxRate;
     const frozenAmountBase = tx.amountBase;
 
     // La cotización "de hoy" cambia — un rate congelado no debería enterarse.
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(999));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(999));
 
     const updated = await updateTransactionFromDraft({
       transactionId: tx.id,
@@ -110,13 +111,13 @@ describe("updateTransactionFromDraft", () => {
     // del día, patrimonio, presupuestos— seguían sumando el `amount_base`
     // viejo. Invisible salvo que alguien sumara las filas a mano.
     const account = await makeArsAccount();
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
     const tx = await saveDraftAsTransaction({ draft: baseDraft({ amountExpression: "100" }), household: HOUSEHOLD_UYU, userId: "user-1", account });
     const frozenRate = tx.fxRate;
     expect(tx.amountBase).toBe(tx.amount * 10n);
 
     // La cotización de hoy cambia: no tiene que influir en nada.
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(999));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(999));
 
     const updated = await updateTransactionFromDraft({
       transactionId: tx.id,
@@ -140,7 +141,7 @@ describe("updateTransactionFromDraft", () => {
     expect(tx.fxRate).toBeNull();
     expect(tx.fxSource).toBe("pending");
 
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
 
     const updated = await updateTransactionFromDraft({
       transactionId: tx.id,
@@ -161,7 +162,7 @@ describe("updateTransactionFromDraft", () => {
     expect(tx.fxRate).toBeNull();
 
     // Aparece un rate recién ahora, pero la edición no toca monto/cuenta/moneda.
-    await fxRepo.setManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
+    await seedManualOverride(HOUSEHOLD_UYU.id, "ARS", "UYU", rateFromInteger(10));
 
     const updated = await updateTransactionFromDraft({
       transactionId: tx.id,
@@ -191,5 +192,50 @@ describe("updateTransactionFromDraft", () => {
     expect(updated.originalAmount).toBe(10_000n);
     expect(updated.originalCurrency).toBe("USD");
     expect(updated.originalRate).toBeNull();
+  });
+
+  describe("#018 — tasa de tarjeta del día (solo lectura)", () => {
+    const DAY = "2026-07-27";
+
+    async function cardUsd() {
+      return accountsRepo.create({
+        householdId: HOUSEHOLD_UYU.id, ownerId: "user-1", name: "Visa USD", kind: "credit_card", institutionId: null, countryCode: "UY",
+        currencyCode: "USD", openingBalance: 0n, openingDate: "2026-07-01", creditLimit: null, statementDay: null, dueDay: null,
+        interestRate: null, termMonths: null, includeInNetWorth: true, visibility: "household", color: null, icon: null,
+        archivedAt: null, createdBy: "user-1",
+      });
+    }
+
+    async function setup() {
+      const account = await cardUsd();
+      await seedManualOverride(HOUSEHOLD_UYU.id, "UYU", "USD", rateFromInteger(1) / 40n);
+      await getDb().fxCardOverrides.put({
+        id: "card-1", householdId: HOUSEHOLD_UYU.id, base: "USD", quote: "UYU", day: DAY, rate: rateFromInteger(42),
+        createdAt: "2026-07-27T10:00:00.000Z", voided: false,
+      });
+      const tx = await saveDraftAsTransaction({
+        draft: baseDraft({ amountExpression: "1000", currency: "UYU", captureRateScope: "market" }), household: HOUSEHOLD_UYU, userId: "user-1", account,
+      });
+      return { account, tx };
+    }
+
+    it("con captureRateScope 'card' lee la tasa de tarjeta al recalcular la conversión, sin escribir overrides", async () => {
+      const { account, tx } = await setup();
+      const updated = await updateTransactionFromDraft({
+        transactionId: tx.id, draft: baseDraft({ amountExpression: "1000", currency: "UYU", captureRateScope: "card" }),
+        household: HOUSEHOLD_UYU, account, existing: tx,
+      });
+      expect(updated.originalRate).toBe(invertRate(rateFromInteger(42)));
+      expect(await getDb().fxCardOverrides.count()).toBe(1);
+    });
+
+    it("con captureRateScope 'market' ('Usar la habitual') usa la general", async () => {
+      const { account, tx } = await setup();
+      const updated = await updateTransactionFromDraft({
+        transactionId: tx.id, draft: baseDraft({ amountExpression: "1000", currency: "UYU", captureRateScope: "market" }),
+        household: HOUSEHOLD_UYU, account, existing: tx,
+      });
+      expect(updated.originalRate).toBe(rateFromInteger(1) / 40n);
+    });
   });
 });

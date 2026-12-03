@@ -218,6 +218,13 @@ describe("payCard — vínculo del resumen y las cuotas con la transferencia", (
     expect(await getDb().meta.get(pendingCardLinkKey("tx-pay"))).toBeUndefined();
   });
 
+  it("#018: el borrador del pago trae captureRateScope 'card' y una transferencia nunca escribe tasa de tarjeta", async () => {
+    await payCard(params());
+    const call = saveDraftAsTransaction.mock.calls[0]?.[0] as { draft: { captureRateScope: string; kind: string } };
+    expect(call.draft.captureRateScope).toBe("card");
+    expect(call.draft.kind).toBe("transfer");
+  });
+
   it("(b) con ensure=false no tira, crea el ajuste y deja el vínculo pendiente sin llamar a Supabase", async () => {
     ensureTransactionOnServer.mockResolvedValue(false);
 
