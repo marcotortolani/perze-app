@@ -30,7 +30,7 @@ vi.mock("@/hooks/use-current-household", () => ({
   useCurrentHousehold: () => ({ data: { id: "h1", enabledModules } }),
 }));
 
-const MODULES: readonly EnabledModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
+const MODULES: readonly Exclude<EnabledModule, "invoicing">[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
 const APP_DIR = join(__dirname, "../(app)");
 
 /** Marca si el contenido de una sub-página llegó a renderizarse. */
@@ -38,7 +38,7 @@ function Probe() {
   return <div data-testid="subpage-content" />;
 }
 
-const LAYOUTS: Record<EnabledModule, ComponentType<{ children: ReactNode }>> = {
+const LAYOUTS: Record<Exclude<EnabledModule, "invoicing">, ComponentType<{ children: ReactNode }>> = {
   budgets: BudgetsLayout,
   goals: GoalsLayout,
   recurring: RecurringLayout,

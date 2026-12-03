@@ -93,6 +93,8 @@ const RAW_TX: RawTransaction = {
   installment_number: null,
   installment_total: null,
   trade_id: null,
+  invoice_id: null,
+  invoice_leg: null,
   created_at: "2026-07-01T12:00:00Z",
   updated_at: "2026-07-01T12:00:00Z",
   deleted_at: null,

@@ -116,6 +116,8 @@ function tx(id: string, overrides: Partial<TransactionRow> = {}): TransactionRow
     attachments: [],
     location: null,
     tradeId: null,
+    invoiceId: null,
+    invoiceLeg: null,
     source: "manual",
     syncState: "ok",
     syncError: null,

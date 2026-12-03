@@ -23,8 +23,14 @@ async function enqueueTransaction(op: "insert" | "update" | "delete", row: Trans
 
 export type NewTransactionInput = Omit<
   TransactionRow,
-  "id" | "createdAt" | "updatedAt" | "deletedAt" | "clientRev" | "syncState" | "syncError" | "recurringOccurrenceDate" | "tradeId"
-> & { clientRev?: number; recurringOccurrenceDate?: string | null; tradeId?: string | null };
+  "id" | "createdAt" | "updatedAt" | "deletedAt" | "clientRev" | "syncState" | "syncError" | "recurringOccurrenceDate" | "tradeId" | "invoiceId" | "invoiceLeg"
+> & {
+  clientRev?: number;
+  recurringOccurrenceDate?: string | null;
+  tradeId?: string | null;
+  invoiceId?: string | null;
+  invoiceLeg?: TransactionRow["invoiceLeg"];
+};
 
 /** TEC-05 — cuentas cuyo saldo ya fue pisado por el pull y no hay que tocar (ver `offline/terminal-balance.ts`). */
 export interface BalanceSkipOptions {
@@ -127,6 +133,8 @@ export const transactionsRepo = {
       id: newId(),
       recurringOccurrenceDate: input.recurringOccurrenceDate ?? null,
       tradeId: input.tradeId ?? null,
+      invoiceId: input.invoiceId ?? null,
+      invoiceLeg: input.invoiceLeg ?? null,
       clientRev: input.clientRev ?? 1,
       createdAt: now,
       updatedAt: now,

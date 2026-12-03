@@ -441,13 +441,15 @@ export async function clearHousehold(householdId: string): Promise<void> {
   invalidateDemoDbFlag();
   await db.transaction(
     "rw",
-    [db.households, db.householdMembers, db.accounts, db.categories, db.payees, db.transactions, db.meta],
+    [db.households, db.householdMembers, db.accounts, db.categories, db.payees, db.transactions, db.invoices, db.invoicePartners, db.meta],
     async () => {
       await db.meta.filter((m) => m.key.startsWith(DEMO_STORE_PREFIX)).delete();
       await db.transactions.where("householdId").equals(householdId).delete();
       await db.accounts.where("householdId").equals(householdId).delete();
       await db.categories.where("householdId").equals(householdId).delete();
       await db.payees.where("householdId").equals(householdId).delete();
+      await db.invoices.where("householdId").equals(householdId).delete();
+      await db.invoicePartners.where("householdId").equals(householdId).delete();
       await db.householdMembers.where("householdId").equals(householdId).delete();
       await db.households.delete(householdId);
     }

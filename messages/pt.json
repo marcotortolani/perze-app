@@ -308,6 +308,7 @@
    "broker": "Conta de investimento",
    "loan": "Empréstimo",
    "receivable": "A receber",
+   "payable": "Passivo de faturamento",
    "other": "Outra conta"
   },
   "debtKind": {

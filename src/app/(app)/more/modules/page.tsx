@@ -11,7 +11,10 @@ import { householdsRepo } from "@/lib/repos/households-repo";
 import { useHouseholdMembers } from "@/hooks/use-household-members";
 import type { EnabledModule } from "@/lib/db/schema";
 
-const MODULE_ORDER: EnabledModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
+/** `invoicing` todavía no tiene pantalla de módulo (E7-6): no se lista ni se puede apagar desde acá. */
+type ListedModule = Exclude<EnabledModule, "invoicing">;
+
+const MODULE_ORDER: ListedModule[] = ["budgets", "goals", "recurring", "debts", "investments", "family"];
 
 /** A9 — Ajustes → Módulos. Apagar oculta, nunca borra; la advertencia lleva números reales, nunca inventados. */
 export default function ModulesPage() {
@@ -22,7 +25,7 @@ export default function ModulesPage() {
   const { data: accounts } = useAccounts(household?.id);
   const { data: transactions } = useTransactions(household?.id);
   const { data: members } = useHouseholdMembers(household?.id);
-  const [confirmModule, setConfirmModule] = useState<EnabledModule | null>(null);
+  const [confirmModule, setConfirmModule] = useState<ListedModule | null>(null);
   usePageHeader({ title: t("morePage.modules"), onBack: () => router.back(), backLabel: t("ds.appHeader.back") });
 
   const usage = useMemo(() => {
@@ -38,7 +41,7 @@ export default function ModulesPage() {
       debts: installmentCount + debtAccounts,
       investments: investmentAccounts,
       family: otherMembers,
-    } satisfies Record<EnabledModule, number>;
+    } satisfies Record<ListedModule, number>;
   }, [transactions, accounts, members]);
 
   if (!household) {
@@ -53,13 +56,13 @@ export default function ModulesPage() {
 
   const enabled = new Set(household.enabledModules);
 
-  const setModule = async (module: EnabledModule, on: boolean) => {
+  const setModule = async (module: ListedModule, on: boolean) => {
     const next = on ? [...new Set([...household.enabledModules, module])] : household.enabledModules.filter((m) => m !== module);
     await householdsRepo.update(household.id, { enabledModules: next });
     invalidateHousehold();
   };
 
-  const handleToggle = (module: EnabledModule, on: boolean) => {
+  const handleToggle = (module: ListedModule, on: boolean) => {
     if (!on && usage[module] > 0) {
       setConfirmModule(module);
       return;
