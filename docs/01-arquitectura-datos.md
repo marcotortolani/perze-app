@@ -74,10 +74,10 @@
 
 Convenciones:
 
-- `id uuid` generado en el **cliente** (UUID v7) para idempotencia offline.
+- `id uuid` generado en el **cliente** (UUID v7) para idempotencia offline. **Excepción acotada:** las cuentas `payable` de Facturación (§ 2.10) usan UUID v5, para que dos dispositivos offline creen la misma fila (ver `CLAUDE.md`).
 - **Montos**: `bigint` en unidades mínimas, sin excepción. **Cantidades y precios** de instrumentos: `numeric(38,12)`. **Rates**: `numeric(24,12)`. Un importe nunca es `numeric`; una cantidad nunca es `bigint`.
 - **Códigos de moneda**: `text` en todas las tablas (nunca `char(3)` — no entra `USDT` y `char` padea con espacios). FK contra `currencies(code)`.
-- **Entidades raíz** (las que cuelgan directo del household: `accounts`, `categories`, `tags`, `payees`, `transactions`, `budgets`, `goals`, `recurring_rules`, `debts`, `portfolios`, `settlements`, `visibility_grants`, `fx_overrides`, `rules`, `insights`, `import_batches`): llevan `household_id`, `created_by`, `created_at`, `updated_at`, `deleted_at`. `archived_at` es distinto de `deleted_at`: archivar es del usuario, borrar es soft delete.
+- **Entidades raíz** (las que cuelgan directo del household: `accounts`, `categories`, `tags`, `payees`, `transactions`, `budgets`, `goals`, `recurring_rules`, `debts`, `portfolios`, `settlements`, `visibility_grants`, `fx_overrides`, `rules`, `insights`, `import_batches`, `invoices`, `invoice_partners`): llevan `household_id`, `created_by`, `created_at`, `updated_at`, `deleted_at`. `archived_at` es distinto de `deleted_at`: archivar es del usuario, borrar es soft delete.
   **`instruments` NO es raíz**: es catálogo global con clonado, Patrón C de § 3. La clasificación completa de las 14 tablas que no entran en ninguna de las dos listas está en § 3, *Clasificación de tablas*.
 - **Entidades hijas** (`account_balance_snapshots`, `transaction_tags`, `transaction_splits`, `transaction_shares`, `budget_lines`, `debt_schedule`, `trades`, `price_snapshots`, `target_allocations`, `portfolio_snapshots`): **no** llevan `household_id`. Heredan el acceso vía la clave foránea al padre, con el patrón de RLS de § 3.
 - RLS en **todas** las tablas, sin excepción. Las políticas van en la misma migración que la tabla.
@@ -102,9 +102,9 @@ households (
   period_start_day smallint default 1, -- día de cierre del mes (no todos cierran el 1)
   week_start smallint default 1,
   enabled_modules text[] default '{}',
-  -- la lista canónica es SEIS y vive acá, no en un comentario:
+  -- la lista canónica es SIETE y vive acá, no en un comentario:
   CONSTRAINT enabled_modules_valid CHECK (
-    enabled_modules <@ ARRAY['budgets','goals','recurring','debts','investments','family']::text[]
+    enabled_modules <@ ARRAY['budgets','goals','recurring','debts','investments','family','invoicing']::text[]
   ),
   settings jsonb default '{}',
   created_by uuid
@@ -159,7 +159,8 @@ institutions (            -- bancos, billeteras, brokers. Globales o del househo
 accounts (
   id uuid PK, household_id uuid, owner_id uuid,
   name text, kind text CHECK (kind IN (
-    'cash','checking','savings','credit_card','wallet','broker','loan','receivable','other')),
+    'cash','checking','savings','credit_card','wallet','broker','loan','receivable','payable','other')),
+  -- 'payable': pasivo de Facturación (impuesto a pagar, parte del socio). Ver § 2.10.
   institution_id uuid NULL,
   country_code char(2), currency_code text,
 
@@ -345,8 +346,19 @@ transactions (
   created_at timestamptz default now(), updated_at timestamptz default now(),
   deleted_at timestamptz NULL,
   client_rev int default 1,
-  source text default 'manual'              -- 'manual','voice','import','recurring','rule'
+  source text default 'manual',             -- 'manual','voice','import','recurring','rule'
+
+  -- Facturación (§ 2.10): las patas del cobro apuntan a su factura. Las dos o ninguna.
+  invoice_id uuid NULL REFERENCES invoices (id),
+  invoice_leg text NULL CHECK (invoice_leg IN ('own','tax','partner')),
+  CONSTRAINT transactions_invoice_pair CHECK ((invoice_id IS NULL) = (invoice_leg IS NULL))
 )
+-- Pata viva única: a lo sumo una pata viva por (factura, pata). Es la garantía del
+-- servidor contra el doble cobro desde dos dispositivos offline; tras un soft delete
+-- (deshacer cobro) la pata se puede volver a crear.
+-- CREATE UNIQUE INDEX transactions_invoice_leg_uniq ON transactions (invoice_id, invoice_leg)
+--   WHERE invoice_id IS NOT NULL AND deleted_at IS NULL;
+-- `tx_insert` exige que `invoice_id` sea de una factura del mismo household.
 
 transaction_tags (transaction_id uuid, tag_id uuid, PRIMARY KEY (transaction_id, tag_id))
 
@@ -724,6 +736,63 @@ import_batches (
 )
 ```
 
+### 2.10 Facturación (módulo opcional `invoicing`)
+
+Registra las facturas emitidas por alguien del hogar. La cuenta de cobro muestra el **total cobrado**; ingresos, análisis y patrimonio cuentan como propio solo **neto − parte del socio**. El impuesto y la parte del socio quedan como pasivos (cuentas `payable`). Migración `20261203090000_invoicing.sql`.
+
+```sql
+invoice_partners (                          -- socios
+  id uuid PK, household_id uuid,
+  name text NOT NULL CHECK (length(trim(name)) > 0),
+  default_share_bps int NOT NULL DEFAULT 5000 CHECK (default_share_bps BETWEEN 1 AND 10000),
+  archived_at timestamptz NULL,             -- un socio con saldo 0 se archiva, nunca se borra
+  created_by uuid, created_at timestamptz, updated_at timestamptz, deleted_at timestamptz NULL,
+  client_rev int NOT NULL DEFAULT 1
+)
+
+invoices (
+  id uuid PK, household_id uuid,
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','issued','collected','void')),
+  number text, issued_on date,
+  client_tag_id uuid NULL REFERENCES tags (id) ON DELETE SET NULL,  -- borrar el tag deja la factura sin cliente
+  account_id uuid NULL REFERENCES accounts (id),   -- cuenta de cobro: del hogar y COMPARTIDA (visibility = 'household'), la base lo exige
+  currency_code text REFERENCES currencies (code), -- = moneda de la cuenta (trigger `invoices_currency_matches`)
+  net_amount bigint CHECK (net_amount > 0),
+  tax_rate_bps int CHECK (tax_rate_bps BETWEEN 0 AND 10000),
+  tax_amount bigint CHECK (tax_amount >= 0),
+  tax_overridden boolean NOT NULL DEFAULT false,   -- el impuesto (half-even) se corrigió a mano
+  total_amount bigint,                      -- = net_amount + tax_amount, exacto
+  partner_id uuid NULL REFERENCES invoice_partners (id), partner_share_bps int CHECK (partner_share_bps BETWEEN 1 AND 10000),
+  partner_amount bigint CHECK (partner_amount >= 0),   -- puede ser 0 con netos chicos
+  note text, collected_at timestamptz NULL,
+  created_by uuid, created_at timestamptz, updated_at timestamptz, deleted_at timestamptz NULL,
+  client_rev int NOT NULL DEFAULT 1,
+
+  -- Las relaciones de montos aplican solo fuera de borrador: un borrador puede tener
+  -- socio y no tener neto todavía.
+  CONSTRAINT invoice_complete CHECK (status = 'draft' OR (number, issued_on, account_id,
+    currency_code, net_amount, tax_rate_bps, tax_amount, total_amount IS NOT NULL)),   -- el cliente no se exige
+  CONSTRAINT invoice_totals CHECK (status = 'draft' OR total_amount = net_amount + tax_amount),
+  CONSTRAINT invoice_partner_pair CHECK ((partner_id IS NULL) = (partner_share_bps IS NULL)),
+  CONSTRAINT invoice_partner_amount CHECK (status = 'draft'
+    OR (partner_id IS NULL AND COALESCE(partner_amount,0) = 0)
+    OR (partner_id IS NOT NULL AND partner_amount IS NOT NULL AND partner_amount <= net_amount)),
+  CONSTRAINT invoice_collected CHECK ((status = 'collected') = (collected_at IS NOT NULL))
+)
+-- Sin UNIQUE de número. Índice (household_id, status) WHERE deleted_at IS NULL, más índices parciales de FK
+-- (account_id, client_tag_id, partner_id; y transactions.invoice_id).
+```
+
+Estados: `draft → issued → collected`, `issued → void`, y las vueltas (`collected → issued` al deshacer el cobro, `void → issued`). "Se cobró" crea tres patas en `transactions` con `invoice_id` + `invoice_leg`: ingreso propio (`own`), transferencia impuesto → cuenta (`tax`) y transferencia socio → cuenta (`partner`). Una pata en cero no se genera.
+
+**Pasivos.** Cuentas `kind = 'payable'`: una por (hogar, moneda) para el impuesto y una por (socio, moneda). Sus ids son **UUID v5** (`invoice-tax:{householdId}:{currency}`, `invoice-partner:{partnerId}:{currency}`): excepción acotada a v7, documentada en `CLAUDE.md`, que hace idempotente la creación entre dispositivos offline. No se borran (solo se archivan con saldo 0) y no se ofrecen en la captura.
+
+**RLS** (Patrón A, las dos tablas): SELECT solo por `current_households()`, **sin** `deleted_at IS NULL` (el soft delete es un UPDATE; ver `20260801020000`); INSERT con `can_write` + `created_by = auth.uid()` + pertenencia al mismo household de `account_id`, `client_tag_id` y `partner_id`; UPDATE con `USING` y `WITH CHECK` reales; sin DELETE. La cuenta de cobro tiene que ser `visibility = 'household'` (el `EXISTS` corre con la RLS de `accounts`: una cuenta privada haría fallar con 42501 las ediciones de otros miembros), y su moneda la de la cuenta (trigger). `household_id` y `created_by` inmutables por trigger (`*_immutable`). El pull y Dexie filtran `deleted_at`.
+
+**Quién puede qué.** Cualquier miembro con escritura (`can_write`) del hogar edita y anula facturas, aunque no sean suyas: es intencional (decisión 9). **Deshacer un cobro** es más estricto: solo quien lo cobró (autor de las patas) u owner/admin del hogar. Lo valida el cliente (`undoCollect`) y lo hace cumplir `tx_update` (autor u owner/admin). `tx_insert` y `tx_update` exigen que `invoice_id` sea de una factura del mismo hogar, y un trigger (`transactions_invoice_immutable`) impide cambiar `invoice_id`/`invoice_leg` una vez seteados (solo NULL → valor).
+
+**Purga y move.** `purge_household_data_step` borra `invoices` e `invoice_partners` en el paso `'transactions'`, antes de `'accounts'` y `'categories_rules'`. `check_move_accounts_preconditions` rechaza mover cuentas `payable`, cuentas con **cualquier** factura (anulada o borrada incluidas) y cuentas con cualquier movimiento con `invoice_id` (borrado incluido): mover dejaría facturas o patas apuntando a otro hogar y trabaría la purga.
+
 ---
 
 ## 3. Row Level Security
@@ -872,6 +941,7 @@ Las que no entran en las dos listas de § 2. La regla: **raíz** lleva `househol
 | `insights` | Raíz (Patrón A) | `created_at`, `dismissed_at`. **Sin `created_by`**: las genera el sistema |
 | `audit_log` | Raíz (Patrón A), solo lectura | `at` y `actor_id` son `created_at` y `created_by` con otro nombre. **Sin `updated_at` ni `deleted_at`**: append-only |
 | `import_batches` | Raíz (Patrón A) | `created_by`, `created_at`, `updated_at`, `status` |
+| `invoices` · `invoice_partners` | Raíz (Patrón A), § 2.10 | Las cuatro más `client_rev`. SELECT sin `deleted_at` |
 | `currencies` · `countries` · `fx_rates` | **Patrón C puro** | Ninguna de usuario: nadie las crea |
 | `institutions` · `instruments` · `asset_classes` | **Patrón C con clonado** | `source_id` cuando la fila vino de una global |
 
@@ -1008,7 +1078,7 @@ La reconciliación encontró nueve violaciones de reglas cerradas dentro de este
 | 3 | `trades` tenía `fx_rate` y `amount_base` sin `fx_source` ni `CHECK` pareado: inversiones nacía violando `needs_fx` | Misma forma que `transactions`, con `trades_fx_pair`. Ídem `transaction_splits`, `transaction_shares` y `settlements` |
 | 4 | El estado de sincronización no existía en el servidor y D2 filtra por él dentro de la lista servida | `sync_state` en `transactions` para lo que **llegó y salió mal** (`rejected`, `conflict`). Lo que nunca llegó vive solo en el outbox de Dexie: no puede tener columna en el servidor |
 | 5 | El paso 1 de la cadena de resolución de FX no tenía dónde guardarse | Tabla `fx_overrides` con `valid_from` / `valid_to`. Es un hecho con fecha, no una preferencia, y tiene que consultarse por la fecha del movimiento |
-| 6 | `households.enabled_modules` era `text[]` sin `CHECK` y la lista canónica vivía en un comentario | `CONSTRAINT enabled_modules_valid` con los seis |
+| 6 | `households.enabled_modules` era `text[]` sin `CHECK` y la lista canónica vivía en un comentario | `CONSTRAINT enabled_modules_valid` con los seis (siete desde Facturación, `20261203090000`) |
 | 7 | Cinco índices declarados, los cinco sobre `transactions`, ninguno sobre las FK que las políticas usan | Once índices más en § 3, incluido `household_members(profile_id)` que usa `current_households()` |
 | 8 | `settlements` no tenía forma de expresar método ni condonación, y J7/J10 los muestran | `method` y `status`, más `share_pct` y `split_mode` en `transaction_shares` para el "62 y 38" de J5 |
 

@@ -16,8 +16,8 @@ decisiones.** Todo lo demás se subordina a eso.
 - **Progresivo, no por perfiles.** La complejidad de la interfaz se revela según cuántas
   monedas usás, cuántos miembros hay en el grupo, y qué módulos opcionales prendiste — no
   hay un campo "perfil" en el modelo de datos.
-- **Seis módulos opcionales**, apagados por defecto: presupuestos, metas, recurrentes,
-  deudas, inversiones, grupo familiar. Apagar uno oculta, nunca borra.
+- **Siete módulos opcionales**, apagados por defecto: presupuestos, metas, recurrentes,
+  deudas, inversiones, grupo familiar y facturación. Apagar uno oculta, nunca borra.
 
 ## Stack
 
