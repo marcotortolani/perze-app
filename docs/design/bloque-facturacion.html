@@ -23,6 +23,10 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 .fp{width:700px;height:620px;display:flex;flex-direction:column;background:var(--surface-1);border-radius:20px;overflow:hidden;font-family:var(--font-sans);color:var(--text-primary)}
 .px{padding:0 20px}
 .body{flex:1;overflow:hidden}
+.pd div>span:first-child{flex:none!important}
+.pd div>span:nth-child(2){flex:1 1 auto;min-width:0;text-align:right;font-size:15px!important}
+.pd div{gap:10px!important}
+.scr{overflow-y:auto;padding-bottom:96px;scrollbar-width:none}
 .ft{padding:8px 20px 20px;display:flex;flex-direction:column;gap:4px}
 .ft2{display:flex;gap:8px}
 .lbl{font:500 13px/18px var(--font-sans);color:var(--text-muted);margin-bottom:8px}
@@ -49,7 +53,7 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 .h2{margin-top:72px;padding-top:28px;border-top:1px solid var(--border)}
 .h2 .a{font:600 32px/38px var(--font-sans);letter-spacing:-.02em}
 .h2 .b{font:400 16px/24px var(--font-sans);color:var(--text-secondary);max-width:76ch;margin:10px 0 0;text-wrap:pretty}
-.err{display:flex;gap:10px;font:500 13px/18px var(--font-sans);color:var(--critical)}
+.err{display:flex;gap:10px;font:500 13px/18px var(--font-sans);color:var(--text-primary)}
 </style>
 </helmet>
 <section class="{{ themeClass }}" style="background:var(--surface-1);color:var(--text-primary);font-family:var(--font-sans);padding:56px 64px 96px">
@@ -83,27 +87,27 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M1 · 375×812 · con datos <span>— héroe “pendiente de cobro” + IVA de lo emitido sin cobrar</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px">
 <div class="cap">Pendiente de cobro</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="sub" style="margin-top:6px">4 facturas · y US$ 1.220 en dólares</div>
 <div class="m13" style="margin-top:2px">IVA de facturas emitidas sin cobrar: $ 49.354 · US$ 220</div>
 </div>
-<div class="px body" style="padding-top:14px">
+<div class="px body scr" style="padding-top:14px">
 <div class="cap">Borradores · 1</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Sin número" meta="Cliente B · falta número y cuenta" value="Neto $ 30.000"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Sin número" meta="Cliente B · falta número y cuenta" value="Neto $ 30.000" hint-size="100%,64px"></x-import>
 <div class="cap sec">Pendientes · 4</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · 1 dic" value="$ 101.667"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0042" meta="Empresa Ejemplo · 12 nov · hace 21 días" value="$ 122.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0041" meta="Empresa Ejemplo · 8 nov · hace 25 días" value="US$ 1.220"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · 1 dic" value="$ 101.667" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0042" meta="Empresa Ejemplo · 12 nov · hace 21 días" value="$ 122.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0041" meta="Empresa Ejemplo · 8 nov · hace 25 días" value="US$ 1.220" hint-size="100%,64px"></x-import>
 <div class="cap sec">A pagar</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Se suma con cada cobro" value="$ 15.400"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Parte del socio de lo cobrado" value="$ 35.000"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Se suma con cada cobro" value="$ 15.400" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Parte del socio de lo cobrado" value="$ 35.000" hint-size="100%,64px"></x-import>
 <div class="cap sec">Cobradas · 2 · Anuladas · 1</div>
 </div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Nueva factura</x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Nueva factura</x-import></div>
 </div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
@@ -119,35 +123,35 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <sc-if value="{{ showStates }}" hint-placeholder-val="{{ true }}">
 <div class="wrap">
 <div><div class="lbl">M1 · vacío</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.EmptyState" icon="receipt" message="Todavía no cargaste facturas. Cargá la primera y mirá cuánto IVA y cuánto del socio te queda pendiente." action-label="Nueva factura"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.EmptyState" icon="receipt" message="Todavía no cargaste facturas. Cargá la primera y mirá cuánto IVA y cuánto del socio te queda pendiente." action-label="Nueva factura" hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M1 · cargando</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:12px;display:flex;flex-direction:column;gap:10px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="150" height="11"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="216" height="40" radius="12"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="260" height="13"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="150" height="11" hint-size="150px,11px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="216" height="40" radius="12" hint-size="216px,40px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="260" height="13" hint-size="260px,13px"></x-import>
 <div style="height:10px"></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
 </div></div></div>
 <div><div class="lbl">M1 · error</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir tus facturas." next="Lo que cargaste está guardado en el teléfono. Probá de nuevo."></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir tus facturas." next="Lo que cargaste está guardado en el teléfono. Probá de nuevo." hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M1 · offline <span style="font-weight:400">— los datos locales se ven y se cargan igual</span></div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="3"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="3" message="Sin conexión — se sincroniza al volver."></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="3" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="3" message="Sin conexión — se sincroniza al volver." hint-size="100%,36px"></x-import>
 <div class="px" style="padding-top:10px"><div class="cap">Pendiente de cobro</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="m13" style="margin-top:6px">IVA de facturas emitidas sin cobrar: $ 49.354 · US$ 220</div></div>
 <div class="px body" style="padding-top:14px">
 <div class="cap">Pendientes · 4</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · falta sincronizar" value="$ 101.667"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0042" meta="Empresa Ejemplo · 12 nov" value="$ 122.000"></x-import></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Nueva factura</x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · falta sincronizar" value="$ 101.667" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0042" meta="Empresa Ejemplo · 12 nov" value="$ 122.000" hint-size="100%,64px"></x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Nueva factura</x-import></div></div></div>
 </div>
 </sc-if>
 
@@ -156,32 +160,32 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="fd">
 <div class="side"><div class="cap" style="padding:0 12px 12px">Menú</div><div>Inicio</div><div>Movimientos</div><div>Cuentas</div><div>Análisis</div><div class="on">Facturación</div><div>Ajustes</div></div>
 <div style="width:500px;flex:none;display:flex;flex-direction:column">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px;display:flex;gap:16px;align-items:flex-end">
 <div style="flex:1"><div class="cap">Pendiente de cobro</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="m13" style="margin-top:6px">y US$ 1.220 · IVA de facturas emitidas sin cobrar: $ 49.354 · US$ 220</div></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="md" full-width="{{ false }}">Nueva factura</x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="md" full-width="{{ false }}" hint-size="auto,48px">Nueva factura</x-import></div>
 <div class="px body" style="padding-top:14px">
 <div class="cap">Borradores · 1</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Sin número" meta="Cliente B · falta número y cuenta" value="Neto $ 30.000"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Sin número" meta="Cliente B · falta número y cuenta" value="Neto $ 30.000" hint-size="100%,64px"></x-import>
 <div class="cap sec">Pendientes · 4</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · 1 dic" value="$ 101.667"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020"></x-import>
-<div class="sel"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0042" meta="Empresa Ejemplo · 12 nov · hace 21 días" value="$ 122.000"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0041" meta="Empresa Ejemplo · 8 nov · hace 25 días" value="US$ 1.220"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · 1 dic" value="$ 101.667" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020" hint-size="100%,64px"></x-import>
+<div class="sel"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0042" meta="Empresa Ejemplo · 12 nov · hace 21 días" value="$ 122.000" hint-size="100%,64px"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0041" meta="Empresa Ejemplo · 8 nov · hace 25 días" value="US$ 1.220" hint-size="100%,64px"></x-import>
 <div class="cap sec">A pagar</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Se suma con cada cobro" value="$ 15.400"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Parte del socio de lo cobrado" value="$ 35.000"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Se suma con cada cobro" value="$ 15.400" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Parte del socio de lo cobrado" value="$ 35.000" hint-size="100%,64px"></x-import>
 <div class="cap sec">Cobradas · 2</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039" meta="Empresa Ejemplo · cobrada 25 nov" value="$ 61.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038" meta="Cliente B · cobrada 12 nov" value="$ 24.400"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039" meta="Empresa Ejemplo · cobrada 25 nov" value="$ 61.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038" meta="Cliente B · cobrada 12 nov" value="$ 24.400" hint-size="100%,64px"></x-import>
 </div></div>
 <div style="flex:1;margin:12px 16px 16px 0;background:var(--surface-1);border-radius:20px;display:flex;flex-direction:column;overflow:hidden">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Total a cobrar</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="clock">Pendiente · 21 días sin cobrar</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="clock" hint-size="auto,22px">Pendiente · 21 días sin cobrar</x-import></div>
 <div class="sub" style="margin-top:8px">Empresa Ejemplo · emitida el 12 nov · Cuenta Compartida Ejemplo</div></div>
 <div class="px body" style="padding-top:16px;display:flex;gap:32px">
 <div style="flex:1"><div class="cap">Factura</div>
@@ -189,9 +193,9 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div style="flex:1"><div class="cap">Reparto al cobrar</div>
 <div class="ln"><span class="k">Socio A · 50 % del neto</span><span class="v">$ 50.000</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 50.000</span></div><div class="m13" style="margin-top:6px">Sincronizada</div></div></div>
 <div class="ft" style="flex-direction:row;align-items:center;gap:12px">
-<div style="flex:2"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Se cobró</x-import></div>
-<div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md">Editar</x-import></div>
-<div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md">Anular</x-import></div></div>
+<div style="flex:2"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Se cobró</x-import></div>
+<div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md" hint-size="100%,48px">Editar</x-import></div>
+<div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md" hint-size="100%,48px">Anular</x-import></div></div>
 </div>
 </div></div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
@@ -205,29 +209,29 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <sc-if value="{{ showStates }}" hint-placeholder-val="{{ true }}">
 <div class="wrap">
 <div><div class="lbl">M1 · 1440 · vacío (columna de lista; el panel muestra “Elegí una factura”)</div><div class="fc">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}"></x-import>
-<div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.EmptyState" icon="receipt" message="Todavía no cargaste facturas. Cargá la primera y mirá cuánto IVA y cuánto del socio te queda pendiente." action-label="Nueva factura"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.EmptyState" icon="receipt" message="Todavía no cargaste facturas. Cargá la primera y mirá cuánto IVA y cuánto del socio te queda pendiente." action-label="Nueva factura" hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M1 · 1440 · cargando</div><div class="fc">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:12px;display:flex;flex-direction:column;gap:10px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="150" height="11"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="216" height="40" radius="12"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="150" height="11" hint-size="150px,11px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="216" height="40" radius="12" hint-size="216px,40px"></x-import>
 <div style="height:10px"></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import></div></div></div>
 <div><div class="lbl">M1 · 1440 · error</div><div class="fc">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}"></x-import>
-<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir tus facturas." next="Lo que cargaste está guardado en el teléfono. Probá de nuevo."></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir tus facturas." next="Lo que cargaste está guardado en el teléfono. Probá de nuevo." hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M1 · 1440 · offline</div><div class="fc">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}" sync-state="offline" pending="3"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="3" message="Sin conexión — se sincroniza al volver."></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Facturación" show-scope="{{ false }}" sync-state="offline" pending="3" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="3" message="Sin conexión — se sincroniza al volver." hint-size="100%,36px"></x-import>
 <div class="px" style="padding-top:10px"><div class="cap">Pendiente de cobro</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}"></x-import></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="273687" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div></div>
 <div class="px" style="padding-top:14px"><div class="cap">Pendientes · 4</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · falta sincronizar" value="$ 101.667"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0044" meta="Empresa Ejemplo · falta sincronizar" value="$ 101.667" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0043" meta="Cliente B · 28 nov" value="$ 50.020" hint-size="100%,64px"></x-import></div></div></div>
 </div>
 </sc-if>
 
@@ -238,23 +242,23 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M2 · 375 · vacío (nueva) <span>— el neto primero; lo demás ya viene preseleccionado</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px body" style="padding-top:6px">
 <div class="cap">Neto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="0" size="hero" show-sign="{{ false }}"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="0" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="m13" style="margin-top:4px">Tocá el monto para escribirlo</div>
-<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %"></x-import></div>
+<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %" hint-size="100%,44px"></x-import></div>
 <div style="margin-top:10px">
-<div class="ln"><span class="k">Impuesto · 22 %</span><span class="v">$ 0</span><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}">Corregir</x-import></div>
+<div class="ln"><span class="k">Impuesto · 22 %</span><span class="v">$ 0</span><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" hint-size="auto,44px">Corregir</x-import></div>
 <div class="ln em"><span class="k">Total a cobrar</span><span class="v">$ 0</span></div></div>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ quien }}" value="Solo mía"></x-import></div>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ quien }}" value="Solo mía" hint-size="100%,44px"></x-import></div>
 <div style="margin-top:6px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="Sin número"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Elegir"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="Hoy · 3 dic"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta" value="Cuenta Compartida Ejemplo"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Nota" value="Agregar"></x-import></div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" disabled="{{ true }}">Guardar borrador</x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="Sin número" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Elegir" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="Hoy · 3 dic" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Nota" value="Agregar" hint-size="100%,64px"></x-import></div></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" disabled="{{ true }}" hint-size="100%,64px">Guardar borrador</x-import></div>
 </div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
@@ -269,35 +273,36 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M2 · 375 · editando, con impuesto corregido <span>— arriba</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px body" style="padding-top:6px">
 <div class="cap">Neto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %" hint-size="100%,44px"></x-import></div>
 <div style="margin-top:10px">
 <div class="ln"><span class="k">Impuesto · 22 %</span><span class="v">$ 18.334</span></div>
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit">Corregido a mano</x-import><span class="m13">Calculado: $ 18.333</span><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" icon="undo">Volver al calculado</x-import></div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit" hint-size="auto,22px">Corregido a mano</x-import><span class="m13">Calculado: $ 18.333</span><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" icon="undo" hint-size="auto,44px">Volver al calculado</x-import></div>
 <div class="ln em" style="margin-top:6px"><span class="k">Total a cobrar</span><span class="v">$ 101.667</span></div></div>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ quien }}" value="Con socio"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Socio" value="Socio A"></x-import>
-<div style="margin-top:2px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ partes }}" value="50 %"></x-import></div>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ quien }}" value="Con socio" hint-size="100%,44px"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Socio" value="Socio A" hint-size="100%,64px"></x-import>
+<div style="margin-top:2px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ partes }}" value="50 %" hint-size="100%,44px"></x-import></div>
 <div style="margin-top:10px"><div class="ln"><span class="k">Parte de Socio A</span><span class="v">$ 41.666</span></div>
 <div class="ln"><span class="k">Tu parte</span><span class="v">$ 41.667</span></div>
 <div class="m13">Se calcula sobre el neto. El impuesto va a “IVA a pagar”.</div></div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Guardar cambios</x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Guardar cambios</x-import></div>
 </div></div>
 <div><div class="lbl">M2 · 375 · mismo formulario, scroll abajo</div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px body" style="padding-top:6px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="0044"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Empresa Ejemplo"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="1 dic 2026"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta" meta="Solo cuentas compartidas" value="Cuenta Compartida Ejemplo"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Input" label="Nota" value="Servicio de noviembre" hint="Opcional"></x-import>
-<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="clock">Se guarda como Pendiente</x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="0044" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Empresa Ejemplo" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="1 dic 2026" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import>
+<div class="m13" style="margin:-6px 0 8px">Solo cuentas compartidas</div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Input" label="Nota" value="Servicio de noviembre" hint="Opcional" hint-size="100%,80px"></x-import>
+<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="clock" hint-size="auto,22px">Se guarda como Pendiente</x-import></div>
 <div class="m13" style="margin-top:8px">Cuando la cobres, la cuenta suma $ 101.667 y se crean IVA a pagar y A pagar a Socio A.</div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Guardar cambios</x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Guardar cambios</x-import></div>
 </div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
@@ -313,62 +318,62 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <sc-if value="{{ showStates }}" hint-placeholder-val="{{ true }}">
 <div class="wrap">
 <div><div class="lbl">M2 · keypad del neto</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Neto de la factura" on-close="{{ noop }}" height="auto">
-<div style="text-align:center;padding:4px 0 10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero-xl" show-sign="{{ false }}"></x-import><div class="m13" style="margin-top:6px">Impuesto 22 %: $ 18.333 · Total: $ 101.666</div></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}"></x-import>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Listo</x-import></div></x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Neto de la factura" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
+<div style="text-align:center;padding:4px 0 10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero-xl" show-sign="{{ false }}" hint-size="auto,64px"></x-import><div class="m13" style="margin-top:6px">Impuesto 22 %: $ 18.333 · Total: $ 101.666</div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" hint-size="100%,280px"></x-import>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Listo</x-import></div></x-import></div></div>
 <div><div class="lbl">M2 · corregir el impuesto</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Impuesto de la factura" on-close="{{ noop }}" height="auto">
-<div style="text-align:center;padding:4px 0 10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="18334" size="hero-xl" show-sign="{{ false }}"></x-import><div class="m13" style="margin-top:6px">Calculado: $ 18.333 (22 % de $ 83.333)</div></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" operators="{{ false }}"></x-import>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Usar $ 18.334</x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md">Volver al calculado</x-import></div></x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Impuesto de la factura" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
+<div style="text-align:center;padding:4px 0 10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="18334" size="hero-xl" show-sign="{{ false }}" hint-size="auto,64px"></x-import><div class="m13" style="margin-top:6px">Calculado: $ 18.333 (22 % de $ 83.333)</div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" operators="{{ false }}" hint-size="100%,280px"></x-import>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Usar $ 18.334</x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md" hint-size="100%,48px">Volver al calculado</x-import></div></x-import></div></div>
 <div><div class="lbl">M2 · tasa “Otro” (a medida)</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Otra tasa de impuesto" on-close="{{ noop }}" height="auto">
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Otra tasa de impuesto" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
 <div class="cap">Las que ya usaste</div>
 <div class="opt"><span style="flex:1">7 %</span></div><div class="opt"><span style="flex:1">3,5 %</span></div>
 <div style="text-align:center;padding:14px 0 10px"><span class="big">7,5 %</span></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" operators="{{ false }}"></x-import>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Usar 7,5 %</x-import></div></x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" operators="{{ false }}" hint-size="100%,280px"></x-import>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Usar 7,5 %</x-import></div></x-import></div></div>
 <div><div class="lbl">M2 · borrador: falta número y no hay cuenta compartida</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Nueva factura" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px body" style="padding-top:6px">
 <div class="cap">Neto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="30000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit">Se guarda como borrador</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="30000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit" hint-size="auto,22px">Se guarda como borrador</x-import></div>
 <div class="m13" style="margin-top:6px">Para emitirla falta: número y cuenta.</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="Falta"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Cliente B"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="Falta" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Cliente B" hint-size="100%,64px"></x-import>
 <div style="margin-top:10px"><div class="cap">Cuenta</div>
-<div class="err" style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="alert" size="16"></x-import><span>No hay cuentas compartidas. Marcá una como compartida en Cuentas para poder cobrar, o guardá como borrador.</span></div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}">Ir a Cuentas</x-import></div></div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Guardar borrador</x-import></div></div></div>
+<div class="err" style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="alert" size="16" hint-size="16px,16px"></x-import><span>No hay cuentas compartidas. Marcá una como compartida en Cuentas para poder cobrar, o guardá como borrador.</span></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" hint-size="auto,44px">Ir a Cuentas</x-import></div></div></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Guardar borrador</x-import></div></div></div>
 <div><div class="lbl">M2 · aviso al cambiar el neto o la tasa con impuesto corregido</div><div style="width:375px;background:var(--page);border-radius:24px;padding:20px;box-sizing:border-box;font-family:var(--font-sans)">
 <div class="ln"><span class="k">Impuesto · 22 %</span><span class="v">$ 18.351</span></div>
-<div style="display:flex;gap:10px;align-items:flex-start" class="m13"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="alert" size="16"></x-import><span style="color:var(--text-primary)">Se recalculó el impuesto: corregilo si no coincide con la factura.</span></div>
+<div style="display:flex;gap:10px;align-items:flex-start" class="m13"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="alert" size="16" hint-size="16px,16px"></x-import><span style="color:var(--text-primary)">Se recalculó el impuesto: corregilo si no coincide con la factura.</span></div>
 <div class="ln em" style="margin-top:6px"><span class="k">Total a cobrar</span><span class="v">$ 101.766</span></div>
-<div style="margin-top:4px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}">Corregir</x-import></div></div></div>
+<div style="margin-top:4px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" hint-size="auto,44px">Corregir</x-import></div></div></div>
 <div><div class="lbl">M2 · cargando (editar)</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:12px;display:flex;flex-direction:column;gap:10px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="60" height="11"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="40" radius="12"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100%" height="44" radius="20"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100%" height="96" radius="20"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="60" height="11" hint-size="60px,11px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="40" radius="12" hint-size="200px,40px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100%" height="44" radius="20" hint-size="100%px,44px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100%" height="96" radius="20" hint-size="100%px,96px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import></div></div></div>
 <div><div class="lbl">M2 · error al abrir</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir la factura 0044." next="Está guardada en el teléfono. Probá de nuevo o volvé a la lista."></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir la factura 0044." next="Está guardada en el teléfono. Probá de nuevo o volvé a la lista." hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M2 · offline (se puede guardar igual)</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="2"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="2" message="Sin conexión — se guarda en el teléfono y sale al volver."></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="2" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="2" message="Sin conexión — se guarda en el teléfono y sale al volver." hint-size="100%,36px"></x-import>
 <div class="px body" style="padding-top:10px"><div class="cap">Neto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %" hint-size="100%,44px"></x-import></div>
 <div class="ln em" style="margin-top:12px"><span class="k">Total a cobrar</span><span class="v">$ 101.667</span></div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Guardar cambios</x-import></div></div></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Guardar cambios</x-import></div></div></div>
 </div>
 </sc-if>
 
@@ -376,26 +381,26 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="ttl">M2 · 1440 · editando <span>— pantalla completa (sin shell): formulario + resumen en vivo</span></div>
 <div class="fd" style="justify-content:center;gap:48px">
 <div style="width:560px;display:flex;flex-direction:column">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0044" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="body" style="padding-top:6px">
 <div class="cap">Neto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %"></x-import></div>
-<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit">Corregido a mano</x-import><span class="m13">Calculado: $ 18.333</span><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" icon="undo">Volver al calculado</x-import></div>
-<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ quien }}" value="Con socio"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Socio" value="Socio A"></x-import>
-<div style="margin-top:2px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ partes }}" value="50 %"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="83333" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ tasas }}" value="22 %" hint-size="100%,44px"></x-import></div>
+<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit" hint-size="auto,22px">Corregido a mano</x-import><span class="m13">Calculado: $ 18.333</span><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" icon="undo" hint-size="auto,44px">Volver al calculado</x-import></div>
+<div style="margin-top:14px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ quien }}" value="Con socio" hint-size="100%,44px"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Socio" value="Socio A" hint-size="100%,64px"></x-import>
+<div style="margin-top:2px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SegmentedControl" options="{{ partes }}" value="50 %" hint-size="100%,44px"></x-import></div>
 <div style="margin-top:6px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="0044"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Empresa Ejemplo"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="1 dic 2026"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta" value="Cuenta Compartida Ejemplo"></x-import></div></div>
-<div style="padding:8px 0 24px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Guardar cambios</x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Número" value="0044" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cliente" value="Empresa Ejemplo" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="1 dic 2026" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import></div></div>
+<div style="padding:8px 0 24px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Guardar cambios</x-import></div></div>
 <div style="width:340px;padding-top:72px"><div style="background:var(--surface-1);border-radius:20px;padding:20px">
 <div class="cap">Resumen</div>
 <div class="ln"><span class="k">Neto</span><span class="v">$ 83.333</span></div><div class="ln"><span class="k">Impuesto · corregido</span><span class="v">$ 18.334</span></div><div class="ln em"><span class="k">Total a cobrar</span><span class="v">$ 101.667</span></div>
 <div class="ln" style="margin-top:10px"><span class="k">Parte de Socio A</span><span class="v">$ 41.666</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 41.667</span></div>
-<div style="margin-top:12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="clock">Se guarda como Pendiente</x-import></div></div></div>
+<div style="margin-top:12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="clock" hint-size="auto,22px">Se guarda como Pendiente</x-import></div></div></div>
 </div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
@@ -411,10 +416,10 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M3 · 375 · Pendiente <span>— Se cobró es la acción primaria</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Total a cobrar</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="clock">Pendiente · 21 días sin cobrar</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="clock" hint-size="auto,22px">Pendiente · 21 días sin cobrar</x-import></div>
 <div class="sub" style="margin-top:8px">Empresa Ejemplo · emitida el 12 nov</div></div>
 <div class="px body" style="padding-top:14px">
 <div class="cap">Factura</div>
@@ -422,21 +427,21 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="cap sec">Reparto al cobrar</div>
 <div class="ln"><span class="k">Socio A · 50 % del neto</span><span class="v">$ 50.000</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 50.000</span></div>
 <div class="m13" style="margin-top:6px">Cuenta Compartida Ejemplo · Sincronizada</div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Se cobró</x-import>
-<div class="ft2"><div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm">Editar</x-import></div><div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm">Anular</x-import></div></div></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Se cobró</x-import>
+<div class="ft2"><div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" hint-size="100%,44px">Editar</x-import></div><div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" hint-size="100%,44px">Anular</x-import></div></div></div>
 </div></div>
 <div><div class="lbl">M3 · sheet “Se cobró”: fecha y qué pasa en las cuentas</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Se cobró la factura 0042" on-close="{{ noop }}" height="auto">
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Se cobró la factura 0042" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
 <div class="cap">¿Qué día se cobró?</div>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.DateStrip" days="{{ cobroDays }}" value="2026-12-03"></x-import></div>
-<div style="margin-top:4px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}">Otra fecha</x-import></div>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.DateStrip" days="{{ cobroDays }}" value="2026-12-03" hint-size="100%,64px"></x-import></div>
+<div style="margin-top:4px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" hint-size="auto,44px">Otra fecha</x-import></div>
 <div class="cap sec">Esto pasa al cobrarla</div>
 <div class="ln"><span class="k">Cuenta Compartida Ejemplo suma</span><span class="v">+ $ 122.000</span></div>
 <div class="ln"><span class="k">Tu ingreso (Facturación)</span><span class="v">+ $ 50.000</span></div>
 <div class="ln"><span class="k">IVA a pagar</span><span class="v">+ $ 22.000</span></div>
 <div class="ln"><span class="k">A pagar a Socio A</span><span class="v">+ $ 50.000</span></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Se cobró</x-import></div></x-import></div></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Se cobró</x-import></div></x-import></div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
 <div><b>1 · Jerarquía:</b> total en héroe, estado en StatusBadge (neutral que escala a warning a los 7 días: lo calcula el componente), desglose en dos grupos.</div>
@@ -451,30 +456,30 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M3 · 375 · Cobrada <span>— quien cobró o un admin</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Cobrado</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check">Cobrada el 3 dic</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check" hint-size="auto,22px">Cobrada el 3 dic</x-import></div>
 <div class="sub" style="margin-top:8px">Empresa Ejemplo · Cuenta Compartida Ejemplo</div></div>
 <div class="px body" style="padding-top:14px">
 <div class="ln"><span class="k">Neto</span><span class="v">$ 100.000</span></div><div class="ln"><span class="k">IVA 22 %</span><span class="v">$ 22.000</span></div>
 <div class="ln"><span class="k">Socio A · 50 %</span><span class="v">$ 50.000</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 50.000</span></div>
 <div class="m13" style="margin-top:6px">Falta sincronizar 3 cambios · sale al volver la señal</div></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.UndoToast" message="Cobrada: Cuenta Compartida Ejemplo suma $ 122.000." on-undo="{{ noop }}"></x-import>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg">Deshacer cobro</x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm">Editar número y nota</x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.UndoToast" message="Cobrada: Cuenta Compartida Ejemplo suma $ 122.000." on-undo="{{ noop }}" hint-size="100%,60px"></x-import>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg" hint-size="100%,64px">Deshacer cobro</x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" hint-size="100%,44px">Editar número y nota</x-import></div>
 </div></div>
 <div><div class="lbl">M3 · Cobrada, vista de quien NO puede deshacer</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Cobrado</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check">Cobrada el 3 dic por Miembro A</x-import></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check" hint-size="auto,22px">Cobrada el 3 dic por Miembro A</x-import></div></div>
 <div class="px body" style="padding-top:14px">
 <div class="ln"><span class="k">Neto</span><span class="v">$ 100.000</span></div><div class="ln"><span class="k">IVA 22 %</span><span class="v">$ 22.000</span></div>
 <div class="ln"><span class="k">Socio A · 50 %</span><span class="v">$ 50.000</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 50.000</span></div>
 <div class="m13" style="margin-top:6px">Sincronizada</div></div>
-<div class="ft"><div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0 12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="lock" size="18"></x-import><span class="sub">Solo Miembro A o un admin pueden deshacer este cobro. Pedíselo a alguno de los dos.</span></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm">Editar número y nota</x-import></div>
+<div class="ft"><div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0 12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="lock" size="18" hint-size="18px,18px"></x-import><span class="sub">Solo Miembro A o un admin pueden deshacer este cobro. Pedíselo a alguno de los dos.</span></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" hint-size="100%,44px">Editar número y nota</x-import></div>
 </div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
@@ -488,56 +493,56 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M3 · 375 · Anulada <span>— Deshacer anulación</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0040" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0040" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Total anulado</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="12200" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="close">Anulada el 5 nov</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="12200" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="close" hint-size="auto,22px">Anulada el 5 nov</x-import></div>
 <div class="sub" style="margin-top:8px">Cliente B. No cuenta en pendientes, ingresos ni IVA.</div></div>
 <div class="px body" style="padding-top:14px"><div class="ln"><span class="k">Neto</span><span class="v">$ 10.000</span></div><div class="ln"><span class="k">IVA 22 %</span><span class="v">$ 2.200</span></div></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg">Deshacer anulación</x-import></div></div></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg" hint-size="100%,64px">Deshacer anulación</x-import></div></div></div>
 <div><div class="lbl">M3 · Borrador</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Borrador" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Borrador" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Neto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="30000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit">Borrador · falta número y cuenta</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="30000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="edit" hint-size="auto,22px">Borrador · falta número y cuenta</x-import></div>
 <div class="sub" style="margin-top:8px">Cliente B. Completala y pasa a Pendiente sola.</div></div>
-<div class="ft" style="margin-top:auto"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Completar</x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm">Borrar borrador</x-import></div></div></div>
+<div class="ft" style="margin-top:auto"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Completar</x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" hint-size="100%,44px">Borrar borrador</x-import></div></div></div>
 <div><div class="lbl">M3 · los movimientos de la factura cambiaron → Rehacer cobro</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0039" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0039" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Cobrado</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="61000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="alert">Los movimientos de esta factura cambiaron</x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="61000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="alert" hint-size="auto,22px">Los movimientos de esta factura cambiaron</x-import></div>
 <div class="sub" style="margin-top:8px">Alguien editó el cobro por fuera de la app. Rehacerlo lo deja como esta factura dice: IVA $ 11.000, Socio A $ 25.000, tu parte $ 25.000.</div></div>
-<div class="ft" style="margin-top:auto"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Rehacer cobro</x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm">Ver los movimientos</x-import></div></div></div>
+<div class="ft" style="margin-top:auto"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Rehacer cobro</x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" hint-size="100%,44px">Ver los movimientos</x-import></div></div></div>
 <div><div class="lbl">M3 · estado de sync del cobro (recorte, 3 casos)</div><div style="width:375px;background:var(--page);border-radius:24px;padding:20px 0;display:flex;flex-direction:column;gap:18px;font-family:var(--font-sans)">
 <div class="px"><div class="cap">Sincronizada</div><div class="m13" style="margin-top:4px">Cuenta Compartida Ejemplo · Sincronizada</div></div>
 <div class="px"><div class="cap">Pendiente de enviar</div><div class="m13" style="margin-top:4px">Falta sincronizar 3 cambios · sale al volver la señal</div></div>
-<div><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" status="critical" message="No se pudo sincronizar el cobro. Está a salvo en el teléfono."></x-import>
-<div class="px" style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}">Ver sincronización</x-import></div></div></div></div>
+<div><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" status="critical" message="No se pudo sincronizar el cobro. Está a salvo en el teléfono." hint-size="100%,36px"></x-import>
+<div class="px" style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="sm" full-width="{{ false }}" hint-size="auto,44px">Ver sincronización</x-import></div></div></div></div>
 </div>
 
 <sc-if value="{{ showStates }}" hint-placeholder-val="{{ true }}">
 <div class="wrap">
 <div><div class="lbl">M3 · cargando</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:12px;display:flex;flex-direction:column;gap:10px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100" height="11"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="40" radius="12"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="180" height="22" radius="12"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100" height="11" hint-size="100px,11px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="40" radius="12" hint-size="200px,40px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="180" height="22" radius="12" hint-size="180px,22px"></x-import>
 <div style="height:10px"></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import></div></div></div>
 <div><div class="lbl">M3 · error</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir la factura 0042." next="Está guardada en el teléfono. Probá de nuevo o volvé a la lista."></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir la factura 0042." next="Está guardada en el teléfono. Probá de nuevo o volvé a la lista." hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M3 · offline (cobrar funciona igual)</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="2"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="2" message="Sin conexión — el cobro queda en el teléfono y sale al volver."></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Factura 0042" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="2" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="2" message="Sin conexión — el cobro queda en el teléfono y sale al volver." hint-size="100%,36px"></x-import>
 <div class="px" style="padding-top:10px"><div class="cap">Total a cobrar</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="clock">Pendiente · 21 días sin cobrar</x-import></div></div>
-<div class="ft" style="margin-top:auto"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Se cobró</x-import></div></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="warning" icon="clock" hint-size="auto,22px">Pendiente · 21 días sin cobrar</x-import></div></div>
+<div class="ft" style="margin-top:auto"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Se cobró</x-import></div></div></div>
 </div>
 </sc-if>
 
@@ -546,22 +551,22 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="wrap" style="margin-top:0">
 <div><div class="lbl">Cobrada · con permiso</div><div class="fp">
 <div class="px" style="padding-top:24px"><div class="cap">Cobrado</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check">Cobrada el 3 dic</x-import></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check" hint-size="auto,22px">Cobrada el 3 dic</x-import></div></div>
 <div class="px body" style="padding-top:16px;display:flex;gap:32px"><div style="flex:1"><div class="ln"><span class="k">Neto</span><span class="v">$ 100.000</span></div><div class="ln"><span class="k">IVA 22 %</span><span class="v">$ 22.000</span></div></div><div style="flex:1"><div class="ln"><span class="k">Socio A · 50 %</span><span class="v">$ 50.000</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 50.000</span></div></div></div>
-<div class="ft" style="flex-direction:row;gap:12px"><div style="flex:2"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg">Deshacer cobro</x-import></div><div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md">Editar</x-import></div></div></div></div>
+<div class="ft" style="flex-direction:row;gap:12px"><div style="flex:2"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg" hint-size="100%,64px">Deshacer cobro</x-import></div><div style="flex:1"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md" hint-size="100%,48px">Editar</x-import></div></div></div></div>
 <div><div class="lbl">Cobrada · sin permiso para deshacer</div><div class="fp">
 <div class="px" style="padding-top:24px"><div class="cap">Cobrado</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check">Cobrada el 3 dic por Miembro A</x-import></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="122000" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.StatusBadge" status="neutral" icon="check" hint-size="auto,22px">Cobrada el 3 dic por Miembro A</x-import></div></div>
 <div class="px body" style="padding-top:16px"><div class="ln"><span class="k">Socio A · 50 %</span><span class="v">$ 50.000</span></div><div class="ln"><span class="k">Tu parte</span><span class="v">$ 50.000</span></div></div>
-<div class="ft"><div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0 12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="lock" size="18"></x-import><span class="sub">Solo Miembro A o un admin pueden deshacer este cobro. Pedíselo a alguno de los dos.</span></div></div></div></div>
+<div class="ft"><div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0 12px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="lock" size="18" hint-size="18px,18px"></x-import><span class="sub">Solo Miembro A o un admin pueden deshacer este cobro. Pedíselo a alguno de los dos.</span></div></div></div></div>
 <div><div class="lbl">Cargando el panel</div><div class="fp"><div class="px" style="padding-top:24px;display:flex;flex-direction:column;gap:10px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100" height="11"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="220" height="40" radius="12"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="22" radius="12"></x-import>
-<div style="height:10px"></div><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import></div></div></div>
-<div><div class="lbl">Error en el panel</div><div class="fp"><div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir la factura 0042." next="Está guardada en el teléfono. Probá de nuevo."></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="100" height="11" hint-size="100px,11px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="220" height="40" radius="12" hint-size="220px,40px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="22" radius="12" hint-size="200px,22px"></x-import>
+<div style="height:10px"></div><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import></div></div></div>
+<div><div class="lbl">Error en el panel</div><div class="fp"><div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir la factura 0042." next="Está guardada en el teléfono. Probá de nuevo." hint-size="100%,200px"></x-import></div></div></div>
 </div></div></div>
 
 <!-- ================= M4 · PAGAR UN PASIVO ================= -->
@@ -571,37 +576,40 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M4 · 375 · pagar <span>— el monto y la cuenta ya vienen resueltos</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto">
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
 <div class="cap">Monto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="m13" style="margin-top:4px">Debés $ 15.400. Podés pagar menos.</div>
 <div style="margin-top:8px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" meta="Ahí se acumuló · saldo $ 140.000" value="Cuenta Compartida Ejemplo"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="Hoy · 3 dic"></x-import></div>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar $ 15.400</x-import></div></x-import></div></div>
+<div class="pd"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import></div>
+<div class="m13" style="margin:-6px 0 8px">Ahí se acumuló · saldo $ 140.000</div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="Hoy · 3 dic" hint-size="100%,64px"></x-import></div>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar $ 15.400</x-import></div></x-import></div></div>
 <div><div class="lbl">M4 · cambiar el monto</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Monto a pagar" on-close="{{ noop }}" height="auto">
-<div style="text-align:center;padding:4px 0 10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="10000" size="hero-xl" show-sign="{{ false }}"></x-import><div class="m13" style="margin-top:6px">Quedan $ 5.400 por pagar</div></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" operators="{{ false }}"></x-import>
-<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar $ 10.000</x-import></div></x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Monto a pagar" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
+<div style="text-align:center;padding:4px 0 10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="10000" size="hero-xl" show-sign="{{ false }}" hint-size="auto,64px"></x-import><div class="m13" style="margin-top:6px">Quedan $ 5.400 por pagar</div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Keypad" on-key="{{ noop }}" operators="{{ false }}" hint-size="100%,280px"></x-import>
+<div style="margin-top:8px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar $ 10.000</x-import></div></x-import></div></div>
 <div><div class="lbl">M4 · error: la cuenta no alcanza</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto">
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
 <div class="cap">Monto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" meta="Saldo $ 9.000" value="Cuenta Compartida Ejemplo"></x-import>
-<div class="err" style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="alert" size="16"></x-import><span>Cuenta Compartida Ejemplo tiene $ 9.000 y no puede quedar en negativo. Pagá hasta $ 9.000, elegí otra cuenta o cargá un ingreso primero.</span></div>
-<div style="margin-top:10px;display:flex;flex-direction:column;gap:4px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg">Pagar $ 9.000</x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md">Elegir otra cuenta</x-import></div></x-import></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div class="pd"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import></div>
+<div class="m13" style="margin:-6px 0 8px">Saldo $ 9.000</div>
+<div class="err" style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Icon" name="alert" size="16" hint-size="16px,16px"></x-import><span>Cuenta Compartida Ejemplo tiene $ 9.000 y no puede quedar en negativo. Pagá hasta $ 9.000, elegí otra cuenta o cargá un ingreso primero.</span></div>
+<div style="margin-top:10px;display:flex;flex-direction:column;gap:4px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="secondary" size="lg" hint-size="100%,64px">Pagar $ 9.000</x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="ghost" size="md" hint-size="100%,48px">Elegir otra cuenta</x-import></div></x-import></div></div>
 <div><div class="lbl">M4 · offline</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="1"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto">
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="1" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
 <div class="cap">Monto</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" meta="Ahí se acumuló" value="Cuenta Compartida Ejemplo"></x-import>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<div class="pd"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import></div>
+<div class="m13" style="margin:-6px 0 8px">Ahí se acumuló</div>
 <div class="m13" style="margin:6px 0 10px">Sin conexión: el pago queda en el teléfono y sale al volver.</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar $ 15.400</x-import></x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar $ 15.400</x-import></x-import></div></div>
 </div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="wrap"><div class="card2"><div class="cap">Anotaciones M4</div><div class="t">
@@ -616,21 +624,21 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="ttl">M4 · 1440 · el sheet se ancla al panel de detalle <span>— <span class="mono">container="parent"</span></span></div>
 <div class="fd">
 <div class="side"><div class="cap" style="padding:0 12px 12px">Menú</div><div>Inicio</div><div>Movimientos</div><div class="on">Cuentas</div><div>Análisis</div><div>Facturación</div><div>Ajustes</div></div>
-<div style="width:500px;flex:none"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Cuentas" show-scope="{{ false }}"></x-import>
+<div style="width:500px;flex:none"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Cuentas" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Cuentas</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta Compartida Ejemplo" meta="Compartida" value="$ 140.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Efectivo" meta="Personal" value="$ 12.000"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta Compartida Ejemplo" meta="Compartida" value="$ 140.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Efectivo" meta="Personal" value="$ 12.000" hint-size="100%,64px"></x-import>
 <div class="cap sec">Pasivos</div>
-<div class="sel"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Facturación" value="$ 15.400"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Facturación" value="$ 35.000"></x-import></div></div>
+<div class="sel"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Facturación" value="$ 15.400" hint-size="100%,64px"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Facturación" value="$ 35.000" hint-size="100%,64px"></x-import></div></div>
 <div style="flex:1;margin:12px 16px 16px 0;background:var(--surface-1);border-radius:20px;position:relative;overflow:hidden">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" show-scope="{{ false }}"></x-import>
-<div class="px" style="padding-top:6px"><div class="cap">Saldo a pagar</div><div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto">
-<div class="cap">Monto</div><div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" meta="Ahí se acumuló · saldo $ 140.000" value="Cuenta Compartida Ejemplo"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="Hoy · 3 dic"></x-import>
-<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar $ 15.400</x-import></div></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div class="px" style="padding-top:6px"><div class="cap">Saldo a pagar</div><div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Sheet" title="Pagar IVA a pagar" on-close="{{ noop }}" height="auto" hint-size="100%,470px">
+<div class="cap">Monto</div><div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pagás desde" meta="Ahí se acumuló · saldo $ 140.000" value="Cuenta Compartida Ejemplo" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Fecha" value="Hoy · 3 dic" hint-size="100%,64px"></x-import>
+<div style="margin-top:10px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar $ 15.400</x-import></div></x-import></div>
 </div></div></div>
 
 <!-- ================= M5 · HISTORIAL DEL PASIVO ================= -->
@@ -640,16 +648,16 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="row"><div>
 <div class="ttl">M5 · 375 · con datos <span>— IVA a pagar</span></div>
 <div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Saldo a pagar</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="sub" style="margin-top:6px">Se suma con cada cobro. Pagalo cuando quieras, en partes.</div></div>
 <div class="px body" style="padding-top:14px"><div class="cap">Movimientos</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039 · Empresa Ejemplo" meta="25 nov · cobro · suma" value="+ $ 11.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038 · Cliente B" meta="12 nov · cobro · suma" value="+ $ 4.400"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pago desde Cuenta Compartida Ejemplo" meta="5 nov · pago · resta" value="− $ 7.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0035 · Empresa Ejemplo" meta="2 nov · cobro · suma" value="+ $ 7.000"></x-import></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar</x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039 · Empresa Ejemplo" meta="25 nov · cobro · suma" value="+ $ 11.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038 · Cliente B" meta="12 nov · cobro · suma" value="+ $ 4.400" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pago desde Cuenta Compartida Ejemplo" meta="5 nov · pago · resta" value="− $ 7.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0035 · Empresa Ejemplo" meta="2 nov · cobro · suma" value="+ $ 7.000" hint-size="100%,64px"></x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar</x-import></div>
 </div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="ann"><div class="cap">Anotaciones</div><div class="t">
@@ -663,27 +671,27 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <sc-if value="{{ showStates }}" hint-placeholder-val="{{ true }}">
 <div class="wrap">
 <div><div class="lbl">M5 · vacío (sin movimientos todavía)</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.EmptyState" icon="receipt" message="Todavía no juntaste IVA. Se suma solo cada vez que marcás una factura como cobrada." action-label="Ver facturas pendientes"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:56px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.EmptyState" icon="receipt" message="Todavía no juntaste IVA. Se suma solo cada vez que marcás una factura como cobrada." action-label="Ver facturas pendientes" hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M5 · cargando</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:12px;display:flex;flex-direction:column;gap:10px">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="110" height="11"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="40" radius="12"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="110" height="11" hint-size="110px,11px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Skeleton" width="200" height="40" radius="12" hint-size="200px,40px"></x-import>
 <div style="height:10px"></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow"></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.SkeletonRow" hint-size="100%,62px"></x-import></div></div></div>
 <div><div class="lbl">M5 · error</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}"></x-import>
-<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir el historial de IVA a pagar." next="Tus cobros y pagos están guardados. Probá de nuevo."></x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div style="padding:48px 0 0"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ErrorState" what="No pudimos abrir el historial de IVA a pagar." next="Tus cobros y pagos están guardados. Probá de nuevo." hint-size="100%,200px"></x-import></div></div></div>
 <div><div class="lbl">M5 · offline</div><div class="fm">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="2"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="2" message="Sin conexión — saldo con los datos del teléfono."></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" on-back="{{ noop }}" show-scope="{{ false }}" sync-state="offline" pending="2" hint-size="100%,56px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.OfflineBanner" pending="2" message="Sin conexión — saldo con los datos del teléfono." hint-size="100%,36px"></x-import>
 <div class="px" style="padding-top:10px"><div class="cap">Saldo a pagar</div>
-<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div></div>
+<div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div></div>
 <div class="px body" style="padding-top:14px"><div class="cap">Movimientos</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039 · Empresa Ejemplo" meta="25 nov · falta sincronizar" value="+ $ 11.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038 · Cliente B" meta="12 nov · cobro · suma" value="+ $ 4.400"></x-import></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar</x-import></div></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039 · Empresa Ejemplo" meta="25 nov · falta sincronizar" value="+ $ 11.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038 · Cliente B" meta="12 nov · cobro · suma" value="+ $ 4.400" hint-size="100%,64px"></x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar</x-import></div></div></div>
 </div>
 </sc-if>
 
@@ -691,23 +699,23 @@ html,body{margin:0;background:var(--surface-1)}a{color:var(--primary-ink);text-d
 <div class="ttl">M5 · 1440 · master-detail de Cuentas con el pasivo elegido <span>— <span class="mono">/accounts?account=id</span></span></div>
 <div class="fd">
 <div class="side"><div class="cap" style="padding:0 12px 12px">Menú</div><div>Inicio</div><div>Movimientos</div><div class="on">Cuentas</div><div>Análisis</div><div>Facturación</div><div>Ajustes</div></div>
-<div style="width:500px;flex:none"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Cuentas" show-scope="{{ false }}"></x-import>
+<div style="width:500px;flex:none"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="Cuentas" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
 <div class="px" style="padding-top:6px"><div class="cap">Cuentas</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta Compartida Ejemplo" meta="Compartida" value="$ 140.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Efectivo" meta="Personal" value="$ 12.000"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Cuenta Compartida Ejemplo" meta="Compartida" value="$ 140.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Efectivo" meta="Personal" value="$ 12.000" hint-size="100%,64px"></x-import>
 <div class="cap sec">Pasivos</div>
-<div class="sel"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Facturación" value="$ 15.400"></x-import></div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Facturación" value="$ 35.000"></x-import></div></div>
+<div class="sel"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="IVA a pagar" meta="Facturación" value="$ 15.400" hint-size="100%,64px"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="A pagar a Socio A" meta="Facturación" value="$ 35.000" hint-size="100%,64px"></x-import></div></div>
 <div style="flex:1;margin:12px 16px 16px 0;background:var(--surface-1);border-radius:20px;display:flex;flex-direction:column;overflow:hidden">
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" show-scope="{{ false }}"></x-import>
-<div class="px" style="padding-top:6px"><div class="cap">Saldo a pagar</div><div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}"></x-import></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.AppHeader" title="IVA a pagar" show-scope="{{ false }}" hint-size="100%,56px"></x-import>
+<div class="px" style="padding-top:6px"><div class="cap">Saldo a pagar</div><div style="margin-top:6px"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Amount" value="15400" size="hero" show-sign="{{ false }}" hint-size="200px,44px"></x-import></div>
 <div class="sub" style="margin-top:6px">Se suma con cada cobro. Pagalo cuando quieras, en partes.</div></div>
 <div class="px body" style="padding-top:14px"><div class="cap">Movimientos</div>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039 · Empresa Ejemplo" meta="25 nov · cobro · suma" value="+ $ 11.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038 · Cliente B" meta="12 nov · cobro · suma" value="+ $ 4.400"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pago desde Cuenta Compartida Ejemplo" meta="5 nov · pago · resta" value="− $ 7.000"></x-import>
-<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0035 · Empresa Ejemplo" meta="2 nov · cobro · suma" value="+ $ 7.000"></x-import></div>
-<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg">Pagar</x-import></div></div>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0039 · Empresa Ejemplo" meta="25 nov · cobro · suma" value="+ $ 11.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0038 · Cliente B" meta="12 nov · cobro · suma" value="+ $ 4.400" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Pago desde Cuenta Compartida Ejemplo" meta="5 nov · pago · resta" value="− $ 7.000" hint-size="100%,64px"></x-import>
+<x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.ListRow" label="Factura 0035 · Empresa Ejemplo" meta="2 nov · cobro · suma" value="+ $ 7.000" hint-size="100%,64px"></x-import></div>
+<div class="ft"><x-import component-from-global-scope="APPFinanzasDesignSystem_3bc1d9.Button" variant="primary" size="lg" hint-size="100%,64px">Pagar</x-import></div></div>
 </div></div></div>
 <sc-if value="{{ showAnnotations }}" hint-placeholder-val="{{ true }}">
 <div class="wrap"><div class="card2"><div class="cap">Estados de M5 en desktop</div><div class="t"><div>Vacío, cargando, error y offline son los de mobile (arriba) dentro del panel derecho; la lista de cuentas no cambia.</div></div></div></div>
