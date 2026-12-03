@@ -25,7 +25,7 @@ import type { AccountRow, HouseholdRow } from "@/lib/db/schema";
 import { amountToExpression } from "@/features/capture/AmountStep";
 import { debtAccountOutstanding, payLiabilityAccount } from "@/features/debts/pay-debt";
 import { InvoiceDateSheet } from "@/features/invoices/InvoiceDateSheet";
-import { checkLiabilityPayment, creditAfterPayment } from "@/features/invoices/pay-liability";
+import { checkLiabilityPayment, creditAfterPayment, shouldShowNoRateNotice } from "@/features/invoices/pay-liability";
 
 export interface PayLiabilitySheetProps {
   /** Pasivo `payable` que se paga. Se monta solo mientras está abierta: el estado se reinicia en cada apertura. */
@@ -78,7 +78,8 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
   const source = sources.find((s) => s.id === sourceId) ?? null;
   const crossCurrency = source !== null && source.currencyCode !== currency;
   // Unidades del pasivo por 1 del origen, la misma dirección que `counterFxRateOverride`.
-  const suggested = useSuggestedFxRate(household.id, source?.currencyCode, currency, { date }).data?.rate ?? null;
+  const suggestedQuery = useSuggestedFxRate(household.id, source?.currencyCode, currency, { date });
+  const suggested = suggestedQuery.data?.rate ?? null;
   const baseRate: ScaledRate | null = rateOverride ?? suggested;
   const rateNumeratorIsSource = !(baseRate !== null && shouldInvertRateForDisplay(baseRate));
   const toInternal = (display: ScaledRate) => (rateNumeratorIsSource ? display : invertRate(display));
@@ -240,7 +241,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
             <ListRow
               label={t("invoicing.pay.rate")}
               variant="value"
-              value={displayRate !== null ? t("invoicing.pay.rateLine", { from: rateNumeratorIsSource ? source.currencyCode : currency, rate: formatRateTrimmed(displayRate), to: rateNumeratorIsSource ? currency : source.currencyCode }) : "—"}
+              value={displayRate !== null ? t("invoicing.pay.rateLine", { from: rateNumeratorIsSource ? source.currencyCode : currency, rate: formatRateTrimmed(displayRate), to: rateNumeratorIsSource ? currency : source.currencyCode }) : t("invoicing.pay.noValue")}
               chevron
               onClick={() => { setRateDigits(displayRate !== null ? formatRateTrimmed(displayRate).replace(".", decimalSeparator) : ""); setStep("rate"); }}
             />
@@ -248,7 +249,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
           <ListRow label={t("invoicing.pay.date")} variant="value" value={dateLabel} chevron onClick={() => setStep("date")} />
         </div>
 
-        {issue?.kind === "noRate" && source ? <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.noRate", { from: source.currencyCode, to: currency })}</p> : null}
+        {shouldShowNoRateNotice(issue, suggestedQuery.isLoading) && source ? <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary"><Icon name="alert" size={16} />{t("invoicing.pay.noRate", { from: source.currencyCode, to: currency })}</p> : null}
         {issue?.kind === "insufficient" && source ? (
           <p role="alert" className="t-label m-0 flex items-start gap-2 text-text-secondary">
             <Icon name="alert" size={16} />

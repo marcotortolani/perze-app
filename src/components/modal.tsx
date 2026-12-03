@@ -191,7 +191,7 @@ export function Modal({ children, contained = false, title }: { children: ReactN
               <Icon name="chevron-left" size={22} color="var(--text-secondary)" />
             </button>
             {/* Título opcional: el `AppHeader` del shell queda tapado por este overlay, así que el detalle que lo necesita lo pasa acá. */}
-            {title ? <span className="t-body font-semibold text-text-primary" style={{ marginLeft: 4, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span> : null}
+            {title ? <span className="t-body ml-1 min-w-0 truncate font-semibold text-text-primary">{title}</span> : null}
           </div>
           <div style={{ width: "100%", maxWidth: "var(--content-max-width)", margin: "0 auto", paddingInline: "var(--screen-padding)", paddingBottom: "var(--safe-bottom)" }}>
             <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>

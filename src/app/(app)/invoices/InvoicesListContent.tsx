@@ -64,7 +64,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
   if (!household || invoicesQuery.isLoading) {
     return (
       <div className="flex flex-col gap-1 pt-4">
-        <Skeleton width={160} height={40} style={{ marginBottom: 16 }} />
+        <div className="mb-4"><Skeleton width={160} height={40} /></div>
         <SkeletonRow />
         <SkeletonRow />
         <SkeletonRow />
@@ -129,7 +129,7 @@ export function InvoicesListContent({ activeId }: InvoicesListContentProps) {
   const liabilityMeta = (r: (typeof liabilities)[number]) => (r.credit > 0n ? t("invoicing.list.liabilityCreditMeta") : r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
 
   return (
-    <div className="scroll-fade-bottom flex h-full flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px", minHeight: 0 } as CSSProperties}>
+    <div className="scroll-fade-bottom flex h-full min-h-0 flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px" } as CSSProperties}>
       {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
 
       <div ref={scrollerRef} className="scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">

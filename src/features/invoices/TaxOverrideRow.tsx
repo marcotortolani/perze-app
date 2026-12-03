@@ -37,7 +37,7 @@ export function TaxOverrideRow({ currency, netAmount, taxRateBps, computedTax, t
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
 
-  const rate = taxRateBps === null ? null : `${bpsToPercentText(taxRateBps, separator)} %`;
+  const rate = taxRateBps === null ? null : t("invoicing.form.percent", { value: bpsToPercentText(taxRateBps, separator) });
   const fmt = (amount: bigint) => formatAmount(money(amount, currency), { showSign: false });
   const parsed = moneyTextToAmount(text, separator, currency);
   const amount = parsed?.amount ?? 0n;

@@ -72,7 +72,7 @@ export function PayableHistory({ liabilityId, currency, householdId, transaction
         const effectWord = entry.direction === "add" ? t("invoicing.history.adds") : t("invoicing.history.subtracts");
         const date = formatNumericDate(locale, new Date(tx.occurredAt), dateFormat);
         // Signo y palabra, nunca color: lo que se debe sube (+) o baja (−).
-        const sign = entry.direction === "add" ? "+" : "−";
+        const sign = entry.direction === "add" ? t("invoicing.history.signAdd") : t("invoicing.history.signSubtract");
         return (
           <ListRow
             key={tx.id}
