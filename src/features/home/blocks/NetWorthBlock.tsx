@@ -5,6 +5,7 @@ import { Icon, PrivacyBlur, SegmentedControl, Skeleton } from "@/design-system";
 import { Sparkline } from "@/design-system/charts";
 import { ContextualTooltip } from "@/design-system/systems";
 import { CountUp } from "@/components/motion";
+import { NetWorthSourcesNotice } from "@/components/net-worth-sources-notice";
 import { formatAmountCompact } from "@/lib/money/format";
 import { abs, subtract } from "@/lib/money/money";
 import { usePrivacyStore } from "@/stores/privacy-store";
@@ -69,6 +70,7 @@ export function NetWorthBlock() {
         <span style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("home.vsLastWeek")}</span>
       </div>
       <Sparkline values={heroTrend} width={140} height={32} color={deltaPolarity === "positive" ? "var(--data-1)" : "var(--money-negative-emphasis)"} />
+      <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} style={{ borderRadius: "var(--radius-md, 8px)" }} />
       {netWorth.data && netWorth.data.excludedAccountIds.length > 0 ? (
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
           {t("home.excludedAccounts", { count: netWorth.data.excludedAccountIds.length })}

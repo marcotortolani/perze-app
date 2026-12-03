@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.1] — 2026-12-02
+
+### Patrimonio no cae a 0 si inversiones no carga (REC-02)
+
+- `useNetWorth` hacía `await computeInvestmentsValue()` dentro del `queryFn`:
+  si `portfolios` fallaba, toda la query quedaba en error (Home en skeleton
+  infinito, Análisis en `$U 0,00`). Ahora la falla se captura, el patrimonio
+  se calcula con las cuentas y el resultado expone `unavailableSources`.
+- Resultado degradado con `staleTime: 0` para que se vuelva a pedir al
+  remontar.
+- Aviso `Banner status="warning"` ("Inversiones no disponibles: el patrimonio
+  no las incluye") en Home, `/analytics`, `/analytics/net-worth` y Cuentas.
+- Tests: falla de portfolios (rojo contra el código anterior), carga ok,
+  pendiente sin `data` y refetch tras recuperarse.
+
 ## [0.50.0] — 2026-12-02
 
 ### `ModuleGate` en todas las sub-páginas de cada módulo (TEC-11)

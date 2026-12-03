@@ -2487,5 +2487,8 @@
   "searchPlaceholder": "Search your question…",
   "allCategories": "All",
   "empty": "Nothing matches that search — try another word."
- }
+ },
+  "netWorthSources": {
+    "investmentsUnavailable": "Investments unavailable: net worth doesn't include them."
+  }
 }

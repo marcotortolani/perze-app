@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.1 — 2 de diciembre de 2026
+
+- Si tus inversiones no cargan, el patrimonio ya no aparece en 0: se calcula con tus cuentas y te avisa.
+
 ## 0.49.4 — 2 de diciembre de 2026
 
 - Cargar un gasto y la bienvenida abren más rápido: esas páginas pesan menos de la mitad.

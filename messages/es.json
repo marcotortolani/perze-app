@@ -2487,5 +2487,8 @@
   "searchPlaceholder": "Buscá tu pregunta…",
   "allCategories": "Todas",
   "empty": "No encontramos nada con esa búsqueda — probá con otra palabra."
- }
+ },
+  "netWorthSources": {
+    "investmentsUnavailable": "Inversiones no disponibles: el patrimonio no las incluye."
+  }
 }
