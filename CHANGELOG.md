@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.50.10] — 2026-12-02
+
+### Transferencia con cuentas sugeridas
+
+- `resolveTransferDefaults` (`src/lib/analytics/transfer-suggestion.ts`):
+  origen = cuenta de la captura o última usada; destino = par más frecuente
+  desde ese origen o última transferencia. Excluye archivadas y origen =
+  destino.
+- Flujos precargados (`isPreloadedDraft`: el borrador trae destino, monto o
+  pin): el origen queda vacío y solo vale el destino del prefill.
+- `sourcePickerAccounts` excluye el destino del selector solo en
+  transferencias; `setKind` limpia destino, override de tasa y pin al salir de
+  transfer.
+
 ## [0.50.9] — 2026-12-02
 
 ### Gasto sin cotización: un solo criterio en filas, totales y resúmenes

@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.50.10 — 2 de diciembre de 2026
+
+- Al cargar una transferencia, el origen y el destino ya vienen sugeridos según lo que más usás. Los podés cambiar antes de guardar.
+
 ## 0.50.9 — 2 de diciembre de 2026
 
 - Los gastos sin cotización quedan fuera de los totales en todas las pantallas, y te avisamos cuántos son para que los resuelvas.

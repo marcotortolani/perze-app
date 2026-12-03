@@ -97,3 +97,21 @@ describe("CaptureDraftProvider — store por instancia, no singleton", () => {
     expect(result.current.api.getState().draft.note).toBe("recién escrito");
   });
 });
+
+describe("setKind", () => {
+  it("al salir de transfer limpia destino y su rate (ciclo transfer → gasto → transfer)", () => {
+    const { result } = renderHook(() => useCaptureDraftStore((s) => s), { wrapper: wrapperWith({ kind: "transfer", counterAccountId: "b" }) });
+    act(() => result.current.setField("counterFxRateOverride", 5n));
+    act(() => result.current.setKind("expense"));
+    expect(result.current.draft.kind).toBe("expense");
+    expect(result.current.draft.counterAccountId).toBeNull();
+    expect(result.current.draft.counterFxRateOverride).toBeNull();
+    expect(result.current.draft.amountPinnedTo).toBe("account");
+  });
+
+  it("cambiar a transfer no toca el destino", () => {
+    const { result } = renderHook(() => useCaptureDraftStore((s) => s), { wrapper: wrapperWith({ counterAccountId: "b" }) });
+    act(() => result.current.setKind("transfer"));
+    expect(result.current.draft.counterAccountId).toBe("b");
+  });
+});
