@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { SkeletonRow } from "@/design-system";
-import { ModuleGate } from "@/components/module-gate";
 
 const GoalsPageContent = dynamic(() => import("./GoalsPageContent"), {
   loading: () => (
@@ -15,9 +14,5 @@ const GoalsPageContent = dynamic(() => import("./GoalsPageContent"), {
 
 /** F5 — metas: progreso de cada una, medido por el saldo de la cuenta que la respalda. */
 export default function GoalsPage() {
-  return (
-    <ModuleGate module="goals">
-      <GoalsPageContent />
-    </ModuleGate>
-  );
+  return <GoalsPageContent />;
 }
