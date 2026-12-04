@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.10 — 3 de diciembre de 2026
+
+### Arreglado
+
+- "Nueva factura" y otras pantallas completas vuelven a scrollear cuando entrás desde la app, así llegás a cliente, fecha, cuenta y nota.
+
 ## 0.58.9 — 3 de diciembre de 2026
 
 ### Arreglado

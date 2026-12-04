@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.10] — 2026-12-03
+
+### Pantallas completas: el documento no scrolleaba al entrar desde una pantalla con tab bar (#082)
+
+Sin cambios de esquema, de dependencias ni de auth. Solo CSS.
+
+- Origen: Marco no podía scrollear "Nueva factura" en la PWA; Cliente, Fecha, Cuenta y Nota quedaban debajo del pliegue, inalcanzables.
+- Causa: con `cacheComponents`, Next deja el shell de `(app)/` de la ruta anterior en el DOM, oculto por `<Activity>` con `display: none !important` inline. La regla `html:has(.app-shell), body:has(.app-shell) { overflow: hidden }` seguía aplicando sobre la pantalla full-screen nueva. Con carga dura no pasaba (no hay shell en el DOM).
+- Fix en `globals.css`: el selector pasa a `.app-shell:not([style*="display: none"])`. Al volver a la lista el bloqueo vuelve (verificado).
+- Alcanza a toda pantalla full-screen fuera de `(app)/` a la que se llega por navegación blanda, no solo a Facturación.
+
+---
+
 ## [0.58.9] — 2026-12-03
 
 ### Facturación: editar una factura cobrada muestra sus datos y el estado real (#081, E10)

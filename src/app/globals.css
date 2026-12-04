@@ -684,9 +684,14 @@ html[data-backdrop-intensity="vivid"] {
      pantallas de `ScreenShell` (confirmado en `/recurring/new`): algunas
      versiones de WebKit tratan `overscroll-behavior: none` en `<body>`
      como "no hay nada que scrollear acá", no solo "no rebotes en el
-     límite" — y esas pantallas SÍ tienen algo legítimo que scrollear. */
-  html:has(.app-shell),
-  body:has(.app-shell) {
+     límite" — y esas pantallas SÍ tienen algo legítimo que scrollear.
+     `:not([style*="display: none"])`: con `cacheComponents`, Next deja el
+     shell de la ruta anterior en el DOM, oculto por `<Activity>` con
+     `display: none !important` inline. Sin este filtro, al entrar por
+     navegación blanda a una pantalla full-screen (`/invoices/new` desde
+     la lista) el documento quedaba bloqueado y no se podía scrollear. */
+  html:has(.app-shell:not([style*="display: none"])),
+  body:has(.app-shell:not([style*="display: none"])) {
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
