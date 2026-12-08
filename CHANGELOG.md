@@ -6,6 +6,33 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.14] — 2026-12-08
+
+### Datos de prueba para el proyecto DEV/TEST: `pnpm db:seed` (#095)
+
+Sin cambios de esquema, de dependencias ni de auth. Solo un script y un SQL de seed.
+
+- `pnpm db:seed` (`scripts/db/seed.sh`): pasa por el guard de #094 (nunca corre contra producción), inyecta `PERZE_TEST_PASSWORD` de `.env.local` en una copia temporal de `supabase/seed/test-data.sql` y lo corre con `supabase db query --linked`. La contraseña no queda en el repo ni en la salida.
+- Idempotente: primero purga los hogares de los usuarios `@perze.test` con `purge_household_data_step` (la misma purga del operador) y después recrea todo. Probado corriendo dos veces seguidas.
+- Usuarios ficticios (dominio reservado `.test`), con 6 meses de historia relativa a hoy:
+  - `ana@perze.test` y `bruno@perze.test`, hogar "Casa Test" (UYU + USD):
+    - Visa con 7 resúmenes (pagados, uno cerrado sin pagar y el ciclo actual abierto por el cron) y una compra en 6 cuotas.
+    - Recurrentes al día (Netflix, sueldo), vencido (UTE) y salteado (gimnasio).
+    - 3 presupuestos (dos con rollover), una meta en USD y un préstamo al 18 % con pagos por transferencia e interés en "Intereses".
+    - Gastos compartidos 50/50, con lo viejo saldado y lo reciente pendiente.
+    - Facturación: una socia, una factura emitida y un borrador.
+    - Movimientos sin cotización (`pending`), uno de ellos compartido.
+  - `caro@perze.test`: UYU, ARS, USD y USDT, transferencias entre monedas y una cartera con AAPL y BTC (compras mensuales liquidadas desde el broker).
+  - `dani@perze.test`: sin hogar, para probar el onboarding.
+- Los movimientos pasan por las validaciones de la base (CHECKs, triggers de saldo y `open_card_statements()`). Las cuentas de liquidez quedan en positivo y la Visa debe exactamente sus dos resúmenes abiertos.
+- Cotizaciones sembradas (`provider = 'seed'`) de USD/UYU, USD/ARS y USDT/USD para 190 días, ida y vuelta. Las de ARS y USDT contra UYU se cruzan por USD, igual que en la app.
+- Monedas `USDT` y `BTC`: un proyecto nuevo no las trae (producción las sumó con `add_currency`). Se insertan con los decimales de `src/lib/money/decimals.ts`.
+- La purga apaga `household_members_guard_owner` dentro de su bloque atómico, porque ese trigger impide borrar al último owner incluso cuando se borra el hogar entero.
+- `guard.sh`: `db_guard_env_value` ya no corta el script con `pipefail` cuando la clave no está en `.env.local`.
+- Verificación: login con contraseña de los 4 usuarios contra Auth de TEST con supabase-js y conteos por RLS (cada uno ve solo su hogar). La app no tiene login por contraseña, solo OTP por mail, así que el login por la UI queda pendiente (ver #096).
+
+---
+
 ## [0.58.13] — 2026-12-08
 
 ### Tarjetas: confirmar un resumen antes del cierre nominal abre el ciclo siguiente (#099)
