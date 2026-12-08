@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isChargeDue, monthlyEquivalent, nextOccurrenceAfter, occurredAtFor, occurrencesBetween, occurrencesPerYear, type OccurrenceRule } from "./occurrences";
+import { anchorAfterSkipping, isChargeDue, monthlyEquivalent, nextOccurrenceAfter, occurredAtFor, occurrencesBetween, occurrencesPerYear, type OccurrenceRule } from "./occurrences";
 import vectors from "./__fixtures__/occurrence-vectors.json";
 
 describe("occurrencesBetween — vectores compartidos con el espejo SQL", () => {
@@ -77,5 +77,33 @@ describe("isChargeDue — cuándo se ofrece 'Cargar ahora'", () => {
 
   it("auto-registro ON: nunca debido, aunque haya algo vencido", () => {
     expect(isChargeDue(true, "2026-08-01", "2026-08-08")).toBe(false);
+  });
+});
+
+describe("anchorAfterSkipping — 'Saltear este período'", () => {
+  const monthly: OccurrenceRule = { frequency: "monthly", anchorDate: "2026-06-17", dayOfMonth: 17, endDate: null };
+
+  it("un período viejo sin cargar deja de estar pendiente y los siguientes se conservan", () => {
+    const anchor = anchorAfterSkipping(monthly, "2026-08-17");
+    expect(anchor).toBe("2026-09-17");
+    const rule = { ...monthly, anchorDate: anchor };
+    expect(occurrencesBetween(rule, rule.anchorDate, "2026-12-31")).toEqual(["2026-09-17", "2026-10-17", "2026-11-17", "2026-12-17"]);
+  });
+
+  it("anual: conserva el mes aunque el período salteado sea el último día del mes", () => {
+    const yearly: OccurrenceRule = { frequency: "yearly", anchorDate: "2024-01-31", dayOfMonth: 31, endDate: null };
+    expect(anchorAfterSkipping(yearly, "2026-01-31")).toBe("2027-01-31");
+  });
+
+  it("quincenal: conserva la fase", () => {
+    const biweekly: OccurrenceRule = { frequency: "biweekly", anchorDate: "2026-11-03", dayOfMonth: null, endDate: null };
+    expect(anchorAfterSkipping(biweekly, "2026-11-17")).toBe("2026-12-01");
+  });
+
+  it("regla terminada: el ancla pasa al día siguiente y no queda nada pendiente", () => {
+    const ended: OccurrenceRule = { ...monthly, endDate: "2026-08-31" };
+    const anchor = anchorAfterSkipping(ended, "2026-08-17");
+    expect(anchor).toBe("2026-08-18");
+    expect(occurrencesBetween({ ...ended, anchorDate: anchor }, anchor, "2027-12-31")).toEqual([]);
   });
 });

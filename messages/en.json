@@ -2027,6 +2027,8 @@
   "autoPost": "Auto-post",
   "autoPostHint": "Posts itself, with Undo",
   "chargeNow": "Charge now",
+  "skipPeriod": "Skip {date}",
+  "skipped": "{date} skipped",
   "sectionAuto": "Automatic",
   "sectionManual": "Manual",
   "autoPosted": "{name} posted itself",

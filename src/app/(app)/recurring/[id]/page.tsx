@@ -43,6 +43,7 @@ import {
   nextOccurrenceAfter,
   occurredAtFor,
   occurrencesBetween,
+  anchorAfterSkipping,
 } from '@/lib/recurring/occurrences'
 import { chargeRecurringNow, chargeTargetAccount, needsChargePreview } from '@/lib/recurring/materialize'
 import type { ScaledRate } from '@/lib/fx/rate'
@@ -111,7 +112,7 @@ export default function RecurringRuleDetailPage({
     ? categories.find((c) => c.id === rule.categoryId)
     : undefined
 
-  const series = amountSeries(history ?? [])
+  const series = amountSeries(history ?? [], rule.currencyCode)
   const increase = detectPriceIncrease(series, rule.frequency)
   const suggestedAmount = suggestedNextAmount(series)
   const today = todayIso()
@@ -222,6 +223,25 @@ export default function RecurringRuleDetailPage({
       return
     }
     void confirmCharge()
+  }
+
+  // Saltear el período pendiente más viejo — el que "Cargar ahora" saldaría
+  // — para el caso en que ya se pagó por otro lado o nunca va a cargarse.
+  // Sin esto quedaba pendiente para siempre (ver `anchorAfterSkipping`).
+  // Reversible, no confirmable: se ejecuta y el toast ofrece deshacer,
+  // restaurando el ancla anterior.
+  const handleSkip = async () => {
+    if (charging || !isDue || nextChargeableDate === null) return
+    const previousAnchor = rule.anchorDate
+    const skippedLabel = displayDate(nextChargeableDate)
+    await recurringRulesRepo.update(rule.id, {
+      anchorDate: anchorAfterSkipping(rule, nextChargeableDate),
+    })
+    invalidateRules()
+    showUndoToast(t('recurringPage.skipped', { date: skippedLabel }), t('recurringPage.undo'), async () => {
+      await recurringRulesRepo.update(rule.id, { anchorDate: previousAnchor })
+      invalidateRules()
+    }, t('common.undoFailed'))
   }
 
   const handleArchive = async () => {
@@ -418,6 +438,11 @@ export default function RecurringRuleDetailPage({
         {isDue ? (
           <Button disabled={charging} onClick={handleChargeNow}>
             {t('recurringPage.chargeNow')}
+          </Button>
+        ) : null}
+        {isDue && nextChargeableDate !== null ? (
+          <Button variant="ghost" disabled={charging} onClick={() => void handleSkip()}>
+            {t('recurringPage.skipPeriod', { date: displayDate(nextChargeableDate) })}
           </Button>
         ) : null}
 

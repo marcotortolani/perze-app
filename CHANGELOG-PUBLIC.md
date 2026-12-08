@@ -40,6 +40,16 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.11 — 8 de diciembre de 2026
+
+### Nuevo
+
+- En un recurrente con un período pendiente que ya pagaste por otro lado, ahora podés tocar "Saltear" para que deje de aparecer como próximo.
+
+### Arreglado
+
+- El gráfico de un recurrente ahora muestra bien los meses que se cobraron desde la cuenta de respaldo en otra moneda.
+
 ## 0.58.10 — 3 de diciembre de 2026
 
 ### Arreglado

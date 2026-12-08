@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.11] — 2026-12-08
+
+### Recurrentes: saltear un período pendiente y gráfico en una sola moneda
+
+Sin cambios de esquema, de dependencias ni de auth.
+
+- Origen: un recurrente mensual de Marco mostraba "17/08" como próxima ocurrencia aunque septiembre, octubre y noviembre estaban cargados, y no había forma de resolverlo.
+- Causa 1: "Próximas ocurrencias" y "Cargar ahora" arrancan en el primer período sin movimiento desde `anchorDate`. Un período que nunca se cargó (pagado por otro lado o cargado como gasto suelto) quedaba pendiente para siempre.
+- Fix 1: botón "Saltear {fecha}" (ghost, debajo de "Cargar ahora", mismo gate `isChargeDue`). Adelanta `anchorDate` a la ocurrencia siguiente con `anchorAfterSkipping` (`src/lib/recurring/occurrences.ts`), que conserva la fase de la regla. Reversible con Deshacer (restaura el ancla anterior). Sin columna nueva: solo se saltea el período pendiente más viejo, así que mover el ancla equivale a saltearlo.
+- Causa 2: `amountSeries` tomaba `amount` crudo. Un cobro que salió de la cuenta de respaldo en otra moneda (USDC) quedaba en el mismo gráfico que los cobros en ARS, con una barra casi invisible, y arrastraba el promedio sugerido y el detector de aumentos.
+- Fix 2: `amountSeries(transactions, ruleCurrency)` usa `originalAmount` cuando el movimiento está en otra moneda y su original es la de la regla; si no se puede expresar sin convertir, lo excluye.
+- Tests: `occurrences.test.ts` (4 casos de `anchorAfterSkipping`) y `recurring-history.test.ts` (2 casos de moneda).
+
+---
+
 ## [0.58.10] — 2026-12-03
 
 ### Pantallas completas: el documento no scrolleaba al entrar desde una pantalla con tab bar (#082)

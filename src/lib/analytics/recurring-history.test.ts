@@ -55,3 +55,26 @@ describe("suggestedNextAmount", () => {
     expect(suggestedNextAmount(series)).toBe((1000n + 1100n + 1200n) / 3n);
   });
 });
+
+describe("amountSeries — moneda de la regla", () => {
+  const inRule = (occurredAt: string, amount: bigint) => ({ occurredAt, amount, deletedAt: null, currencyCode: "ARS" });
+
+  it("un cobro desde la cuenta de respaldo en otra moneda usa el monto original de la regla", () => {
+    const series = amountSeries(
+      [
+        inRule("2026-09-18T12:00:00Z", 3_440_000n),
+        { occurredAt: "2026-10-17T12:00:00Z", amount: 2_500_000n, deletedAt: null, currencyCode: "USDC", originalAmount: 3_600_000n, originalCurrency: "ARS" },
+      ],
+      "ARS",
+    );
+    expect(series.map((p) => p.amount)).toEqual([3_440_000n, 3_600_000n]);
+  });
+
+  it("excluye un movimiento en otra moneda sin monto original en la moneda de la regla", () => {
+    const series = amountSeries(
+      [inRule("2026-09-18T12:00:00Z", 100n), { occurredAt: "2026-10-17T12:00:00Z", amount: 25n, deletedAt: null, currencyCode: "USDC", originalAmount: null, originalCurrency: null }],
+      "ARS",
+    );
+    expect(series).toEqual([{ date: "2026-09-18", amount: 100n }]);
+  });
+});
