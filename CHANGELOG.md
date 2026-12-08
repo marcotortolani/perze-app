@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.13] — 2026-12-08
+
+### Tarjetas: confirmar un resumen antes del cierre nominal abre el ciclo siguiente (#099)
+
+Migración nueva: `20261208090000_card_cycle_after_confirm.sql`. Solo funciones; sin cambios de tablas, RLS, grants existentes, dependencias ni auth.
+
+- Origen: lo encontró el pgTAP `32` al correr en TEST desde cero (#094), donde había quedado como `todo()`.
+- Causa: `confirm_card_statement()` y el cron `open_card_statements()` calculaban el ciclo abierto con `card_statement_cycle(..., current_date)`. Si el banco cerró antes del día configurado, o si se confirmaba el día del cierre, eso devolvía el mismo período recién cerrado y el `ON CONFLICT DO NOTHING` no abría nada. La tarjeta quedaba sin "ciclo actual" hasta pasado el cierre nominal.
+- Fix: `card_current_cycle(account, statement_day, due_day, ref)` parte del último resumen no abierto de la cuenta. Toma el ciclo nominal siguiente al de ese resumen (por su `period_start`, que la confirmación no pisa) y lo hace arrancar el día después del cierre real, así ningún día queda sin resumen. Si `ref` ya cae en un ciclo nominal posterior (confirmación tardía), manda ese. Sin resumen cerrado, da el ciclo nominal de siempre.
+- Las dos funciones usan el helper, así el cron no devuelve el ciclo abierto al período ya confirmado.
+- `database.types.ts` regenerado desde TEST: suma `card_current_cycle` y `perze_uuid_v5` (que ya existía y faltaba en los tipos). `PostgrestVersion` pasa a 17.1 porque TEST corre una versión más nueva de PostgREST que producción (14.15).
+- Tests: `32_account_groups_card_cycle.sql` pasa de 10 a 15 casos y ya no tiene `todo()`: el ciclo siguiente arranca el día después del cierre real, cierra en el nominal siguiente, el cron no lo mueve, y sin resumen cerrado o con confirmación tardía rige el ciclo nominal.
+- Verificación en TEST: migración aplicada con `pnpm db:push`, `pnpm db:test` con 28 de 28 archivos en verde y sin TODO. Producción: el dry-run muestra solo esta migración pendiente.
+
+---
+
 ## [0.58.12] — 2026-12-08
 
 ### Comandos de base protegidos por entorno y pgTAP en verde en TEST (#094)
