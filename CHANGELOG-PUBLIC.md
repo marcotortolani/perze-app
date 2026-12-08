@@ -49,6 +49,7 @@ inventes de memoria.
 ### Arreglado
 
 - El gráfico de un recurrente ahora muestra bien los meses que se cobraron desde la cuenta de respaldo en otra moneda.
+- Si salías del modo de ejemplo y sus datos ya no estaban, la app se quedaba en blanco: ahora te lleva a la pantalla de inicio.
 
 ## 0.58.10 — 3 de diciembre de 2026
 

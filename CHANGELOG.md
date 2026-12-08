@@ -19,6 +19,13 @@ Sin cambios de esquema, de dependencias ni de auth.
 - Fix 2: `amountSeries(transactions, ruleCurrency)` usa `originalAmount` cuando el movimiento está en otra moneda y su original es la de la regla; si no se puede expresar sin convertir, lo excluye.
 - Tests: `occurrences.test.ts` (4 casos de `anchorAfterSkipping`) y `recurring-history.test.ts` (2 casos de moneda).
 
+### Pantalla en blanco con una cookie de demo sin datos
+
+- Origen: `pnpm dev` quedaba en blanco en `localhost` (3000 y 3001). La cookie `perze-demo` seguía viva (las cookies de `localhost` se comparten entre puertos) pero Dexie no tenía household de demo.
+- Causa: `OnboardingGate` eximía al demo de todo, también del household; el shell llegaba a `AppShell`, que hace `return null` sin household. Sin salida.
+- Fix: el demo exime de la sesión, nunca del household (`gateDecision` en `src/lib/onboarding/gate-decision.ts`). Demo huérfano: se borra la cookie y se redirige a `/onboarding`. Verificado en el navegador: termina en `/start`.
+- Tests: `gate-decision.test.ts` (5 casos).
+
 ---
 
 ## [0.58.10] — 2026-12-03
