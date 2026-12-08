@@ -218,10 +218,6 @@ SELECT tests.log(is(
   'F09.2: all USD->UYU 2026-10-15 -> sin override'
 ));
 
-(node:11289) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/marco/Documents/workspace/business-hub/lab/worktrees/perze-app-ticket-18b/src/lib/fx/__fixtures__/override-resolution-cases.ts is not specified and it doesn't parse as CommonJS.
-Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to /Users/marco/Documents/workspace/business-hub/lab/worktrees/perze-app-ticket-18b/package.json.
-(Use `node --trace-warnings ...` to show where the warning was created)
 
 -- ---------------------------------------------------------------------------
 -- 3. Cron: `materialize_recurring_transactions()`.
@@ -372,7 +368,9 @@ SELECT tests.log(throws_ok(
   '23514', NULL, 'inmutable: scope'
 ));
 SELECT tests.log(throws_ok(
-  format($$UPDATE public.fx_overrides SET created_at = now() WHERE id = %L$$, tests.get('f_imm_id')),
+  -- `now()` es el instante de la transacción: igual al created_at recién insertado,
+  -- así que no sería un cambio. Se mueve a otro instante para probar la inmutabilidad.
+  format($$UPDATE public.fx_overrides SET created_at = now() - interval '1 day' WHERE id = %L$$, tests.get('f_imm_id')),
   '23514', NULL, 'inmutable: created_at'
 ));
 SELECT tests.log(lives_ok(

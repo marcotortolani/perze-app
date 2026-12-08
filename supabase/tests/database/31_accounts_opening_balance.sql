@@ -69,7 +69,11 @@ SELECT tests.log(is(
 
 -- El backfill de la migración es idempotente: volver a correr
 -- recompute_account_balance sobre una cuenta ya correcta no la mueve.
+-- recompute_account_balance tiene el EXECUTE revocado para authenticated
+-- (20260801120000): lo corren triggers y la migración, nunca un usuario.
+SELECT tests.clear_authentication();
 SELECT public.recompute_account_balance(tests.get('acc_id'));
+SELECT tests.authenticate_as(tests.get('a_profile_id'));
 SELECT tests.log(is(
   (SELECT current_balance FROM public.accounts WHERE id = tests.get('acc_id')),
   170000::bigint,

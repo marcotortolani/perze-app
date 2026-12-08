@@ -60,13 +60,16 @@ SELECT tests.log(is(
 -- índice único — la garantía en la que se apoya el manejo de 23505 del
 -- outbox (sync-worker.ts) cuando cliente y cron corren offline a la vez.
 -- Usa la última fecha ya materializada (MAX), que existe con certeza.
+-- Lleva `recurring_occurrence_date` (20260807160000): sin ella salta antes
+-- el CHECK transactions_recurring_occurrence_date_scope y no se prueba el índice.
 SELECT tests.log(throws_ok(
   format(
-    $$INSERT INTO public.transactions (id, household_id, created_by, kind, occurred_at, account_id, amount, currency_code, fx_rate, fx_source, amount_base, source, status, visibility, recurring_id)
-      VALUES (gen_random_uuid(), %L, %L, 'expense', %L, %L, 10000, 'ARS', 1, 'identity', 10000, 'recurring', 'cleared', 'household', %L)$$,
+    $$INSERT INTO public.transactions (id, household_id, created_by, kind, occurred_at, account_id, amount, currency_code, fx_rate, fx_source, amount_base, source, status, visibility, recurring_id, recurring_occurrence_date)
+      VALUES (gen_random_uuid(), %L, %L, 'expense', %L, %L, 10000, 'ARS', 1, 'identity', 10000, 'recurring', 'cleared', 'household', %L, %L)$$,
     tests.get('rm_household_id'), tests.get('rm_profile_id'),
     (SELECT (max((occurred_at AT TIME ZONE 'UTC')::date)::text || ' 12:00:00+00')::timestamptz FROM public.transactions WHERE recurring_id = tests.get('rm_weekly_id')),
-    tests.get('rm_account_id'), tests.get('rm_weekly_id')
+    tests.get('rm_account_id'), tests.get('rm_weekly_id'),
+    (SELECT max(recurring_occurrence_date) FROM public.transactions WHERE recurring_id = tests.get('rm_weekly_id'))
   ),
   'duplicate key value violates unique constraint "transactions_recurring_occurrence_uniq"',
   'un insert manual duplicado sobre (recurring_id, fecha) levanta 23505'
