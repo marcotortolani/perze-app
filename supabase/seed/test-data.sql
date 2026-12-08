@@ -26,9 +26,8 @@ DECLARE
   v_step text;
 BEGIN
   -- `household_members_guard_owner` impide borrar al último owner activo, y acá
-  -- se borra el hogar entero. Se apaga solo dentro de este bloque (atómico: si
-  -- algo falla, el ALTER también se revierte).
-  ALTER TABLE public.household_members DISABLE TRIGGER household_members_guard_owner;
+  -- se borra el hogar entero: misma marca de transacción que usa
+  -- `admin_purge_user` (#098), que el guard respeta solo para ESE hogar.
   FOR v_household_id IN
     SELECT DISTINCT hm.household_id
     FROM public.household_members hm
@@ -41,10 +40,11 @@ BEGIN
     UPDATE public.profiles SET default_household_id = NULL WHERE default_household_id = v_household_id;
     DELETE FROM public.audit_log WHERE household_id = v_household_id;
     DELETE FROM public.household_invites WHERE household_id = v_household_id;
+    PERFORM set_config('perze.purging_household', v_household_id::text, true);
     DELETE FROM public.household_members WHERE household_id = v_household_id;
+    PERFORM set_config('perze.purging_household', '', true);
     DELETE FROM public.households WHERE id = v_household_id;
   END LOOP;
-  ALTER TABLE public.household_members ENABLE TRIGGER household_members_guard_owner;
 
   DELETE FROM public.push_subscriptions WHERE profile_id IN (SELECT id FROM auth.users WHERE email LIKE '%@perze.test');
   DELETE FROM public.profile_notification_preferences WHERE profile_id IN (SELECT id FROM auth.users WHERE email LIKE '%@perze.test');

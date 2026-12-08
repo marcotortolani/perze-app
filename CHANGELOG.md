@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.17] — 2026-12-08
+
+### `admin_purge_user` ya no falla en hogares de un solo owner (#098)
+
+- **Bug:** `household_members_guard_owner` impide borrar al último owner activo. `admin_purge_user` borra los miembros antes que el hogar (la FK no tiene CASCADE). En un hogar de una sola persona, que es justo el caso que esa función admite, tiraba "El hogar necesita al menos un owner activo" y la purga del operador no terminaba. Lo encontró el seed de TEST (#095).
+- **Migración** `20261208110000_admin_purge_single_owner.sql`:
+  - `admin_purge_user` setea la marca de transacción `perze.purging_household = <id del hogar>` justo antes de borrar los miembros de ese hogar, y la limpia después. Es el mismo patrón que `perze.access_admin_write`.
+  - `guard_household_owner_change` la respeta solo para DELETE y solo si coincide con el hogar de la fila.
+  - Degradar, desactivar o sacar al último owner fuera de una purga sigue bloqueado.
+  - Ya está aplicada en TEST. En producción la aplica Marco.
+- **pgTAP** `38_admin_purge_single_owner` (8 asserts):
+  - Comprueba que la purga funciona y no deja hogar ni membresías.
+  - Comprueba que el guard sigue firme ante un DELETE o un UPDATE sin marca, una marca de otro hogar y un UPDATE con marca.
+  - Se reprodujo el fallo antes de la migración (3 asserts en rojo). Suite completa en verde.
+- **Seed de TEST:** deja de apagar el trigger con `ALTER TABLE` y usa la misma marca.
+
 ## [0.58.16] — 2026-12-08
 
 ### USDT y USDC con 2 decimales también en la base (#100)
