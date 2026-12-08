@@ -60,6 +60,20 @@ export function decimalsFor(currency: string): number {
   return CURRENCY_DECIMALS[currency.toUpperCase()] ?? DEFAULT_FIAT_DECIMALS;
 }
 
+/** Crypto que la tabla no conoce: hasta 8 decimales (`docs/00-producto.md` § 2.3). */
+const DEFAULT_CRYPTO_DECIMALS = 8;
+
+/**
+ * #100 — decimales con que se da de alta una moneda nueva en `currencies`
+ * (`add_currency`). Si la tabla de arriba la conoce, manda la tabla: así la
+ * base y la app nunca discrepan (USDT se había guardado con 8 porque el alta
+ * asumía 8 para toda crypto, y la app la formatea con 2). Solo una moneda
+ * desconocida cae al default de su tipo.
+ */
+export function decimalsForNewCurrency(currency: string, kind: "fiat" | "crypto"): number {
+  return CURRENCY_DECIMALS[currency.toUpperCase()] ?? (kind === "crypto" ? DEFAULT_CRYPTO_DECIMALS : DEFAULT_FIAT_DECIMALS);
+}
+
 /**
  * Decimales para CANTIDADES de instrumento (`numeric(38,12)`, nunca
  * `bigint`) — dominio distinto de la plata. `docs/contrato-componentes.md`

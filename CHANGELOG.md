@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.16] — 2026-12-08
+
+### USDT y USDC con 2 decimales también en la base (#100)
+
+Decisión de Marco: las stablecoins usan 2 decimales en todos lados.
+
+- **Migración** `20261208100000_stablecoin_decimals_2.sql`: `currencies.decimals = 2` para USDT y USDC. En producción estaban en 8. Ya está aplicada y probada en TEST; en producción la aplica Marco.
+- **Por qué importa:** `public.currency_decimals()` alimenta conversiones del servidor (recurrentes materializados, splits y shares, recordatorio de saldar). Con 8 en la base y 2 en la app, un monto en USDT convertido del lado servidor salía escalado por 10^6.
+  - Verificado en producción: ninguna regla recurrente, split ni household base en esas monedas, así que no hay montos que reparar.
+- **Causa:** el alta de una crypto desde el formulario de cuenta guardaba 8 para toda crypto. Ahora usa `decimalsForNewCurrency()` (`src/lib/money/decimals.ts`): si la tabla de la app conoce la moneda, manda la tabla; si no, el default es 8 para crypto y 2 para fiat. Tiene tests.
+
 ## [0.58.15] — 2026-12-08
 
 ### Modo TEST visible y login con contraseña solo en dev local (#096)
