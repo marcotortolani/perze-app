@@ -1,5 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+import { env } from "@/env";
+import { ENV_DEV_HEX, isTestEnv } from "@/lib/env/perze-env";
+
+/** #096 — en TEST la PWA instalada se distingue de la de producción: nombre, color e ícono. */
+const TEST_ENV = isTestEnv(env.NEXT_PUBLIC_PERZE_ENV);
+const TEST_ICONS: MetadataRoute.Manifest["icons"] = [
+  { src: "/icons/icon-test.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+];
 
 /**
  * Reemplaza `public/manifest.webmanifest` (borrado) para traducir
@@ -12,15 +20,15 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
 
   return {
     id: "/",
-    name: "PERZE",
-    short_name: "PERZE",
+    name: TEST_ENV ? "PERZE TEST" : "PERZE",
+    short_name: TEST_ENV ? "PERZE TEST" : "PERZE",
     description: t("app.description"),
     start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: "#0a0a0b",
-    theme_color: "#0a0a0b",
-    icons: [
+    theme_color: TEST_ENV ? ENV_DEV_HEX : "#0a0a0b",
+    icons: TEST_ENV ? TEST_ICONS : [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-192-maskable.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

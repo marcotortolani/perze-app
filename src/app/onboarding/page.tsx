@@ -20,6 +20,8 @@ import { resolveOnboardingDestination } from "@/lib/onboarding/resolve-destinati
 import { getPendingInviteCode } from "@/lib/onboarding/pending-invite";
 import { hasSeenWelcome } from "@/lib/onboarding/welcome-flag";
 import { env } from "@/env";
+import { isDevPasswordLoginEnabled } from "@/lib/env/perze-env";
+import dynamic from "next/dynamic";
 
 /**
  * A2 — auth. `CLAUDE.md` § "Orden de A2": con OAuth registrado, Google/Apple
@@ -41,6 +43,17 @@ const OAUTH_PROVIDERS = (env.NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS ?? "")
   .split(",")
   .map((p) => p.trim())
   .filter((p): p is "google" | "apple" => p === "google" || p === "apple");
+
+/**
+ * #096 — login con contraseña solo en `next dev` contra TEST. El `import()`
+ * vive detrás de `process.env.NODE_ENV === "development"`, que el bundler
+ * reemplaza en build: en producción la rama es código muerto y el
+ * componente ni siquiera llega al bundle (verificado en `.next/static`).
+ */
+const DevPasswordLogin =
+  process.env.NODE_ENV === "development" && isDevPasswordLoginEnabled(process.env.NODE_ENV, env.NEXT_PUBLIC_PERZE_ENV)
+    ? dynamic(() => import("@/components/dev-password-login").then((m) => m.DevPasswordLogin), { ssr: false })
+    : null;
 
 export default function OnboardingAuthPage() {
   const t = useTranslations();
@@ -262,6 +275,8 @@ export default function OnboardingAuthPage() {
             {t("onboarding.auth.useMyEmail")}
           </button>
         )}
+
+        {DevPasswordLogin ? <DevPasswordLogin /> : null}
 
         {/* Login y signup son indistinguibles (CLAUDE.md § "Orden de A2"):
             el mismo `signInWithOtp` de arriba reingresa a quien ya tiene

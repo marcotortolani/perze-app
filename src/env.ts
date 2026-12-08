@@ -58,6 +58,10 @@ export const env = createEnv({
     // la app queda en blanco, sin un solo error en consola que lo explique.
     // `"1"` lo enciende igual, para poder probar offline/instalación local.
     NEXT_PUBLIC_ENABLE_SW_IN_DEV: z.string().optional(),
+    // #096 — `"dev"` = la app apunta al proyecto de Supabase de TEST: franja,
+    // título, ícono y manifest lo muestran (`lib/env/perze-env.ts`). Ausente
+    // o cualquier otro valor = producción, sin ningún cambio visible.
+    NEXT_PUBLIC_PERZE_ENV: z.string().optional(),
   },
   shared: {
     NODE_ENV: z.enum(["development", "production", "test"]),
@@ -70,5 +74,6 @@ export const env = createEnv({
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
     NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS,
     NEXT_PUBLIC_ENABLE_SW_IN_DEV: process.env.NEXT_PUBLIC_ENABLE_SW_IN_DEV,
+    NEXT_PUBLIC_PERZE_ENV: process.env.NEXT_PUBLIC_PERZE_ENV,
   },
 });

@@ -2269,7 +2269,7 @@
    "own": "Your income ({category})",
    "tax": "Tax to pay",
    "partner": "To pay to {name}",
-      "partnerUnknown": "To pay to your partner",
+   "partnerUnknown": "To pay to your partner",
    "confirm": "Confirm"
   },
   "detail": {
@@ -2940,7 +2940,24 @@
   "allCategories": "All",
   "empty": "Nothing matches that search — try another word."
  },
-  "netWorthSources": {
-    "investmentsUnavailable": "Investments unavailable: net worth doesn't include them."
-  }
+ "netWorthSources": {
+  "investmentsUnavailable": "Investments unavailable: net worth doesn't include them."
+ },
+ "testMode": {
+  "band": "TEST · sample data",
+  "bandAria": "TEST mode: show environment details",
+  "sheetTitle": "Test environment",
+  "environment": "Environment",
+  "environmentValue": "TEST",
+  "projectRef": "Project",
+  "version": "Version",
+  "user": "User",
+  "noUser": "Signed out",
+  "sheetNote": "This app uses the test database. Nothing you do here touches your real data.",
+  "devLoginTitle": "Local development only: sign in as a test user",
+  "devLoginEmail": "ana@perze.test",
+  "devLoginPassword": "Test password",
+  "devLoginSubmit": "Sign in with password",
+  "devLoginBusy": "Signing in…"
+ }
 }
