@@ -2269,7 +2269,7 @@
    "own": "Tu ingreso ({category})",
    "tax": "IVA a pagar",
    "partner": "A pagar a {name}",
-      "partnerUnknown": "A pagar al socio",
+   "partnerUnknown": "A pagar al socio",
    "confirm": "Confirmar"
   },
   "detail": {
@@ -2940,7 +2940,24 @@
   "allCategories": "Todas",
   "empty": "No encontramos nada con esa búsqueda — probá con otra palabra."
  },
-  "netWorthSources": {
-    "investmentsUnavailable": "Inversiones no disponibles: el patrimonio no las incluye."
-  }
+ "netWorthSources": {
+  "investmentsUnavailable": "Inversiones no disponibles: el patrimonio no las incluye."
+ },
+ "testMode": {
+  "band": "TEST · datos de prueba",
+  "bandAria": "Modo TEST: ver detalles del entorno",
+  "sheetTitle": "Entorno de prueba",
+  "environment": "Entorno",
+  "environmentValue": "TEST",
+  "projectRef": "Proyecto",
+  "version": "Versión",
+  "user": "Usuario",
+  "noUser": "Sin sesión",
+  "sheetNote": "Esta app usa la base de prueba. Nada de lo que hagas acá toca tus datos reales.",
+  "devLoginTitle": "Solo en desarrollo local: entrar con un usuario de prueba",
+  "devLoginEmail": "ana@perze.test",
+  "devLoginPassword": "Contraseña de prueba",
+  "devLoginSubmit": "Entrar con contraseña",
+  "devLoginBusy": "Entrando…"
+ }
 }

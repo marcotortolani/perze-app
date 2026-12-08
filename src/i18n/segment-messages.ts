@@ -61,6 +61,8 @@ export const SEGMENT_MESSAGES = {
     "recurringPage.autoPosted",
     "recurringPage.autoPostedMany",
     "recurringPage.undo",
+    // #096 — franja y login de dev del modo TEST (raíz y `/onboarding`).
+    "testMode",
   ],
   onboarding: [
     "onboarding",

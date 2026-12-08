@@ -9,6 +9,8 @@ import { getLangInitScript, getThemeInitScript } from "@/lib/theme/init-script";
 import { getBackdropInitScript } from "@/lib/backdrop/init-script";
 import { APP_VERSION } from "@/lib/version";
 import { env } from "@/env";
+import { ENV_DEV_HEX, isTestEnv, TEST_TITLE_PREFIX } from "@/lib/env/perze-env";
+import { TestModeBand } from "@/components/test-mode-band";
 import { LOCALE_COOKIE } from "@/i18n/request";
 import { routing } from "@/i18n/routing";
 import "./globals.css";
@@ -43,6 +45,10 @@ function splashMediaQuery(device: (typeof SPLASH_DEVICES)[number], scheme: "ligh
   return `(prefers-color-scheme: ${scheme}) and (device-width: ${device.width}px) and (device-height: ${device.height}px) and (-webkit-device-pixel-ratio: ${device.ratio}) and (orientation: portrait)`;
 }
 
+/** #096 — modo TEST: título, ícono y `theme-color` propios (ver `lib/env/perze-env.ts`). */
+const TEST_ENV = isTestEnv(env.NEXT_PUBLIC_PERZE_ENV);
+const APP_TITLE = TEST_ENV ? `${TEST_TITLE_PREFIX}PERZE` : "PERZE";
+
 const APPLE_STARTUP_IMAGES = SPLASH_DEVICES.flatMap((device) => [
   { url: `/splash/${device.name}-dark.png`, media: splashMediaQuery(device, "dark") },
   { url: `/splash/${device.name}-light.png`, media: splashMediaQuery(device, "light") },
@@ -60,7 +66,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // Sin esto Next resuelve `opengraph-image.png` contra `localhost:3000`
     // incluso en producción — el preview al compartir el link queda roto.
     metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-    title: "PERZE",
+    title: APP_TITLE,
     // Señal explícita de "nombre de la app" para crawlers/verificadores
     // automáticos (`<meta name="application-name">`) — Google Auth
     // Platform la compara contra el nombre configurado en la pantalla de
@@ -76,9 +82,10 @@ export async function generateMetadata(): Promise<Metadata> {
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
-      title: "PERZE",
+      title: APP_TITLE,
       startupImage: APPLE_STARTUP_IMAGES,
     },
+    ...(TEST_ENV ? { icons: { icon: "/icons/icon-test.svg", apple: "/icons/icon-test.svg" } } : {}),
   };
 }
 
@@ -89,10 +96,12 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: "cover",
   // Los dos colores son `--page` en dark y light (ver src/app/globals.css).
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
-  ],
+  themeColor: TEST_ENV
+    ? ENV_DEV_HEX
+    : [
+        { media: "(prefers-color-scheme: light)", color: "#fafaf9" },
+        { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
+      ],
 };
 
 export default function RootLayout({
@@ -121,7 +130,10 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: getBackdropInitScript() }} />
         <Suspense fallback={null}>
           <IntlBoundary>
-            <Providers>{children}</Providers>
+            <Providers>
+              <TestModeBand />
+              {children}
+            </Providers>
           </IntlBoundary>
         </Suspense>
       </body>

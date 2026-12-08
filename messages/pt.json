@@ -2269,7 +2269,7 @@
    "own": "Sua receita ({category})",
    "tax": "Imposto a pagar",
    "partner": "A pagar a {name}",
-      "partnerUnknown": "A pagar ao sócio",
+   "partnerUnknown": "A pagar ao sócio",
    "confirm": "Confirmar"
   },
   "detail": {
@@ -2940,7 +2940,24 @@
   "allCategories": "Todas",
   "empty": "Nada corresponde a essa busca — tente outra palavra."
  },
-  "netWorthSources": {
-    "investmentsUnavailable": "Investimentos indisponíveis: o patrimônio não os inclui."
-  }
+ "netWorthSources": {
+  "investmentsUnavailable": "Investimentos indisponíveis: o patrimônio não os inclui."
+ },
+ "testMode": {
+  "band": "TEST · dados de teste",
+  "bandAria": "Modo TEST: ver detalhes do ambiente",
+  "sheetTitle": "Ambiente de teste",
+  "environment": "Ambiente",
+  "environmentValue": "TEST",
+  "projectRef": "Projeto",
+  "version": "Versão",
+  "user": "Usuário",
+  "noUser": "Sem sessão",
+  "sheetNote": "Este app usa o banco de teste. Nada do que você fizer aqui toca seus dados reais.",
+  "devLoginTitle": "Só no desenvolvimento local: entrar com um usuário de teste",
+  "devLoginEmail": "ana@perze.test",
+  "devLoginPassword": "Senha de teste",
+  "devLoginSubmit": "Entrar com senha",
+  "devLoginBusy": "Entrando…"
+ }
 }

@@ -6,6 +6,33 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.15] — 2026-12-08
+
+### Modo TEST visible y login con contraseña solo en dev local (#096)
+
+Sin cambios de esquema ni de dependencias. Producción no cambia: todo depende de `NEXT_PUBLIC_PERZE_ENV`, que en producción no está definida.
+
+- `NEXT_PUBLIC_PERZE_ENV` validada en `src/env.ts` y documentada en `.env.example`. Con `dev`, la app se marca como TEST. Ausente o con cualquier otro valor, se comporta como producción. La lógica vive en `src/lib/env/perze-env.ts`, con tests.
+- **Franja** (`src/components/test-mode-band.tsx`):
+  - Va sticky arriba, con rayas ámbar y tinta, el texto "TEST · datos de prueba" y el safe area respetado.
+  - Al tocarla abre una hoja con el entorno, el ref del proyecto de Supabase, la versión y el usuario.
+  - Se monta dentro de `Providers` porque usa `useCurrentUserEmail`.
+- **Título:** el título y el título de la PWA en iOS llevan el prefijo `TEST · `.
+- **Favicon, ícono y manifest:**
+  - El favicon y el apple icon pasan a `public/icons/icon-test.svg` (Z en tinta sobre ámbar).
+  - El `theme-color` es `#fab219`.
+  - El manifest se llama `PERZE TEST`, con ícono y color propios, para que la PWA instalada de TEST no se confunda con la real.
+- **Tokens** `--env-dev` y `--env-dev-ink`:
+  - Fijos en ambos modos, con un contraste de 10,7:1.
+  - Expuestos a Tailwind como `env-dev` y `env-dev-ink`.
+  - Nunca el violeta de la acción primaria.
+- **Textos:** namespace `testMode` en ES, EN y PT, sumado al segmento raíz de mensajes.
+- **Login con contraseña** (`src/components/dev-password-login.tsx`), para entrar con los usuarios de `pnpm db:seed` (decisión de Marco del 2026-12-08):
+  - Aparece en `/onboarding` solo si `NODE_ENV=development` y `NEXT_PUBLIC_PERZE_ENV=dev`.
+  - Se carga con un `dynamic()` detrás de `process.env.NODE_ENV === "development"`, así que en un build es código muerto. Verificado: `next build` con `PERZE_ENV=dev` no deja ni el componente ni `signInWithPassword({email…})` en `.next/static`.
+  - Usa `signInWithPassword` y después el mismo `resolveOnboardingDestination()` que el OTP.
+  - El resto de auth no cambia: OTP y OAuth siguen iguales y no hay contraseñas para usuarios reales.
+
 ## [0.58.14] — 2026-12-08
 
 ### Datos de prueba para el proyecto DEV/TEST: `pnpm db:seed` (#095)

@@ -64,6 +64,12 @@
   --status-serious: #ec835a;
   --status-critical: #d03b3b;
 
+  /* #096 — entorno TEST: franja e ícono. Fijo en ambos modos (es una
+     señal de entorno, no de la interfaz). Tinta sobre ámbar: 10,7:1 (AA).
+     Nunca violeta: el violeta es la acción primaria. */
+  --env-dev: #fab219;
+  --env-dev-ink: #0b0b0b;
+
   /* slots de datos */
   --data-blue-dark: #3987e5;
   --data-blue-light: #2a78d6;
@@ -565,6 +571,8 @@ html[data-backdrop-intensity="vivid"] {
   --color-status-warning-text: var(--warning-text);
   --color-status-serious: var(--serious);
   --color-status-critical: var(--critical);
+  --color-env-dev: var(--env-dev);
+  --color-env-dev-ink: var(--env-dev-ink);
 
   --color-data-1: var(--data-1);
   --color-data-2: var(--data-2);
