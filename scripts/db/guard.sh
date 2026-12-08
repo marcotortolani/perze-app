@@ -22,7 +22,8 @@ DB_GUARD_ROOT="${DB_GUARD_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && p
 db_guard_env_value() {
   local key="$1" file="$DB_GUARD_ROOT/.env.local"
   [[ -f "$file" ]] || return 0
-  grep -E "^${key}=" "$file" | tail -n 1 | cut -d= -f2- | tr -d '"'"'"
+  # `|| true`: con pipefail, una clave ausente cortaría al script que la pide.
+  grep -E "^${key}=" "$file" | tail -n 1 | cut -d= -f2- | tr -d '"'"'" || true
 }
 
 db_guard_prod_ref() {
