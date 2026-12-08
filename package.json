@@ -1,6 +1,6 @@
 {
   "name": "personal-finances-app",
-  "version": "0.58.11",
+  "version": "0.58.12",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.12.3",
@@ -13,7 +13,10 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "db:types": "supabase gen types typescript --linked > src/lib/supabase/database.types.ts",
-    "db:push": "supabase db push --linked",
+    "db:push": "bash scripts/db/push.sh",
+    "db:push:prod": "bash scripts/db/push.sh --prod",
+    "db:test": "bash scripts/db/test.sh",
+    "db:reset": "bash scripts/db-reset.sh",
     "email:assets": "node scripts/generate-email-assets.mjs",
     "email:export": "node scripts/export-email-templates.mjs"
   },

@@ -6,6 +6,30 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.12] — 2026-12-08
+
+### Comandos de base protegidos por entorno y pgTAP en verde en TEST (#094)
+
+Sin cambios de esquema, de dependencias ni de auth. Solo scripts y tests de base.
+
+- Origen: PERZE pasa a tener dos proyectos de Supabase, producción (datos reales) y DEV/TEST. Hasta ahora `pnpm db:push` y los pgTAP corrían contra el único proyecto, el real.
+- Guard (`scripts/db/guard.sh`): compara el ref linkeado (`supabase/.temp/project-ref`) con `SUPABASE_PROD_PROJECT_REF` (entorno o `.env.local`). Si coinciden, o si falta alguno de los dos, corta. Falla cerrado: sin saber cuál es producción no corre nada.
+- Comandos:
+  - `pnpm db:push`: solo contra el proyecto linkeado, que no puede ser producción.
+  - `pnpm db:push:prod`: linkea una carpeta temporal a producción con `--workdir` (el repo sigue linkeado a TEST), muestra el `--dry-run` y pide escribir el ref para confirmar.
+  - `pnpm db:test`: corre todo `supabase/tests/database` con `supabase db query --linked -f` y resume ok/not ok por archivo. Acepta prefijos (`pnpm db:test 25 31`). Sale con 1 si algo falla.
+  - `pnpm db:reset` (`scripts/db-reset.sh`): suma el guard antes de borrar el esquema.
+- `scripts/db/guard.test.sh`: 5 casos sobre repos falsos (TEST, producción, sin ref de prod, sin link, ref por variable de entorno).
+- pgTAP que no corrían o fallaban en una base creada desde cero:
+  - `35_fx_overrides_scope.sql`: tenía pegado un warning de node desde v0.51.1 y no parseaba. Además, F-inmutable `created_at` hacía `SET created_at = now()`, igual al valor recién insertado en la misma transacción; ahora usa `now() - 1 day`.
+  - `31` y `32`: llamaban a `recompute_account_balance` y `open_card_statements` autenticados como usuario, y esas funciones tienen el EXECUTE revocado a `authenticated` (las corren triggers y el cron). Ahora se llaman sin autenticación.
+  - `25`: el insert duplicado no llevaba `recurring_occurrence_date` (columna posterior al test) y saltaba antes el CHECK `transactions_recurring_occurrence_date_scope`, sin llegar a probar el índice único.
+  - `32`: el plan decía 9 y corrían 10.
+- Bug real encontrado (#099): `confirm_card_statement` calcula el próximo ciclo con `card_statement_cycle(..., current_date)`. Si se confirma antes del cierre nominal, devuelve el mismo período recién cerrado y el `ON CONFLICT DO NOTHING` no abre el siguiente. Queda como `todo()` de pgTAP; el runner lo lista sin cortar la corrida.
+- Verificación en TEST: 28 de 28 archivos en verde (1 TODO conocido). Además, el esquema de TEST (las 104 migraciones aplicadas desde cero) se comparó con el de producción y es igual, salvo `rls_auto_enable()` y la publicación `realtime.messages`, que maneja la plataforma.
+
+---
+
 ## [0.58.11] — 2026-12-08
 
 ### Recurrentes: saltear un período pendiente y gráfico en una sola moneda

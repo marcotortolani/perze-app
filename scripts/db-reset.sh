@@ -12,6 +12,12 @@
 # Uso: ./scripts/db-reset.sh
 set -euo pipefail
 
+# #094: nunca contra producción — el guard compara el ref linkeado con
+# SUPABASE_PROD_PROJECT_REF y corta si coinciden (o si no se puede saber).
+source "$(dirname "${BASH_SOURCE[0]}")/db/guard.sh"
+cd "$DB_GUARD_ROOT"
+db_guard_require_not_prod
+
 read -r -p "Esto borra TODO el esquema public del proyecto linkeado. Escribí 'reset' para confirmar: " confirm
 if [[ "$confirm" != "reset" ]]; then
   echo "Cancelado."
