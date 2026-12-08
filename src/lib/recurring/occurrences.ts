@@ -112,6 +112,28 @@ export function nextOccurrenceAfter(rule: OccurrenceRule, afterIso: string): str
   return found[0] ?? null;
 }
 
+/**
+ * "Saltear este período" (recurring/[id]/page.tsx): el ancla nueva que deja
+ * `skippedDate` fuera de la regla sin cambiar de esquema.
+ *
+ * Existe porque un período que nunca se cargó (se pagó por otro lado, o se
+ * cargó como gasto suelto sin enganchar a la regla) quedaba pendiente para
+ * siempre: "Próximas ocurrencias" y "Cargar ahora" arrancan en el primer
+ * período sin movimiento desde `anchorDate`, y no había ningún gesto que lo
+ * diera por resuelto. Solo se saltea el período más viejo pendiente (el
+ * mismo que salda "Cargar ahora"), así que adelantar el ancla a la
+ * ocurrencia siguiente equivale a saltearlo: los anteriores ya estaban
+ * saldados y nadie los vuelve a pedir.
+ *
+ * El ancla nueva es una ocurrencia real de la regla, así que conserva la
+ * fase (qué martes, qué quincena, qué mes en una anual). Si la regla ya no
+ * tiene ocurrencias después (`endDate`), basta con el día siguiente: no
+ * queda fase que conservar.
+ */
+export function anchorAfterSkipping(rule: OccurrenceRule, skippedDate: string): string {
+  return nextOccurrenceAfter(rule, skippedDate) ?? fromUtcDays(toUtcDays(skippedDate) + 1);
+}
+
 /** Mediodía UTC de una fecha de ocurrencia — inmune a DST y al mismo día calendario en todo huso horario UTC-11..UTC+11. */
 export function occurredAtFor(occurrenceDate: string): string {
   return `${occurrenceDate}T12:00:00.000Z`;

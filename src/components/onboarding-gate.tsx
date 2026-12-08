@@ -6,7 +6,8 @@ import { useTranslations } from "next-intl";
 import { ZMark } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useCurrentUserId } from "@/hooks/use-current-user";
-import { isDemoModeActive } from "@/lib/demo/demo-mode";
+import { clearDemoCookie, isDemoModeActive } from "@/lib/demo/demo-mode";
+import { gateDecision } from "@/lib/onboarding/gate-decision";
 import { useDbOwnerStore } from "@/stores/db-owner-store";
 
 // `/pending` — B1: faltaba acá, así que un usuario sin aprobar y sin
@@ -59,10 +60,19 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
   // recarga, con vuelta a la app recién después. `undefined` de `userId`
   // sigue siendo "auth cargando", nunca dispara nada.
   const ready = dbSettled && !isLoading && userId !== undefined;
-  const blocked = ready && (household === null || userId === null) && !isDemoModeActive();
+  // El demo exime de la sesión, nunca del household: una cookie de demo viva
+  // sin household en Dexie (base borrada, datos de ejemplo limpiados, o la
+  // cookie compartida entre puertos de `localhost` en desarrollo) dejaba
+  // pasar al shell, y `AppShell` hace `return null` sin household — pantalla
+  // en blanco sin salida. Ahora ese caso también va a `/onboarding`.
+  const { blocked, orphanDemo } = gateDecision({ ready, hasHousehold: household !== null, userId, demo: isDemoModeActive() });
 
   useEffect(() => {
     if (exempt || !blocked) return;
+    // Demo huérfano: la cookie muere antes de redirigir. Si sigue viva,
+    // `/onboarding` la toma por un demo en curso, y `proxy.ts` sigue dejando
+    // pasar `/` sin sesión.
+    if (orphanDemo) clearDemoCookie();
     // `blocked` es `true` tanto sin sesión como CON sesión pero sin
     // household local (dispositivo/navegador nuevo para una cuenta que ya
     // existe) — en los dos casos el destino es `/onboarding`: sin
@@ -79,7 +89,7 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     // recargar a mano. Con `pathname` adentro, cualquier cambio de ruta
     // posterior lo reintenta: un fallo que se auto-cura en vez de uno que
     // exige intervención.
-  }, [exempt, blocked, userId, router, pathname]);
+  }, [exempt, blocked, orphanDemo, userId, router, pathname]);
 
   // Validando sesión/base (o redirigiendo): pantalla de carga con el ZMark
   // animado — nunca el flash del onboarding ni un blanco sin explicación.

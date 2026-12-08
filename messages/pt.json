@@ -2027,6 +2027,8 @@
   "autoPost": "Registro automático",
   "autoPostHint": "Se lança sozinho, com Desfazer",
   "chargeNow": "Lançar agora",
+  "skipPeriod": "Pular {date}",
+  "skipped": "{date} pulado",
   "sectionAuto": "Automáticos",
   "sectionManual": "Manuais",
   "autoPosted": "{name} se lançou sozinho",

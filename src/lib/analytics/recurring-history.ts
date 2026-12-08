@@ -18,20 +18,52 @@ export const RECURRING_HISTORY_MIN_POINTS = 3;
 
 const INCREASE_THRESHOLD_PCT = 10;
 
+/** Subconjunto de `TransactionRow` que necesita la serie — mínimo para poder testearla con fixtures chicos. */
+export interface SeriesTransaction {
+  occurredAt: string;
+  amount: bigint;
+  deletedAt: string | null;
+  currencyCode?: string;
+  originalAmount?: bigint | null;
+  originalCurrency?: string | null;
+}
+
+/**
+ * Monto de un movimiento expresado en la moneda de la regla, o `null` si
+ * no se puede expresar sin inventar una conversión.
+ *
+ * `amount` está SIEMPRE en la moneda de la cuenta (V9). Cuando "Cargar
+ * ahora" posa en la cuenta de respaldo de otra moneda (`resolveChargeAccount`),
+ * `amount` queda en esa moneda y el monto de la regla vive en
+ * `originalAmount`/`originalCurrency`. Antes la serie tomaba `amount` crudo
+ * y mezclaba monedas en el mismo gráfico: un cobro de ~25 USDC al lado de
+ * 34.000 ARS dibujaba una barra invisible, y además arrastraba el promedio
+ * de `suggestedNextAmount` y el detector de aumentos.
+ */
+function amountInRuleCurrency(t: SeriesTransaction, ruleCurrency: string | undefined): bigint | null {
+  if (ruleCurrency === undefined || t.currencyCode === undefined || t.currencyCode === ruleCurrency) return t.amount;
+  if (t.originalCurrency === ruleCurrency && t.originalAmount != null) return t.originalAmount;
+  return null;
+}
+
 /**
  * Serie de montos de una regla, a partir de sus propias transacciones
  * generadas (nunca una columna `amount_history`): la decisión de que
  * editar el monto de la regla afecta solo el futuro ya convierte a esos
  * movimientos en el historial real, y si el usuario corrige uno puntual el
  * gráfico tiene que reflejar eso, no lo que la regla "debería" haber
- * cobrado. Toda la serie está en la misma moneda (la de la regla) — no
- * aplica exclusión `needs_fx` acá, esa vive en los agregados que suman
- * entre monedas.
+ * cobrado. Toda la serie queda en la moneda de la regla (`ruleCurrency`):
+ * un movimiento que no se puede expresar en ella sin convertir se excluye
+ * en vez de sumarse con otra unidad. No aplica exclusión `needs_fx` acá,
+ * esa vive en los agregados que suman entre monedas.
  */
-export function amountSeries(transactions: readonly { occurredAt: string; amount: bigint; deletedAt: string | null }[]): AmountPoint[] {
+export function amountSeries(transactions: readonly SeriesTransaction[], ruleCurrency?: string): AmountPoint[] {
   return transactions
     .filter((t) => t.deletedAt === null)
-    .map((t) => ({ date: t.occurredAt.slice(0, 10), amount: t.amount }))
+    .flatMap((t) => {
+      const amount = amountInRuleCurrency(t, ruleCurrency);
+      return amount === null ? [] : [{ date: t.occurredAt.slice(0, 10), amount }];
+    })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
