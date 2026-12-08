@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.15"
+    PostgrestVersion: "17.1"
   }
   graphql_public: {
     Tables: {
@@ -3316,6 +3316,20 @@ export type Database = {
         Returns: boolean
       }
       can_write: { Args: { h: string }; Returns: boolean }
+      card_current_cycle: {
+        Args: {
+          p_account_id: string
+          p_due_day: number
+          p_ref: string
+          p_statement_day: number
+        }
+        Returns: {
+          closing_date: string
+          due_date: string
+          period_end: string
+          period_start: string
+        }[]
+      }
       card_statement_cycle: {
         Args: { p_due_day: number; p_ref: string; p_statement_day: number }
         Returns: {
@@ -3429,6 +3443,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      perze_uuid_v5: { Args: { p_name: string }; Returns: string }
       preflight_change_base_currency: {
         Args: { p_household_id: string; p_new_base_currency: string }
         Returns: Json

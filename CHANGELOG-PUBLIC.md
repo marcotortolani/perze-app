@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.13 — 8 de diciembre de 2026
+
+- Si confirmás el resumen de una tarjeta antes del día de cierre que tenías configurado, ahora se abre enseguida el ciclo siguiente y los consumos de esos días ya no quedan sin resumen.
+
 ## 0.58.11 — 8 de diciembre de 2026
 
 ### Nuevo

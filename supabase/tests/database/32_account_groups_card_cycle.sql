@@ -2,7 +2,7 @@
 -- proyección/confirmación (20260812090000_account_groups_card_multicurrency.sql).
 BEGIN;
 SELECT tests.reset_log();
-SELECT tests.log(plan(10));
+SELECT tests.log(plan(15));
 
 SELECT tests.clear_authentication();
 SELECT tests.setup_household('cg', 'card-groups-household-a');
@@ -99,16 +99,46 @@ SELECT tests.log(is(
   'confirmed',
   'confirm_card_statement marca projection_status = confirmed'
 ));
--- Bug conocido (#099): confirm_card_statement calcula el próximo ciclo con
--- card_statement_cycle(..., current_date). Si se confirma antes del cierre
--- nominal, eso devuelve el MISMO período que se acaba de cerrar y el
--- ON CONFLICT DO NOTHING no abre nada. Queda como TODO hasta su migración.
-SELECT todo('#099: confirmar antes del cierre nominal no abre el próximo ciclo', 1);
 SELECT tests.log(is(
   (SELECT count(*)::int FROM public.card_statements WHERE account_id = tests.get('cg_ars_id') AND status = 'open' AND projection_status = 'projected'),
   1,
   'confirm_card_statement abre el próximo ciclo como proyección, para no quedar sin "ciclo actual"'
 ));
+
+-- #099: el ciclo nuevo arranca el día después del cierre REAL (acá, hoy),
+-- aunque el banco haya cerrado antes del día configurado.
+SELECT tests.log(is(
+  (SELECT period_start FROM public.card_statements WHERE account_id = tests.get('cg_ars_id') AND status = 'open'),
+  current_date + 1,
+  'el próximo ciclo arranca el día después del cierre confirmado, sin días sin resumen'
+));
+SELECT tests.log(ok(
+  (SELECT closing_date > current_date FROM public.card_statements WHERE account_id = tests.get('cg_ars_id') AND status = 'open'),
+  'el próximo ciclo cierra en el cierre nominal siguiente, no hoy'
+));
+
+-- El cron del día siguiente no lo devuelve al período ya cerrado.
+SELECT tests.clear_authentication(); -- open_card_statements es del cron (EXECUTE revocado a authenticated)
+SELECT public.open_card_statements();
+SELECT tests.log(is(
+  (SELECT period_start FROM public.card_statements WHERE account_id = tests.get('cg_ars_id') AND status = 'open'),
+  current_date + 1,
+  'open_card_statements respeta el ciclo abierto después de una confirmación'
+));
+
+-- Sin resumen cerrado, card_current_cycle es el ciclo nominal de siempre.
+SELECT tests.log(is(
+  (SELECT period_start FROM public.card_current_cycle(tests.get('cg_usd_id'), 5, 15, '2026-03-10')),
+  '2026-03-05'::date,
+  'sin resumen cerrado: ciclo nominal (día 5 a día 4)'
+));
+-- Confirmación tardía: si hoy ya está en un ciclo nominal posterior, manda ese.
+SELECT tests.log(is(
+  (SELECT period_start FROM public.card_current_cycle(tests.get('cg_ars_id'), 5, 15, current_date + 70)),
+  (SELECT c.period_start FROM public.card_statement_cycle(5, 15, current_date + 70) c),
+  'confirmación tardía: manda el ciclo nominal de la fecha de referencia'
+));
+SELECT tests.authenticate_as(tests.get('cg_profile_id'));
 
 -- Cross-household: B no puede confirmar un resumen de A.
 SELECT tests.authenticate_as(tests.get('cg2_profile_id'));
