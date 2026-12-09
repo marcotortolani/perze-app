@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.26 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En Facturación, lo que tenés para pagar (impuesto y parte del socio) ahora se ve aparte de las facturas, en un bloque propio debajo del total pendiente.
+
 ## 0.58.25 — 9 de diciembre de 2026
 
 ### Nuevo

@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Amount, Banner, Button, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
+import { Amount, Banner, Button, Card, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useInvoicePartners, useInvoiceSyncMap, useInvoices } from "@/hooks/use-invoices";
@@ -35,7 +35,7 @@ export interface InvoicesListContentProps {
 
 /**
  * M1 — lista de Facturación. Héroe "pendiente de cobro" (C18: sin convertir monedas), el IVA de lo emitido
- * todavía sin cobrar, y las secciones Borradores · Pendientes · A pagar (solo con saldo) · Cobradas · Anuladas.
+ * todavía sin cobrar, "A pagar" (solo con saldo) en una Card propia debajo del héroe, y las secciones Borradores · Pendientes · Cobradas · Anuladas.
  * Abrir una factura es `push` de `?invoice=<id>` conservando los demás params; la lista no se desmonta.
  */
 export function InvoicesListContent({ activeId, headerEnabled = true }: InvoicesListContentProps) {
@@ -146,24 +146,27 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
           </div>
         ) : null}
 
+        {liabilities.length > 0 ? (
+          // #108 — lo que se debe es un bloque aparte de las facturas: Card de superficie, sin borde, justo debajo del héroe.
+          <Card surface={2} padding={16} className="shrink-0">
+            <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
+              {liabilities.map((r) => (
+                // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
+                <div key={r.account.id} className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.credit > 0n ? r.credit : r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
+                  </div>
+                  <div className="shrink-0">
+                    <PayLiabilityButton account={r.account} variant="secondary" size="sm" fullWidth={false} />
+                  </div>
+                </div>
+              ))}
+            </SectionGroup>
+          </Card>
+        ) : null}
+
         {groups.drafts.length > 0 ? <SectionGroup headerLevel="label" label={t("invoicing.list.sections.drafts")} count={groups.drafts.length}>{groups.drafts.map((i) => row(i, draftMeta(i), i.netAmount))}</SectionGroup> : null}
         {groups.pending.length > 0 ? <SectionGroup headerLevel="label" label={t("invoicing.list.sections.pending")} count={groups.pending.length}>{groups.pending.map((i) => row(i, pendingMeta(i), i.totalAmount))}</SectionGroup> : null}
-
-        {liabilities.length > 0 ? (
-          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
-            {liabilities.map((r) => (
-              // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
-              <div key={r.account.id} className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.credit > 0n ? r.credit : r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
-                </div>
-                <div className="shrink-0">
-                  <PayLiabilityButton account={r.account} variant="secondary" size="sm" fullWidth={false} />
-                </div>
-              </div>
-            ))}
-          </SectionGroup>
-        ) : null}
 
         {groups.collected.length > 0 ? (
           <SectionGroup headerLevel="label"

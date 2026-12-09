@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.26] — 2026-12-09
+
+### "A pagar" en una Card propia, debajo del héroe (#108)
+
+Sin cambios de esquema, RLS ni dependencias. **Se aparta del diseño M1** (`docs/design/bloque-facturacion.html`, donde "A pagar" iba entre Pendientes y Cobradas), con OK de Marco (2026-12-09).
+
+- **`InvoicesListContent.tsx`:** la sección "A pagar" sale del flujo de secciones de facturas y va en `<Card surface={2} padding={16}>` justo debajo del héroe, sin borde. Mismas filas y mismo `PayLiabilityButton` secundario: el único violeta sigue siendo "Nueva factura" (presupuesto de ruido).
+- Sin tests nuevos: es solo composición de componentes existentes.
+
+---
+
 ## [0.58.25] — 2026-12-09
 
 ### Eliminar facturas anuladas, con deshacer (#107)
