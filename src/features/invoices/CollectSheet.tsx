@@ -25,7 +25,6 @@ export interface CollectSheetProps {
 }
 
 /** En desktop un Sheet se estira al 90% del viewport: se acota al ancho de contenido, como `CategorySheet`. */
-const SHEET_STYLE = { maxWidth: "var(--content-max-width)" } as const;
 
 /**
  * M3 — hoja "Se cobró". Informa en vez de pedir confirmación: muestra qué pasa en las cuentas con los montos
@@ -69,11 +68,11 @@ export function CollectSheet({ open, invoice, ids, accountName, partnerName, bus
   if (summary.partner !== null) lines.push({ key: "partner", label: partnerName ? t("invoicing.collectSheet.partner", { name: partnerName }) : t("invoicing.collectSheet.partnerUnknown"), value: summary.partner });
 
   if (calendar) {
-    return <InvoiceDateSheet open startInCalendar style={SHEET_STYLE} onClose={() => setCalendar(false)} value={date} onSelect={setDate} />;
+    return <InvoiceDateSheet open startInCalendar onClose={() => setCalendar(false)} value={date} onSelect={setDate} />;
   }
 
   return (
-    <Sheet open={open} title={t("invoicing.collectSheet.title", { number: invoice.number })} onClose={onClose} style={SHEET_STYLE}>
+    <Sheet open={open} title={t("invoicing.collectSheet.title", { number: invoice.number })} onClose={onClose}>
       <div className="flex flex-col gap-3 pb-2">
         <span className="t-caption text-text-muted">{t("invoicing.collectSheet.whichDay")}</span>
         <DateStrip days={days} value={date} onChange={setDate} />

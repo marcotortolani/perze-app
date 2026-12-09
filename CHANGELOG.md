@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.58.48] — 2026-12-09
+## [0.58.47] — 2026-12-09
 
 ### Keypad y PinKeypad aceptan el teclado físico (#130)
 
@@ -18,6 +18,18 @@ Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
 - **`KeypadKey`:** prop `flash` para el estado presionado ~100 ms.
 - **Enter conectado en:** captura (`AmountStep`: toca Siguiente/Guardar), ajustar saldo y pagar tarjeta. El resto de los keypads aceptan dígitos, separador y Backspace sin Enter.
 - Tests: 14 unitarios del hook; e2e en `expense-2-taps.spec.ts` (tipear `1234,5`, Backspace, Enter deshabilitado y Enter guardando una transferencia).
+
+## [0.58.46] — 2026-12-09
+
+### Sheets en desktop: diálogo centrado de 560 px (#127)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Mobile no cambia.
+
+- **`Overlay` (variant `sheet`)** desde `lg` (`useIsDesktop`): centrado vertical y horizontal, `width: 100%` + `maxWidth: 560`, `--radius-sheet` en las cuatro esquinas, `maxHeight: 85dvh`, padding inferior sin safe-area, fundido + escala 0.96 → 1 (la transición de la variant `dialog`, 240 ms; 0 con intensidad Mínima). Reemplaza el parche de v0.9.30 (`width: 90%`, `maxWidth: 1500`, ~1296 px a 1440) que estiraba inputs, filas y keypad en 61 de 70 `<Sheet>`. La auditoría midió 31 de 42 overlays estirados.
+- **Sin agarradera ni franja de arrastre en desktop** (`Sheet` y `Overlay`).
+- Se sacan los 9 `style={{ maxWidth: "var(--content-max-width)" }}` de callers (categories, `CategorySheet`, recurring edit, `CollectSheet`, `InvoiceDateSheet`, `PayLiabilitySheet` x4): quedan redundantes.
+- Docs: `02-design-system.md` § 5.2 y ficha de `Sheet` en `contrato-componentes.md`.
+- No se toca `src/components/modal.tsx` (pantalla completa en desktop: decisión aparte).
 
 ## [0.58.45] — 2026-12-09
 

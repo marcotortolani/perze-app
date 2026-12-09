@@ -40,11 +40,17 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
-## 0.58.48 — 9 de diciembre de 2026
+## 0.58.47 — 9 de diciembre de 2026
 
 ### Nuevo
 
 - Ahora podés usar el teclado de la computadora en el teclado numérico de la app: escribí los números, la coma o el punto para los decimales, borrá con Retroceso y confirmá con Enter. Funciona al cargar un gasto, ajustar un saldo, pagar una tarjeta y al ingresar el PIN.
+
+## 0.58.46 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En la computadora, las hojas de opciones (elegir cuenta, categoría, fecha, filtros y demás) ahora se abren como una ventana centrada y angosta, en vez de ocupar casi todo el ancho de la pantalla.
 
 ## 0.58.45 — 9 de diciembre de 2026
 

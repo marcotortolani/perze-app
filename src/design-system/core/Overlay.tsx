@@ -14,6 +14,9 @@ const DRAG_CLOSE_VELOCITY = 0.5;
 /** `--duration-base` (240ms) — ni tan brusco como `--fast` ni tan largo como `--slow`, para una hoja que recorre toda su altura. 0 con intensidad "mínima", mismo criterio que `MorphButton`. */
 const TRANSITION_MS = 240;
 
+/** Tope de ancho del sheet en desktop (= `--content-max-width`, el mismo techo de `ScreenShell`). */
+const SHEET_DESKTOP_MAX_WIDTH = 560;
+
 /**
  * Pila de overlays abiertos (el último es el de arriba). Cada `Overlay`
  * escucha `keydown` en `document` con captura, así que con un sheet encima
@@ -46,9 +49,10 @@ export interface OverlayProps {
    * D3 — `Sheet` reusa esta primitiva para el portal/trap de foco/Escape/
    * scroll lock, en vez de reimplementarlos: `"dialog"` (default) es la
    * caja centrada en escritorio / anclada abajo en móvil que ya usaba el
-   * buscador; `"sheet"` es SIEMPRE bottom sheet (radio solo arriba,
-   * `--shadow-sheet`, ancho completo) sea cual sea el viewport — un sheet
-   * no se vuelve un diálogo centrado en desktop.
+   * buscador; `"sheet"` es bottom sheet en mobile (radio solo arriba,
+   * `--shadow-sheet`, ancho completo) y, desde `lg` (1024px), un diálogo
+   * centrado de ancho acotado (`SHEET_DESKTOP_MAX_WIDTH`): un sheet a
+   * todo el ancho de un monitor estira inputs, filas y teclado.
    */
   variant?: "dialog" | "sheet" | undefined;
   /** Solo con `variant="sheet"` — alto del panel, ver `normalizeSize()`. */
@@ -232,6 +236,9 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
   const sheetPhaseOffset = visible ? "0%" : "100%";
   const sheetTransform = dragging ? `translateY(${dragY}px)` : `translateY(calc(${sheetPhaseOffset} + ${dragY}px))`;
   const sheetTransition = dragging || phase === "entering" ? "none" : `transform ${duration}ms var(--ease-spring-snappy)`;
+  // En desktop el sheet es un diálogo centrado: funde y escala como la
+  // variant "dialog", sin deslizar ni arrastrar.
+  const sheetDesktop = isSheet && isDesktop;
 
   // El diálogo centrado de escritorio no desliza (no tiene agarradera ni
   // sentido de "hacia abajo") — funde y escala levemente. En mobile este
@@ -255,7 +262,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
         transition: backdropTransition,
         display: "flex",
         justifyContent: "center",
-        alignItems: isSheet ? "flex-end" : isDesktop ? "flex-start" : "flex-end",
+        alignItems: sheetDesktop ? "center" : isSheet ? "flex-end" : isDesktop ? "flex-start" : "flex-end",
         paddingTop: !isSheet && isDesktop ? "12vh" : 0,
       }}
     >
@@ -273,14 +280,16 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
             ? {
                 position: "relative",
                 // A partir de `lg` (1024px, mismo corte que el sidebar) un
-                // sheet a `width:100%` se estira a todo el ancho de un
-                // monitor — 90% con un techo de 1500px, no el 100% literal.
-                width: isDesktop ? "90%" : "100%",
-                maxWidth: isDesktop ? 1500 : undefined,
+                // sheet a todo el ancho estira inputs, filas y teclado:
+                // diálogo centrado de 560px como máximo.
+                width: "100%",
+                maxWidth: isDesktop ? SHEET_DESKTOP_MAX_WIDTH : undefined,
                 background: "var(--surface-2)",
-                borderRadius: "var(--radius-sheet) var(--radius-sheet) 0 0",
+                borderRadius: sheetDesktop ? "var(--radius-sheet)" : "var(--radius-sheet) var(--radius-sheet) 0 0",
                 boxShadow: "var(--shadow-sheet)",
-                padding: "10px var(--screen-padding) calc(var(--screen-padding) + env(safe-area-inset-bottom))",
+                padding: sheetDesktop
+                  ? "var(--screen-padding)"
+                  : "10px var(--screen-padding) calc(var(--screen-padding) + env(safe-area-inset-bottom))",
                 height: normalizeSize(height ?? "auto"),
                 // Tope duro: ningún sheet pasa el 80% del alto útil, sea
                 // cual sea el `height` que le pase el caller. Con
@@ -289,7 +298,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
                 // y recién ahí scrollea — un `height` fijo sigue pudiendo
                 // dejar espacio vacío si el contenido es corto, este tope
                 // no resuelve eso, solo el techo.
-                maxHeight: "80dvh",
+                maxHeight: sheetDesktop ? "85dvh" : "80dvh",
                 // `display:flex` en columna + `overflow:hidden` acá (no
                 // `overflowY:auto`): la agarradera y el título de `Sheet`
                 // quedan fuera de esta caja, en flujo normal, y solo el
@@ -301,8 +310,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
                 display: "flex",
                 flexDirection: "column",
                 overflow: "hidden",
-                transform: sheetTransform,
-                transition: sheetTransition,
+                ...(sheetDesktop ? { opacity: visible ? 1 : 0, transform: dialogTransform, transition: dialogTransition } : { transform: sheetTransform, transition: sheetTransition }),
                 ...style,
               }
             : isDesktop
@@ -335,7 +343,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
                 }
         }
       >
-        {isSheet ? (
+        {isSheet && !isDesktop ? (
           // Franja de arrastre — solo la agarradera + el título de `Sheet`,
           // no el contenido: si cubriera todo, un swipe para scrollear una
           // lista larga adentro del sheet competiría con el gesto de
