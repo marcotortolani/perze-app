@@ -48,10 +48,27 @@ async function installGuard(page: Page): Promise<string[]> {
 }
 
 const slot = (page: Page): Locator => page.locator("[data-tabbar]");
+/** #115 — el slot del header comparte estado con el del tab bar. */
+const headerSlot = (page: Page): Locator => page.locator("[data-header]");
 const fab = (page: Page): Locator => page.getByRole("link", { name: "Agregar" });
 
 /** El estado que publica el shell. */
 const tabBarState = (page: Page) => slot(page).getAttribute("data-tabbar");
+
+/** Header oculto de verdad: el slot colapsó a la safe area (en el e2e vale 0) y el `<header>` quedó recortado. */
+async function headerIsCollapsed(page: Page): Promise<boolean> {
+  const slotBox = await headerSlot(page).boundingBox();
+  const headerBox = await page.locator("[data-header] header").boundingBox();
+  if (!slotBox || !headerBox) return false;
+  return slotBox.height <= 1 && headerBox.y + headerBox.height <= slotBox.y + slotBox.height + 1;
+}
+
+async function headerIsExpanded(page: Page): Promise<boolean> {
+  const slotBox = await headerSlot(page).boundingBox();
+  const headerBox = await page.locator("[data-header] header").boundingBox();
+  if (!slotBox || !headerBox) return false;
+  return slotBox.height >= headerBox.height && headerBox.y >= slotBox.y - 1;
+}
 
 /** Oculto de verdad: el "+" quedó fuera del viewport (el `nav` se desplaza con `transform`). */
 async function fabIsOffscreen(page: Page): Promise<boolean> {
@@ -173,6 +190,9 @@ test.describe("mobile", () => {
     await expect.poll(() => fabIsOnscreen(page)).toBe(true);
 
     await scrollDownUntilHidden(page);
+    // #115 — el header baja de estado con la barra, y su slot colapsa.
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
+    await expect.poll(() => headerIsCollapsed(page)).toBe(true);
 
     // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja a ~300 px (el recorrido total es ~550 px
     // y cerca del final la barra no se oculta ni se mantiene oculta, por diseño): así "un poco" no cae ni en la zona
@@ -183,6 +203,8 @@ test.describe("mobile", () => {
     // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms).
     await scrollUpUntilVisible(page, 20);
     expect(await scrollScreenBy(page, 0)).toBeGreaterThan(200);
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
+    await expect.poll(() => headerIsExpanded(page)).toBe(true);
 
     // Se oculta de nuevo y, arriba de todo (zona de 64 px), siempre se ve.
     await scrollDownUntilHidden(page);
@@ -192,6 +214,29 @@ test.describe("mobile", () => {
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     expect(await scrollScreenBy(page, 0)).toBe(0);
     await expect.poll(() => fabIsOnscreen(page)).toBe(true);
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+
+  test("el foco del teclado en el header lo muestra, y cambiar de ruta lo devuelve", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await page.goto("/transactions");
+    await scrollDownUntilHidden(page);
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
+
+    // Mismo `onFocus` que el tab bar: el foco entra al header (buscar) y vuelve todo.
+    await page.getByRole("button", { name: "Buscar" }).focus();
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
+
+    await page.getByRole("button", { name: "Buscar" }).blur();
+    await page.waitForTimeout(450);
+    await scrollDownUntilHidden(page);
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
 
     expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
   });
@@ -281,6 +326,9 @@ test.describe("desktop (1440)", () => {
     }
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     await expect(slot(page)).toBeHidden();
+    // #115 — el header tampoco se oculta en desktop.
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
+    await expect(page.locator("[data-header] header")).toBeVisible();
 
     expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
   });
