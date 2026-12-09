@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.39 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Si en tu hogar todo es compartido, ya no se muestra el selector Personal / Compartido / Todo del encabezado. Aparece solo cuando tenés alguna cuenta privada.
+
 ## 0.58.35 — 9 de diciembre de 2026
 
 ### Arreglado
