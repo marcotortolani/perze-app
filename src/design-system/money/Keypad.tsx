@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { KeypadKey, VISUALLY_HIDDEN_STYLE } from "./KeypadKey";
+import { useKeypadKeyboard } from "./useKeypadKeyboard";
 import { decimalSeparatorForLocale, type Locale } from "@/i18n/formatting";
 
 const OPS = ["+", "−", "×", "÷"];
@@ -35,6 +36,13 @@ export interface KeypadProps {
    * esta tecla, no en cada dígito — ver `AmountStep`.
    */
   equals?: boolean | undefined;
+  /**
+   * Enter con el teclado físico. Pasalo solo cuando la acción primaria del
+   * flujo está habilitada: sin esto (o con `undefined`) Enter no hace nada.
+   * Los dígitos, `,`/`.` (el separador de Formato) y Backspace ya llaman a
+   * `onKey` solos — ver `useKeypadKeyboard`. Esc lo maneja el contenedor.
+   */
+  onSubmit?: (() => void) | undefined;
   gap?: number | undefined;
   style?: CSSProperties | undefined;
 }
@@ -51,10 +59,12 @@ export interface KeypadProps {
  * `FxEditor`/`RateRow` para MOSTRAR números, acá para el teclado que los
  * escribe.
  */
-export function Keypad({ onKey, onClear, announceValue, operators = true, equals = false, gap = 8, style }: KeypadProps) {
+export function Keypad({ onKey, onClear, announceValue, operators = true, equals = false, onSubmit, gap = 8, style }: KeypadProps) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const decimalSeparator = decimalSeparatorForLocale(locale);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const flashKey = useKeypadKeyboard({ containerRef, onKey, decimalSeparator, onSubmit });
   const columns = operators ? 4 : 3;
   const KEYS = operators
     ? [
@@ -80,14 +90,14 @@ export function Keypad({ onKey, onClear, announceValue, operators = true, equals
   };
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns},1fr)`, gap, ...style }}>
+    <div ref={containerRef} style={{ display: "grid", gridTemplateColumns: `repeat(${columns},1fr)`, gap, ...style }}>
       {announceValue !== undefined ? (
         <div role="status" aria-live="polite" style={VISUALLY_HIDDEN_STYLE}>
           {announceValue}
         </div>
       ) : null}
       {KEYS.flat().map((k) => (
-        <KeypadKey key={k} label={k} muted={OPS.includes(k)} onPress={onKey} onLongPress={k === "backspace" ? onClear : undefined} ariaLabel={ARIA_LABEL[k]} />
+        <KeypadKey key={k} label={k} muted={OPS.includes(k)} onPress={onKey} onLongPress={k === "backspace" ? onClear : undefined} ariaLabel={ARIA_LABEL[k]} flash={flashKey === k} />
       ))}
       {equals ? (
         <div style={{ gridColumn: `1 / -1` }}>

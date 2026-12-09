@@ -20,7 +20,20 @@ const TRANSITION_MS = 240;
  * de otro (calendario de "Otra fecha" sobre detalles) los dos handlers
  * corrían y Escape cerraba ambos. Solo el de arriba reacciona.
  */
-const overlayStack: symbol[] = [];
+const overlayStack: { id: symbol; panel: HTMLElement | null }[] = [];
+
+/**
+ * ¿`el` vive en la capa de arriba? Con un overlay abierto, solo el que está
+ * encima cuenta; sin ninguno, `el` no puede estar dentro de un diálogo que
+ * se está yendo (fase "leaving": ya salió de la pila pero sigue montado).
+ * Lo usa `useKeypadKeyboard` para apagar el teclado físico de lo que quedó
+ * tapado por un sheet.
+ */
+export function isInTopLayer(el: Element): boolean {
+  const top = overlayStack[overlayStack.length - 1];
+  if (top) return top.panel?.contains(el) ?? false;
+  return el.closest('[aria-modal="true"]') === null;
+}
 
 type Phase = "closed" | "entering" | "open" | "leaving";
 
@@ -169,10 +182,10 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
     document.documentElement.style.overflow = "hidden";
 
     const overlayId = Symbol("overlay");
-    overlayStack.push(overlayId);
+    overlayStack.push({ id: overlayId, panel });
 
     function onKeyDown(e: KeyboardEvent) {
-      if (overlayStack[overlayStack.length - 1] !== overlayId) return;
+      if (overlayStack[overlayStack.length - 1]?.id !== overlayId) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -195,7 +208,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
 
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      const at = overlayStack.indexOf(overlayId);
+      const at = overlayStack.findIndex((o) => o.id === overlayId);
       if (at !== -1) overlayStack.splice(at, 1);
       document.documentElement.style.overflow = originalOverflow;
       if (previouslyFocused.current instanceof HTMLElement) previouslyFocused.current.focus();

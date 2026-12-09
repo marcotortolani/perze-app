@@ -24,6 +24,8 @@ export interface KeypadKeyProps {
    * label traducido acá en vez de que `KeypadKey` importe next-intl.
    */
   ariaLabel?: string | undefined;
+  /** El teclado físico (`useKeypadKeyboard`) la muestra presionada ~100 ms, igual que un tap. */
+  flash?: boolean | undefined;
 }
 
 /**
@@ -34,17 +36,18 @@ export interface KeypadKeyProps {
  * `aria-live` opuestos, modelos de error distintos) — no unificar más allá
  * de esta tecla.
  */
-export function KeypadKey({ label, muted = false, fontSize = 32, iconSize = 24, onPress, onLongPress, ariaLabel, fullWidth = false, height = "var(--keypad-key-height)" }: KeypadKeyProps) {
-  const [pressed, setPressed] = useState(false);
+export function KeypadKey({ label, muted = false, fontSize = 32, iconSize = 24, onPress, onLongPress, ariaLabel, fullWidth = false, height = "var(--keypad-key-height)", flash = false }: KeypadKeyProps) {
+  const [touched, setTouched] = useState(false);
+  const pressed = touched || flash;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const down = () => {
-    setPressed(true);
+    setTouched(true);
     if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(8);
     if (onLongPress) timer.current = setTimeout(onLongPress, 500);
   };
   const up = () => {
-    setPressed(false);
+    setTouched(false);
     clearTimeout(timer.current);
   };
 

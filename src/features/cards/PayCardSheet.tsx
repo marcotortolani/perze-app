@@ -348,6 +348,7 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
                 setActive((s) => (k === "backspace" ? s.slice(0, -1) : s + k));
               }}
               onClear={() => (activeField === "source" ? setSourceExpr("") : setExpr(""))}
+              onSubmit={saving || insufficientFunds || !isValidPayAmount(expr, card.currencyCode, numberLocale) ? undefined : handleConfirmAmount}
             />
             {insufficientFunds ? (
               <p className="t-caption" style={{ textAlign: "center", color: "var(--critical)", margin: 0 }}>
