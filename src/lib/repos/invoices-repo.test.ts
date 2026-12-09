@@ -152,13 +152,22 @@ describe("invoicesRepo", () => {
       await expect(invoicesRepo.update(invoice.id, input(invoice.accountId!), labels)).rejects.toMatchObject({ code: "invalidStatus" });
       expect((await invoicesRepo.unvoid(invoice.id)).status).toBe("issued");
 
+      await invoicesRepo.markVoid(invoice.id);
       await invoicesRepo.softDelete(invoice.id);
       expect(await invoicesRepo.list(HH)).toHaveLength(0);
       await invoicesRepo.restore(invoice.id);
       expect(await invoicesRepo.list(HH)).toHaveLength(1);
     });
 
-    it("una anulada se elimina y se restaura con deshacer; desaparece de la lista y libera el número", async () => {
+    it("una emitida o una cobrada no se eliminan: primero se anulan o se deshace el cobro", async () => {
+      const { invoice } = await issued();
+      await expect(invoicesRepo.softDelete(invoice.id)).rejects.toMatchObject({ code: "invalidStatus" });
+      await invoicesRepo.collect(invoice.id, collectParams);
+      await expect(invoicesRepo.softDelete(invoice.id)).rejects.toMatchObject({ code: "invalidStatus" });
+      expect(await invoicesRepo.list(HH)).toHaveLength(1);
+    });
+
+    it("una anulada se elimina y se restaura con deshacer; desaparece de la lista", async () => {
       const { invoice } = await issued();
       await invoicesRepo.markVoid(invoice.id);
       await invoicesRepo.softDelete(invoice.id);
@@ -182,6 +191,7 @@ describe("invoicesRepo", () => {
     it("hasInvoicesForAccount: pasar a privada una cuenta con facturas se bloquea desde #069", async () => {
       const { account, invoice } = await issued();
       expect(await invoicesRepo.hasInvoicesForAccount(account.id)).toBe(true);
+      await invoicesRepo.markVoid(invoice.id);
       await invoicesRepo.softDelete(invoice.id);
       expect(await invoicesRepo.hasInvoicesForAccount(account.id)).toBe(false);
     });

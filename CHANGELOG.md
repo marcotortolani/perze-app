@@ -60,7 +60,9 @@ Sin cambios de esquema, RLS ni dependencias. **Se aparta del diseño M1** (`docs
 
 ### Eliminar facturas anuladas, con deshacer (#107)
 
-Sin cambios de esquema, RLS ni dependencias: el borrado ya era soft delete (`deleted_at`) por el outbox y `softDelete` ya aceptaba `void`.
+Sin cambios de esquema, RLS ni dependencias: el borrado ya era soft delete (`deleted_at`) por el outbox.
+
+- **`invoices-repo.ts`:** `softDelete` ahora solo acepta borrador y anulada; una emitida o cobrada lanza `InvoiceError("invalidStatus")` (antes solo rechazaba las cobradas). Decisión de Marco: una emitida primero se anula.
 
 - **`InvoiceDetailContent.tsx`:** una anulada muestra "Eliminar factura" (ghost) debajo de "Deshacer anulación". `deleteDraft` pasa a `deleteInvoice`, con el texto del toast según el estado; toast con deshacer (`invoicesRepo.restore`) y `router.back()`, sin diálogo (reversible, no confirmable). En anuladas el botón exige `canWrite`; el de borradores queda como estaba.
 - **`invoice-list.ts`:** `canDeleteInvoice(status)`: solo borrador y anulada. Una emitida primero se anula (queda el rastro) y una cobrada primero deshace el cobro. Las patas de una anulada ya están soft-borradas por `undoCollect`, así que el guard del servidor tampoco se activa.

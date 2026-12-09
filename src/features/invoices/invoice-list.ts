@@ -17,7 +17,7 @@ export interface InvoiceGroups {
 
 /**
  * Qué estados se pueden eliminar desde el detalle: borradores y anuladas. Una emitida primero se anula (queda el rastro) y
- * una cobrada primero se deshace el cobro. Es la regla de la UI; `invoicesRepo.softDelete` solo bloquea las cobradas.
+ * una cobrada primero se deshace el cobro. `invoicesRepo.softDelete` aplica la misma regla.
  */
 export function canDeleteInvoice(status: InvoiceRow["status"]): boolean {
   return status === "draft" || status === "void";

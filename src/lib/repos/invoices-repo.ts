@@ -370,12 +370,12 @@ export const invoicesRepo = {
     return row;
   },
 
-  /** Una cobrada no se borra: primero se deshace el cobro. Reversible con `restore`. */
+  /** Solo borrador y anulada se eliminan (misma regla que `canDeleteInvoice`): una emitida se anula primero y una cobrada deshace el cobro. Reversible con `restore`. */
   async softDelete(id: string): Promise<void> {
     const db = getDb();
     await db.transaction("rw", db.invoices, db.outbox, async () => {
       const existing = await requireInvoice(id);
-      if (existing.status === "collected") throw new InvoiceError("invalidStatus");
+      if (existing.status !== "draft" && existing.status !== "void") throw new InvoiceError("invalidStatus");
       await patchInvoice(existing, { deletedAt: nowIso() });
     });
   },
