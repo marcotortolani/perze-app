@@ -9,7 +9,9 @@ import { todayIso } from "@/lib/dates/today";
 import type { AccountRow, CategoryRow, RecurringRuleRow, TagRow } from "@/lib/db/schema";
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { formatDayWithYear, withEdge, type DayRange } from "./custom-range";
-import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy, toggleAll } from "./group-filter-options";
+import { FilterPickerRow, type FilterPickerGroup } from "./FilterPickerRow";
+import { summarizeAccountFilter, summarizeCategoryFilter, type FilterSummary } from "./filter-summary";
+import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy } from "./group-filter-options";
 
 export type DatePreset = "all" | "today" | "this-month" | "last-month" | "last-7" | "last-30" | "this-year" | "last-year";
 export type KindFilter = "all" | "expense" | "income" | "investing" | "transfer" | "adjustment";
@@ -116,8 +118,38 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
   const categoryGroups = groupCategoriesByParent(categories);
   const showAccountHeaders = accountGroups.length > 1;
   const showCategoryHeaders = hasCategoryHierarchy(categoryGroups);
-  const subtitleStyle = { color: "var(--text-muted)", marginBottom: 6 } as const;
-  const chipRow = { display: "flex", gap: 8, flexWrap: "wrap" } as const;
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
+  const categoryName = (id: string) => {
+    const c = categoryById.get(id);
+    return c ? categoryLabel(c) : id;
+  };
+  const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? id;
+  // Grupo de categorías = el padre: "Todas" (padre + hijas) y sus subcategorías. El padre no tiene fila propia.
+  const categoryPickerGroups: FilterPickerGroup[] = categoryGroups.map((g) => ({
+    id: g.parent?.id ?? "loose",
+    header: showCategoryHeaders ? (g.parent ? categoryLabel(g.parent) : t("movements.filters.noSubcategories")) : null,
+    allIds: g.parent ? groupCategoryIds(g) : null,
+    rows: g.children.map((c) => ({ id: c.id, label: categoryLabel(c) })),
+  }));
+  // Grupo de cuentas = la moneda. "Todas" solo si hay algo que agrupar (2+ cuentas).
+  const accountPickerGroups: FilterPickerGroup[] = accountGroups.map((g) => ({
+    id: g.currency,
+    header: showAccountHeaders ? g.currency : null,
+    allIds: g.accounts.length >= 2 ? g.accounts.map((a) => a.id) : null,
+    rows: g.accounts.map((a) => ({ id: a.id, label: a.name })),
+  }));
+  const summaryText = (summary: FilterSummary, noun: "accounts" | "categories"): string => {
+    switch (summary.kind) {
+      case "none":
+        return t("movements.filters.summary.all");
+      case "group":
+        return t("movements.filters.groupAll", { name: summary.label });
+      case "single":
+        return summary.label;
+      case "count":
+        return t(noun === "accounts" ? "movements.filters.summary.accountsCount" : "movements.filters.summary.categoriesCount", { count: summary.count });
+    }
+  };
 
   const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
     { id: "today", label: t("movements.filters.date.today") },
@@ -212,68 +244,22 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
           </div>
         </div>
 
+        {/* Cuentas y categorías: una fila con el valor resumido que abre un sheet con encabezado por grupo (#124). */}
         <div>
-          <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
-            {t("movements.filters.accounts")}
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {accountGroups.map((g) => (
-              <div key={g.currency} role={showAccountHeaders ? "group" : undefined} aria-labelledby={showAccountHeaders ? `filter-acc-${g.currency}` : undefined}>
-                {showAccountHeaders ? (
-                  <p id={`filter-acc-${g.currency}`} className="t-caption" style={subtitleStyle}>
-                    {g.currency}
-                  </p>
-                ) : null}
-                <div style={chipRow}>
-                  {g.accounts.map((a) => (
-                    <Chip key={a.id} selected={filters.accountIds.includes(a.id)} onClick={() => onChange({ ...filters, accountIds: toggle(filters.accountIds, a.id) })}>
-                      {a.name} · {a.currencyCode}
-                    </Chip>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
-            {t("movements.filters.categories")}
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {categoryGroups.map((g) => {
-              const headerId = g.parent ? `filter-cat-${g.parent.id}` : "filter-cat-loose";
-              const ids = groupCategoryIds(g);
-              const parent = g.parent;
-              const allSelected = ids.every((id) => filters.categoryIds.includes(id));
-              return (
-                <div key={headerId} role={showCategoryHeaders ? "group" : undefined} aria-labelledby={showCategoryHeaders ? headerId : undefined}>
-                  {showCategoryHeaders ? (
-                    <p id={headerId} className="t-caption" style={subtitleStyle}>
-                      {g.parent ? categoryLabel(g.parent) : t("movements.filters.noSubcategories")}
-                    </p>
-                  ) : null}
-                  <div style={chipRow}>
-                    {g.parent ? (
-                      <Chip selected={allSelected} onClick={() => onChange({ ...filters, categoryIds: toggleAll(filters.categoryIds, ids) })}>
-                        {t("movements.filters.allOfGroup")}
-                      </Chip>
-                    ) : null}
-                    {parent ? (
-                      <Chip selected={filters.categoryIds.includes(parent.id)} onClick={() => onChange({ ...filters, categoryIds: toggle(filters.categoryIds, parent.id) })}>
-                        {categoryLabel(parent)}
-                      </Chip>
-                    ) : null}
-                    {g.children.map((c) => (
-                      <Chip key={c.id} selected={filters.categoryIds.includes(c.id)} onClick={() => onChange({ ...filters, categoryIds: toggle(filters.categoryIds, c.id) })}>
-                        {categoryLabel(c)}
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <FilterPickerRow
+            label={t("movements.filters.accounts")}
+            summary={summaryText(summarizeAccountFilter(filters.accountIds, accounts, accountName), "accounts")}
+            groups={accountPickerGroups}
+            selected={filters.accountIds}
+            onChange={(accountIds) => onChange({ ...filters, accountIds })}
+          />
+          <FilterPickerRow
+            label={t("movements.filters.categories")}
+            summary={summaryText(summarizeCategoryFilter(filters.categoryIds, categories, (id) => categoryName(id)), "categories")}
+            groups={categoryPickerGroups}
+            selected={filters.categoryIds}
+            onChange={(categoryIds) => onChange({ ...filters, categoryIds })}
+          />
         </div>
 
         {tags.length > 0 ? (
