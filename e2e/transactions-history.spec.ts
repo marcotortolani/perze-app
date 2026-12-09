@@ -115,4 +115,42 @@ test.describe("historial de movimientos (#116)", () => {
     await expect(page.getByRole("button", { name: "Este mes", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^\d{1,2} \S+ – \d{1,2} \S+$/ })).toHaveCount(2);
   });
+
+  test("Filtros → Período: ofrece Este año, Año pasado y Personalizado (#123)", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await page.getByRole("button", { name: "Este año", exact: true }).click();
+    // El preset no escribe en la URL (solo el rango personalizado lo hace).
+    await expect(page).not.toHaveURL(/from=/);
+    await expect(page.getByRole("button", { name: "Año pasado", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Personalizado", exact: true })).toBeVisible();
+  });
+
+  test("un rango from/to en la URL se muestra como chip, sobrevive al recargar y se quita (#123)", async ({ page }) => {
+    // Medianoche local de 3 mar y de 21 jun (límite exclusivo) en UTC−3: el rango es "3 mar – 20 jun".
+    await page.goto("/transactions?from=2026-03-03T03:00:00.000Z&to=2026-06-21T03:00:00.000Z");
+    const chip = page.getByRole("button", { name: "Quitar período aplicado" });
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("–");
+
+    await page.reload();
+    await expect(chip).toBeVisible();
+
+    // En Filtros, Personalizado figura elegido con sus dos filas.
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await expect(page.getByRole("button", { name: "Personalizado", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Desde/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Hasta/ })).toBeVisible();
+    await page.getByRole("button", { name: /^Ver \d+ resultado/ }).click();
+
+    await chip.click();
+    await expect(page).not.toHaveURL(/from=/);
+  });
+
+  test("elegir un preset reemplaza el rango personalizado de la URL (#123)", async ({ page }) => {
+    await page.goto("/transactions?from=2026-03-03T03:00:00.000Z&to=2026-06-21T03:00:00.000Z");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await page.getByRole("button", { name: "Año pasado", exact: true }).click();
+    await expect(page).not.toHaveURL(/from=/);
+  });
 });
