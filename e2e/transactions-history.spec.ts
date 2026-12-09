@@ -191,33 +191,40 @@ test.describe("historial de movimientos (#116)", () => {
     await expect(page).not.toHaveURL(/from=|to=|range=/);
   });
 
-  test("Filtros: Categorías y Cuentas son filas con valor resumido que abren un selector (#124)", async ({ page }) => {
+  test("Filtros: Cuentas se agrupa por moneda en desplegables inline (#128)", async ({ page }) => {
     await page.goto("/transactions");
     await page.getByRole("button", { name: /^Filtros/ }).click();
-    await expect(page.getByRole("button", { name: /^Categorías/ })).toContainText("Todas");
-    const accounts = page.getByRole("button", { name: /^Cuentas/ });
-    await expect(accounts).toContainText("Todas");
 
-    // Cuentas: el grupo con "Todas" es una moneda con 2+ cuentas (UYU).
-    await accounts.click();
+    // El demo trae una moneda con 2+ cuentas (UYU): su encabezado es un botón con aria-expanded.
+    const header = page.getByRole("button", { name: /^UYU/ });
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await header.click();
+    await expect(header).toHaveAttribute("aria-expanded", "true");
     const all = page.getByRole("checkbox", { name: "Todas" }).first();
     await all.click();
     await expect(all).toHaveAttribute("aria-checked", "true");
-    await page.getByRole("button", { name: "Listo" }).click();
-    await expect(accounts).toContainText("· todas");
+    await expect(header).toContainText("Todas");
   });
 
-  test("Filtros: Categorías agrupa por padre y 'Todas' resume '<Padre> · todas' (#126)", async ({ page }) => {
+  test("Filtros: Categorías se despliegan inline y 'Todas' marca el padre y sus hijas (#128)", async ({ page }) => {
     await page.goto("/transactions");
     await page.getByRole("button", { name: /^Filtros/ }).click();
-    const categories = page.getByRole("button", { name: /^Categorías/ });
-    await categories.click();
 
-    // El demo trae Supermercado con subcategorías: su grupo tiene "Todas" (padre + hijas).
-    const all = page.getByRole("checkbox", { name: "Todas" }).first();
+    const header = page.getByRole("button", { name: /^Supermercado/ });
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await header.click();
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+
+    // Dentro del grupo abierto: "Todas" + cada subcategoría, sin abrir otro sheet.
+    const group = page.getByRole("group", { name: "Supermercado" });
+    const all = group.getByRole("checkbox", { name: "Todas" });
     await all.click();
     await expect(all).toHaveAttribute("aria-checked", "true");
-    await page.getByRole("button", { name: "Listo" }).click();
-    await expect(categories).toContainText("Supermercado · todas");
+    await expect(header).toContainText("Todas");
+
+    // Desmarcar "Todas" limpia el resumen.
+    await all.click();
+    await expect(all).toHaveAttribute("aria-checked", "false");
+    await expect(header).not.toContainText("Todas");
   });
 });

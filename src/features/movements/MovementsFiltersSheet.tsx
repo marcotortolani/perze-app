@@ -9,9 +9,8 @@ import { todayIso } from "@/lib/dates/today";
 import type { AccountRow, CategoryRow, RecurringRuleRow, TagRow } from "@/lib/db/schema";
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { formatDayWithYear, withEdge, type DayRange } from "./custom-range";
-import { FilterPickerRow, type FilterPickerGroup } from "./FilterPickerRow";
-import { summarizeAccountFilter, summarizeCategoryFilter, type FilterSummary } from "./filter-summary";
-import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy } from "./group-filter-options";
+import { FilterAccordion, type FilterAccordionGroup, type FilterSimpleRow } from "./FilterAccordion";
+import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds } from "./group-filter-options";
 
 export type DatePreset = "all" | "today" | "this-month" | "last-month" | "last-7" | "last-30" | "this-year" | "last-year";
 export type KindFilter = "all" | "expense" | "income" | "investing" | "transfer" | "adjustment";
@@ -116,41 +115,13 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
   const categoryLabel = useCategoryLabel();
   const accountGroups = groupAccountsByCurrency(accounts, baseCurrency);
   const categoryGroups = groupCategoriesByParent(categories);
-  const showAccountHeaders = accountGroups.length > 1;
-  const showCategoryHeaders = hasCategoryHierarchy(categoryGroups);
-  const categoryById = new Map(categories.map((c) => [c.id, c]));
-  const categoryName = (id: string) => {
-    const c = categoryById.get(id);
-    return c ? categoryLabel(c) : id;
-  };
-  const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? id;
-  // Grupo de categorías = el padre: "Todas" (padre + hijas) y sus subcategorías. El padre no tiene fila propia.
-  const categoryPickerGroups: FilterPickerGroup[] = categoryGroups.map((g) => ({
-    id: g.parent?.id ?? "loose",
-    header: showCategoryHeaders ? (g.parent ? categoryLabel(g.parent) : t("movements.filters.noSubcategories")) : null,
-    allIds: g.parent ? groupCategoryIds(g) : null,
-    rows: g.children.map((c) => ({ id: c.id, label: categoryLabel(c) })),
-  }));
-  // Grupo de cuentas = la moneda. "Todas" solo si hay algo que agrupar (2+ cuentas).
-  const accountPickerGroups: FilterPickerGroup[] = accountGroups.map((g) => ({
-    id: g.currency,
-    header: showAccountHeaders ? g.currency : null,
-    allIds: g.accounts.length >= 2 ? g.accounts.map((a) => a.id) : null,
-    // Con una sola moneda no hay encabezado de grupo: el código de moneda va como meta de la fila para no perderlo.
-    rows: g.accounts.map((a) => ({ id: a.id, label: a.name, ...(!showAccountHeaders && { meta: a.currencyCode }) })),
-  }));
-  const summaryText = (summary: FilterSummary, noun: "accounts" | "categories"): string => {
-    switch (summary.kind) {
-      case "none":
-        return t("movements.filters.summary.all");
-      case "group":
-        return t("movements.filters.groupAll", { name: summary.label });
-      case "single":
-        return summary.label;
-      case "count":
-        return t(noun === "accounts" ? "movements.filters.summary.accountsCount" : "movements.filters.summary.categoriesCount", { count: summary.count });
-    }
-  };
+  // Categorías: cada padre con hijas es un desplegable ("Todas" = padre + hijas); las raíces sin hijas, filas simples.
+  const categoryAccordionGroups: FilterAccordionGroup[] = categoryGroups.flatMap((g) =>
+    g.parent ? [{ id: g.parent.id, header: categoryLabel(g.parent), allIds: groupCategoryIds(g), rows: g.children.map((c) => ({ id: c.id, label: categoryLabel(c) })) }] : [],
+  );
+  const categorySimpleRows: FilterSimpleRow[] = categoryGroups.flatMap((g) => (g.parent ? [] : g.children.map((c) => ({ id: c.id, label: categoryLabel(c) }))));
+  // Cuentas: siempre agrupadas por moneda, con su encabezado aunque tenga una sola cuenta (si no, se lee como parte del grupo de arriba).
+  const accountAccordionGroups: FilterAccordionGroup[] = accountGroups.map((g) => ({ id: g.currency, header: g.currency, allIds: g.accounts.map((a) => a.id), rows: g.accounts.map((a) => ({ id: a.id, label: a.name })) }));
 
   const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
     { id: "today", label: t("movements.filters.date.today") },
@@ -245,23 +216,21 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
           </div>
         </div>
 
-        {/* Cuentas y categorías: una fila con el valor resumido que abre un sheet con encabezado por grupo (#124). */}
-        <div>
-          <FilterPickerRow
-            label={t("movements.filters.accounts")}
-            summary={summaryText(summarizeAccountFilter(filters.accountIds, accounts, accountName), "accounts")}
-            groups={accountPickerGroups}
-            selected={filters.accountIds}
-            onChange={(accountIds) => onChange({ ...filters, accountIds })}
-          />
-          <FilterPickerRow
-            label={t("movements.filters.categories")}
-            summary={summaryText(summarizeCategoryFilter(filters.categoryIds, categories, (id) => categoryName(id)), "categories")}
-            groups={categoryPickerGroups}
-            selected={filters.categoryIds}
-            onChange={(categoryIds) => onChange({ ...filters, categoryIds })}
-          />
-        </div>
+        {/* Cuentas y categorías: desplegables inline por grupo, dentro del mismo sheet (#128). */}
+        <FilterAccordion
+          label={t("movements.filters.accounts")}
+          groups={accountAccordionGroups}
+          simpleRows={[]}
+          selected={filters.accountIds}
+          onChange={(accountIds) => onChange({ ...filters, accountIds })}
+        />
+        <FilterAccordion
+          label={t("movements.filters.categories")}
+          groups={categoryAccordionGroups}
+          simpleRows={categorySimpleRows}
+          selected={filters.categoryIds}
+          onChange={(categoryIds) => onChange({ ...filters, categoryIds })}
+        />
 
         {tags.length > 0 ? (
           <div>
