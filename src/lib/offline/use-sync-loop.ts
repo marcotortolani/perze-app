@@ -17,6 +17,18 @@ import { clearDemoOutboxLeftovers, hasDemoCookieWithoutSession, isLocalDemoData,
 const POLL_INTERVAL_MS = 30_000;
 const CURRENT_HOUSEHOLD_META_KEY = "currentHouseholdId";
 
+/** Suma un pull al store y devuelve su `release`, que resta una sola vez. */
+function beginTrackedPull(): () => void {
+  const { beginPull, endPull } = useSyncActivityStore.getState();
+  beginPull();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    endPull();
+  };
+}
+
 /**
  * Dispara el ciclo de sync (BASE-05 + AC-14, `docs/plan-sync-incremental.md`):
  * al montar, cuando vuelve la conexión, y cada 30s. Push primero, pull
@@ -44,6 +56,7 @@ export function useSyncLoop(): void {
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const inFlight = new Set<() => void>();
 
     async function tick() {
       if (cancelled) return;
@@ -88,12 +101,16 @@ export function useSyncLoop(): void {
             await retryPendingPurgeFinish(householdId).catch(() => {});
             // #104 — el header pulsa mientras baja datos; `finally` lo apaga
             // también si el pull falla (si no, quedaría "sincronizando" para siempre).
-            useSyncActivityStore.getState().setPulling(true);
+            // Cada pull resta solo lo suyo, una vez (`release` es idempotente y
+            // el cleanup del efecto también lo llama si el pull sigue en vuelo).
+            const release = beginTrackedPull();
+            inFlight.add(release);
             try {
               const result = await pullFromRemote(householdId);
               if (!cancelled) invalidateAfterPull(queryClient, result);
             } finally {
-              useSyncActivityStore.getState().setPulling(false);
+              release();
+              inFlight.delete(release);
             }
           }
         }
@@ -119,7 +136,8 @@ export function useSyncLoop(): void {
 
     return () => {
       cancelled = true;
-      useSyncActivityStore.getState().setPulling(false);
+      for (const release of inFlight) release();
+      inFlight.clear();
       if (timer) clearTimeout(timer);
       window.removeEventListener("online", onOnline);
     };

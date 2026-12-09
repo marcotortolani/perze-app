@@ -20,7 +20,7 @@ export const PULL_MIN_VISIBLE_MS = 700;
  * loop lo apaga en `finally`).
  */
 export function usePullIndicator(): boolean {
-  const pulling = useSyncActivityStore((s) => s.pulling);
+  const pulling = useSyncActivityStore((s) => s.pulls > 0);
   const [visible, setVisible] = useState(false);
   const shownAt = useRef(0);
 
@@ -33,8 +33,8 @@ export function usePullIndicator(): boolean {
       return () => clearTimeout(id);
     }
     if (!visible) return;
-    const remaining = Math.max(0, PULL_MIN_VISIBLE_MS - (Date.now() - shownAt.current));
-    const id = setTimeout(() => setVisible(false), remaining);
+    const elapsed = Date.now() - shownAt.current;
+    const id = setTimeout(() => setVisible(false), Math.max(0, PULL_MIN_VISIBLE_MS - elapsed));
     return () => clearTimeout(id);
   }, [pulling, visible]);
 

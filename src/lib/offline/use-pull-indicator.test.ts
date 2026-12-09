@@ -4,13 +4,13 @@ import { act, renderHook } from "@testing-library/react";
 import { useSyncActivityStore } from "@/stores/sync-activity-store";
 import { PULL_MIN_VISIBLE_MS, PULL_SHOW_DELAY_MS, usePullIndicator } from "./use-pull-indicator";
 
-const setPulling = (v: boolean) => act(() => useSyncActivityStore.getState().setPulling(v));
+const setPulling = (v: boolean) => act(() => (v ? useSyncActivityStore.getState().beginPull() : useSyncActivityStore.getState().endPull()));
 const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 describe("usePullIndicator", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    useSyncActivityStore.setState({ pulling: false });
+    useSyncActivityStore.setState({ pulls: 0 });
   });
   afterEach(() => vi.useRealTimers());
 

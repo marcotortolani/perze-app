@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useSyncActivityStore } from "@/stores/sync-activity-store";
@@ -8,6 +8,7 @@ import { useSyncActivityStore } from "@/stores/sync-activity-store";
 const mocks = vi.hoisted(() => ({
   pull: vi.fn(),
   demo: vi.fn(() => false),
+  refreshDemo: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
@@ -23,7 +24,7 @@ vi.mock("@/lib/demo/demo-session", () => ({
   clearDemoOutboxLeftovers: async () => {},
   hasDemoCookieWithoutSession: () => mocks.demo(),
   isLocalDemoData: () => mocks.demo(),
-  refreshDemoDbFlag: async () => {},
+  refreshDemoDbFlag: mocks.refreshDemo,
 }));
 
 import { useSyncLoop } from "./use-sync-loop";
@@ -32,34 +33,68 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
 );
 
-describe("useSyncLoop -> pulling", () => {
+const pulls = () => useSyncActivityStore.getState().pulls;
+
+describe("useSyncLoop -> pulls", () => {
+  afterEach(cleanup);
+
   beforeEach(() => {
     mocks.pull.mockReset();
+    mocks.refreshDemo.mockClear();
     mocks.demo.mockReturnValue(false);
-    useSyncActivityStore.setState({ pulling: false });
+    useSyncActivityStore.setState({ pulls: 0 });
   });
 
-  it("pulling durante el pull y vuelve a false al terminar", async () => {
+  it("hay pull en curso mientras corre y vuelve a 0 al terminar", async () => {
     let resolve!: (v: unknown) => void;
     mocks.pull.mockReturnValue(new Promise((r) => (resolve = r)));
     renderHook(() => useSyncLoop(), { wrapper });
-    await waitFor(() => expect(useSyncActivityStore.getState().pulling).toBe(true));
+    await waitFor(() => expect(pulls()).toBe(1));
     resolve({});
-    await waitFor(() => expect(useSyncActivityStore.getState().pulling).toBe(false));
+    await waitFor(() => expect(pulls()).toBe(0));
   });
 
-  it("vuelve a false aunque el pull falle", async () => {
+  it("vuelve a 0 aunque el pull falle", async () => {
     mocks.pull.mockRejectedValue(new Error("network"));
     renderHook(() => useSyncLoop(), { wrapper });
     await waitFor(() => expect(mocks.pull).toHaveBeenCalled());
-    await waitFor(() => expect(useSyncActivityStore.getState().pulling).toBe(false));
+    await waitFor(() => expect(pulls()).toBe(0));
   });
 
-  it("en demo no hace pull ni queda en pulling", async () => {
+  it("dos pulls solapados: cada uno resta solo lo suyo", async () => {
+    const resolvers: Array<(v: unknown) => void> = [];
+    mocks.pull.mockImplementation(() => new Promise((r) => resolvers.push(r)));
+    renderHook(() => useSyncLoop(), { wrapper });
+    await waitFor(() => expect(pulls()).toBe(1));
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(pulls()).toBe(2));
+    resolvers[0]!({});
+    await waitFor(() => expect(pulls()).toBe(1));
+    resolvers[1]!({});
+    await waitFor(() => expect(pulls()).toBe(0));
+  });
+
+  it("unmount a mitad de pull: libera lo suyo sin tocar el pull de otro loop", async () => {
+    const resolvers: Array<(v: unknown) => void> = [];
+    mocks.pull.mockImplementation(() => new Promise((r) => resolvers.push(r)));
+    const first = renderHook(() => useSyncLoop(), { wrapper });
+    await waitFor(() => expect(pulls()).toBe(1));
+    renderHook(() => useSyncLoop(), { wrapper });
+    await waitFor(() => expect(pulls()).toBe(2));
+    first.unmount();
+    expect(pulls()).toBe(1);
+    // el pull viejo termina después: no debe restar de nuevo
+    resolvers[0]!({});
+    await new Promise((r) => setTimeout(r, 20));
+    expect(pulls()).toBe(1);
+  });
+
+  it("en demo no hace pull ni suma", async () => {
     mocks.demo.mockReturnValue(true);
     renderHook(() => useSyncLoop(), { wrapper });
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(() => expect(mocks.refreshDemo).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
     expect(mocks.pull).not.toHaveBeenCalled();
-    expect(useSyncActivityStore.getState().pulling).toBe(false);
+    expect(pulls()).toBe(0);
   });
 });
