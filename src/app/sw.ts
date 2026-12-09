@@ -1,6 +1,7 @@
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
 import { NetworkFirst, NetworkOnly, StaleWhileRevalidate, Serwist } from "serwist";
 import { defaultCache } from "@serwist/turbopack/worker";
+import { isSupabaseRequest, supabaseOriginOf } from "../lib/pwa/supabase-bypass";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -111,20 +112,6 @@ const NAVIGATION_HTML_NETWORK_FIRST_WITH_TIMEOUT: RuntimeCaching = {
 };
 
 /**
- * B5/C25 (comentario original) también flagueaba que las respuestas de
- * Supabase caen en el bucket genérico `cross-origin` de `defaultCache`
- * (`NetworkFirst`, hasta 1h de cache) — respuestas autenticadas de
- * PostgREST quedando en CacheStorage sin purga por logout. Se matchea por
- * los prefijos de path que expone cualquier deployment de Supabase (cloud
- * o self-host detrás de Kong), no por hostname — así funciona igual para
- * quien haga self-host con un dominio propio.
- */
-const SUPABASE_NETWORK_ONLY: RuntimeCaching = {
-  matcher: ({ url: { pathname } }) => /^\/(rest|auth|realtime|storage)\/v1\//.test(pathname),
-  handler: new NetworkOnly(),
-};
-
-/**
  * C18/auditoría — `skipWaiting: true` activaba el service worker nuevo de
  * inmediato, en medio de la sesión: la próxima navegación (o incluso un
  * fetch en curso) podía servirse con JS de una versión y CSS/chunks de
@@ -162,7 +149,6 @@ const serwist = new Serwist({
   navigationPreload: true,
   runtimeCaching: [
     API_NETWORK_ONLY,
-    SUPABASE_NETWORK_ONLY,
     NAVIGATION_PREFETCH_STALE_WHILE_REVALIDATE,
     NAVIGATION_RSC_NETWORK_FIRST_WITH_TIMEOUT,
     NAVIGATION_HTML_NETWORK_FIRST_WITH_TIMEOUT,
@@ -176,6 +162,23 @@ const serwist = new Serwist({
       },
     ],
   },
+});
+
+/**
+ * #103 — pedidos a Supabase: el worker no responde. Este listener va ANTES de
+ * `addEventListeners()` y corta la propagación sin llamar `respondWith`, así
+ * que el navegador resuelve el pedido como si no hubiera service worker (ni
+ * `defaultCache` con su `cross-origin`/catch-all, ni nada que se sume
+ * después). Las respuestas autenticadas de PostgREST tampoco quedan en
+ * CacheStorage, que es lo que ya pedía B5/C25. `process.env.…` lo reemplaza
+ * esbuild en `scripts/build-sw.mjs` con el origen configurado.
+ */
+const SUPABASE_ORIGIN = supabaseOriginOf(process.env.NEXT_PUBLIC_SUPABASE_URL);
+
+self.addEventListener("fetch", (event) => {
+  if (isSupabaseRequest(new URL(event.request.url), SUPABASE_ORIGIN, self.location.origin)) {
+    event.stopImmediatePropagation();
+  }
 });
 
 serwist.addEventListeners();
