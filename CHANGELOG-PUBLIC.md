@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.33 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En el celular, la barra de arriba también se esconde cuando bajás y vuelve al subir, junto con la de abajo. La zona de la hora queda siempre limpia.
+
 ## 0.58.32 — 9 de diciembre de 2026
 
 ### Mejorado

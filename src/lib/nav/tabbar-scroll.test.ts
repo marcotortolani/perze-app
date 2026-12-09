@@ -204,6 +204,32 @@ describe("createTabBarScrollController", () => {
   });
 });
 
+describe("alto combinado tab bar + header (#115)", () => {
+  // El shell pasa la suma de lo que se libera al ocultar: 64 (barra) + 68 (header con su aire).
+  const CHROME = 64 + 68;
+  const chrome = { ...base, tabBarHeight: CHROME };
+
+  it("no oculta a menos de CHROME + 12 px del final (el scroller crece en la suma)", () => {
+    const c = createTabBarScrollController();
+    const source = {};
+    // máx = 4400: 4400 - 4270 = 130 < 132 + 12
+    c.update({ ...chrome, top: 4250, now: 1000, source });
+    expect(c.update({ ...chrome, top: 4270, now: 1000, source })).toBeNull();
+    // 4400 - 4200 = 200 > 144: ahí sí.
+    const d = createTabBarScrollController();
+    d.update({ ...chrome, top: 4180, now: 1000, source });
+    expect(d.update({ ...chrome, top: 4200, now: 1000, source })).toBe("hidden");
+  });
+
+  it("contenido corto: rango scrolleable < 2 × CHROME nunca oculta", () => {
+    const c = createTabBarScrollController();
+    const source = {};
+    const short = { ...chrome, scrollHeight: 600 + 250 };
+    c.update({ ...short, top: 100, now: 1000, source });
+    expect(c.update({ ...short, top: 200, now: 1000, source })).toBeNull();
+  });
+});
+
 describe("tabBarLockMs", () => {
   it("duración de la animación + margen, por intensidad", () => {
     expect(tabBarLockMs("full")).toBe(320);

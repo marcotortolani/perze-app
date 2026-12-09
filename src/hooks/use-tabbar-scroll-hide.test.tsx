@@ -108,6 +108,29 @@ describe("useTabBarScrollHide", () => {
     expect(result.current.hidden).toBe(false);
   });
 
+  it("con el alto de tab bar + header (#115) no oculta cerca del final", () => {
+    const fx = mount();
+    const { result } = render(fx, { measureTabBar: () => 132 });
+    // máx = 4400; a 130 px del final (< 132 + 12) no se oculta.
+    scrollTo(fx.scroller, 4250);
+    runFrame();
+    scrollTo(fx.scroller, 4270);
+    runFrame();
+    expect(result.current.hidden).toBe(false);
+  });
+
+  it("un solo estado para ambas barras: reveal() muestra todo", () => {
+    const fx = mount();
+    const { result } = render(fx);
+    scrollTo(fx.scroller, 500);
+    runFrame();
+    scrollTo(fx.scroller, 520);
+    runFrame();
+    expect(result.current.hidden).toBe(true);
+    act(() => result.current.reveal());
+    expect(result.current.hidden).toBe(false);
+  });
+
   it("varios eventos en el mismo frame: una sola lectura y un solo render", () => {
     const fx = mount();
     let renders = 0;

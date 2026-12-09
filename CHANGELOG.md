@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.33] — 2026-12-09
+
+### En mobile, el header se oculta con el tab bar y la zona superior queda sólida (#115)
+
+Sin cambios de esquema, RLS ni dependencias. Desktop (≥ 1024 px) no cambia.
+
+- **Un solo detector:** el header usa el mismo estado de `useTabBarScrollHide` que el tab bar (#112): mismos umbrales, zonas de "siempre visible" (arriba, final, contenido corto, cambio de ruta, foco en la barra) y campo con foco que lo congela. No hay segundo listener.
+- **Mecanismo (`.header-slot` en `globals.css`), igual que `.tabbar-slot`:** el slot sigue en el flujo y colapsa su alto; el contenido sube con `transform` dentro de un clip. Se prefirió esta técnica y no un `position: fixed`/overlay: `<main>` crece solo y no hay que compensar `scrollTop`. Oscila menos de lo que parece: el scroller crece en `tabBar + header` al ocultar, y el shell le pasa esa suma a `measureTabBar`, así que "contenido corto" y la zona de no-ocultar al final (`suma + 12 px`) ya la cubren, más el bloqueo de duración + 80 ms existente.
+- **Safe area:** el padding-top del shell (`safe-top + 12px`) pasa en mobile al slot, que tiene fondo sólido `--page` y un spacer de `--safe-top` que nunca colapsa: oculto, queda solo esa franja sólida y el contenido no se ve bajo la hora. ≥ 1024 px el shell conserva su padding.
+- **Motion:** 240 ms `--ease-out-expo`; Reducida 120 ms; Mínima sin desplazamiento (fundido de 100 ms, `pointer-events: none`). Sin `inert`: el foco dentro del header lo muestra.
+- **Zona superior limpia:** antes la banda de `safe-top + 12px` no tenía fondo y dejaba ver la grilla de puntos (`.page-backdrop::before`, `globals.css`, máscara radial que la difumina hacia los bordes) justo bajo la barra de estado, con el desvanecido de la máscara leyéndose como velo. Ahora es `--page` sólido en claro y oscuro. No se encontró en el código ningún `backdrop-filter`, `blur`, gradiente ni glow en el header o su entorno, y `theme-color`/`black-translucent` ya coinciden con `--page`; la mancha violeta de la captura no se pudo atribuir a una regla concreta (ver la entrega de la tarjeta).
+- **Tests:** unitarios de la suma tab bar + header en la lógica pura y en el hook. e2e de `tabbar-scroll.spec.ts` extendido (header colapsa/vuelve, foco, cambio de ruta, desktop sin cambio); no corrido.
+
+---
+
 ## [0.58.32] — 2026-12-09
 
 ### En una factura se elige la moneda, y la cuenta de cobro es de esa moneda (#114)

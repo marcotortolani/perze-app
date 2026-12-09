@@ -1014,6 +1014,11 @@ html[data-backdrop-intensity="vivid"] {
   padding-top: calc(var(--safe-top) + 12px);
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
+  /* #115 — en mobile el inset superior lo lleva `.header-slot` (fondo sólido):
+     así, al ocultarse el header, la franja de safe area sigue cubierta. */
+  @media (max-width: 1023px) {
+    padding-top: 0;
+  }
 }
 @utility app-shell-column {
   display: flex;
@@ -1082,6 +1087,77 @@ html[data-backdrop-intensity="vivid"] {
     opacity: 0;
     /* Sin desplazamiento, la barra invisible taparía el final de la lista. */
     pointer-events: none;
+  }
+}
+
+/*
+ * Header mobile que se oculta junto con el tab bar (#115, mismo estado del hook de #112).
+ * Misma técnica que `.tabbar-slot`: el slot sigue EN EL FLUJO y colapsa su alto
+ * (`<main>` crece solo, sin medir nada ni mover pantallas) y el contenido se
+ * desplaza con `transform`; el bloqueo anti-oscilación del hook, que ya cuenta
+ * el alto de ambas barras, cubre el cambio de alto del scroller.
+ * Estructura: slot (fondo sólido `--page`) > `.header-slot-safe` (spacer de
+ * `--safe-top`, nunca colapsa: tapa lo que pasa bajo la hora/el notch) +
+ * `.header-slot-clip` (recorta) > `.header-slot-inner` (12 px de aire + header).
+ * Oculto: el slot queda en `--safe-top` y el clip en 0.
+ * ≥ 1024 px: el shell conserva su padding-top de siempre y el slot es solo el header.
+ * Duraciones: las mismas que `.tabbar-slot` (ver `ANIMATION_MS` en `tabbar-scroll.ts`).
+ */
+@utility header-slot {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  background: var(--page);
+  height: calc(var(--safe-top) + 12px + var(--header-height));
+  transition: height var(--duration-base) var(--ease-out-expo);
+  &[data-header="hidden"] {
+    height: var(--safe-top);
+  }
+  &[data-motion="reduced"] {
+    transition-duration: var(--duration-micro);
+  }
+  &[data-motion="minimal"] {
+    transition: none;
+  }
+  @media (min-width: 1024px) {
+    height: var(--header-height);
+    background: transparent;
+  }
+}
+@utility header-slot-safe {
+  flex: none;
+  height: var(--safe-top);
+  @media (min-width: 1024px) {
+    display: none;
+  }
+}
+@utility header-slot-clip {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  @media (min-width: 1024px) {
+    overflow: visible;
+  }
+}
+@utility header-slot-inner {
+  padding-top: 12px;
+  transition: transform var(--duration-base) var(--ease-out-expo);
+  [data-header="hidden"] & {
+    transform: translateY(-100%);
+  }
+  [data-motion="reduced"] & {
+    transition-duration: var(--duration-micro);
+  }
+  [data-motion="minimal"] & {
+    transition: opacity 100ms linear;
+  }
+  [data-motion="minimal"][data-header="hidden"] & {
+    transform: none;
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (min-width: 1024px) {
+    padding-top: 0;
   }
 }
 
