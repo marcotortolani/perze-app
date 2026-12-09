@@ -8,7 +8,9 @@ import { decideCaller, extractCredentials, isAuthenticatedUser, parseKeyDictiona
 export type AuthResult = { kind: "system" } | { kind: "user"; userId: string; token: string };
 
 function legacyDisabled(): boolean {
-  return Deno.env.get("PERZE_DISABLE_LEGACY_KEYS") === "1";
+  // Flag de hardening: con "true" en vez de "1" no puede quedar abierto sin avisar.
+  const raw = (Deno.env.get("PERZE_DISABLE_LEGACY_KEYS") ?? "").trim().toLowerCase();
+  return raw === "1" || raw === "true";
 }
 
 /** Secret keys nuevas (cualquier nombre) más la `service_role` legacy, salvo que el flag la apague. */
@@ -30,9 +32,10 @@ function defaultKey(raw: string | undefined): string | undefined {
   }
 }
 
-/** Key con la que las funciones crean su cliente admin: la secret `default`, o la legacy si no está. */
+/** Key con la que las funciones crean su cliente admin: la secret `default`, o la legacy si no está y el flag no la apagó. */
 export function getAdminKey(): string | undefined {
-  return defaultKey(Deno.env.get("SUPABASE_SECRET_KEYS")) ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? undefined;
+  const legacy = legacyDisabled() ? undefined : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  return defaultKey(Deno.env.get("SUPABASE_SECRET_KEYS")) ?? legacy ?? undefined;
 }
 
 /** Key para el cliente "de usuario": la publishable `default`, o la anon legacy. */

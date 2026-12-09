@@ -18,7 +18,7 @@ Sin cambios de esquema, RLS ni dependencias. Las keys legacy siguen funcionando:
   - `src/lib/supabase/keys.ts` es la única fuente de la key para `client.ts`, `server.ts` y `proxy.ts`. Tiene test de precedencia y fallback.
   - `.env.example`, `Dockerfile` y `docker-compose.yml` con el nombre nuevo.
 - **Edge Functions:**
-  - Helper `supabase/functions/_shared/`: `auth-core.ts` (lógica pura, sin Deno) y `auth.ts` (wrapper Deno). Acepta cualquier valor de `SUPABASE_SECRET_KEYS`, la `service_role` legacy (salvo con `PERZE_DISABLE_LEGACY_KEYS=1`) y, en `send-push`, un JWT de usuario validado con `getUser`.
+  - Helper `supabase/functions/_shared/`: `auth-core.ts` (lógica pura, sin Deno) y `auth.ts` (wrapper Deno). Acepta cualquier valor de `SUPABASE_SECRET_KEYS`, la `service_role` legacy (salvo con `PERZE_DISABLE_LEGACY_KEYS` en `1` o `true`, que también la saca del cliente admin) y, en `send-push`, un JWT de usuario validado con `getUser`.
   - Comparación en tiempo constante (SHA-256 de ambos lados) y una key vacía nunca matchea.
   - Las 7 funciones de sistema pasan a `verify_jwt = false` y autorizan con `authorize()`. `daily-fx-sync`, `daily-price-sync` y `daily-inflation-sync` no tenían ningún chequeo en el código: antes las podía disparar cualquiera con la anon key (pública).
   - `send-push` autentica antes de VAPID y del body. Las reglas de membresía y `is_app_admin` no cambian.
