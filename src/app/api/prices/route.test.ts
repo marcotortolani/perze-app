@@ -30,7 +30,7 @@ function makeSupabaseMock(opts: { user: { id: string } | null; tableResults?: Re
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 // `finnhub.ts` (agregado al mapa de proveedores de esta ruta) importa
 // `@/env` — sin mockearlo, `createEnv` explota en test por las env vars
-// públicas requeridas (`NEXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY`) que no
+// públicas requeridas (`NEXT_PUBLIC_SUPABASE_URL`/`_PUBLISHABLE_KEY`) que no
 // están seteadas acá.
 vi.mock("@/env", () => ({ env: {} }));
 

@@ -9,7 +9,7 @@ import { hydrateFromRemote } from "./hydrate";
 import { pullFromRemote } from "./pull";
 
 vi.mock("@/env", () => ({
-  env: { NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijkl.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-test-key" },
+  env: { NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijkl.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key" },
 }));
 
 let fetchSpy: ReturnType<typeof vi.fn>;

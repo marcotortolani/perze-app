@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/env";
+import { supabasePublishableKey } from "@/lib/supabase/keys";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { DEMO_COOKIE_NAME, isDemoCookieValue } from "@/lib/demo/demo-cookie";
 import { ACCESS_APPROVAL_COOKIE_NAME, ACCESS_APPROVAL_TTL_SECONDS, isAccessApprovalCookieValidFor } from "@/lib/auth/access-approval-cookie";
@@ -27,7 +28,7 @@ import { hasAuthCallbackParams } from "@/lib/auth/has-auth-callback-params";
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+  const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, supabasePublishableKey(), {
     cookies: {
       getAll() {
         return request.cookies.getAll();
