@@ -12,9 +12,10 @@
 // que ya existen del lado del cliente.
 //
 // Deploy: `supabase functions deploy daily-fx-sync`
-// No necesita secrets propios — usa `SUPABASE_SERVICE_ROLE_KEY` que Supabase
-// ya inyecta a toda Edge Function.
+// No necesita secrets propios — usa la secret key (`SUPABASE_SECRET_KEYS`, o la
+// `service_role` legacy) que Supabase inyecta. Autoriza con `_shared/auth.ts` (#093).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { authorize, getAdminKey } from "../_shared/auth.ts";
 
 /**
  * Los 30 códigos reales de `GET /v1/currencies` — antes este set tenía
@@ -147,8 +148,12 @@ async function fetchCoinGeckoRates(currencies: string[]): Promise<FxRateInsert[]
   return rows;
 }
 
-Deno.serve(async () => {
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+Deno.serve(async (req) => {
+  // #093 — `verify_jwt = false` en config.toml: la autorización vive acá.
+  const auth = await authorize(req, "system");
+  if (auth instanceof Response) return auth;
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, getAdminKey()!);
 
   const { data: currencies, error: currenciesError } = await supabase
     .from("currencies")

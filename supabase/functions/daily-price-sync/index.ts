@@ -16,13 +16,14 @@
 // primera clase para esos, no un fallback.
 //
 // Deploy: `supabase functions deploy daily-price-sync`
-// Usa `SUPABASE_SERVICE_ROLE_KEY`, que Supabase ya inyecta a toda Edge
-// Function. Finnhub SÍ necesita un secret propio, que este archivo no
+// Usa la secret key que Supabase inyecta (`SUPABASE_SECRET_KEYS`, o la `service_role`
+// legacy) y autoriza con `_shared/auth.ts` (#093). Finnhub SÍ necesita un secret propio, que este archivo no
 // comparte con `.env`/`src/env.ts` (esto es Deno, no Next):
 // `supabase secrets set FINNHUB_API_KEY=...` (ver `docs/self-hosting.md`).
 // Sin ese secret, `fetchFinnhubPrices` devuelve `[]` sin romper el resto
 // del sync — mismo contrato que el proveedor del lado Next.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { authorize, getAdminKey } from "../_shared/auth.ts";
 
 const DATA912_CATEGORIES = ["arg_stocks", "arg_cedears", "arg_bonds", "arg_corp", "arg_notes"];
 // `src/lib/prices/providers/argentinadatos.ts` — mismas 6 categorías, mismo criterio de "buscar hasta encontrar".
@@ -135,8 +136,12 @@ async function fetchFinnhubPrices(instruments: Array<{ id: string; provider_symb
   return rows;
 }
 
-Deno.serve(async () => {
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+Deno.serve(async (req) => {
+  // #093 — `verify_jwt = false` en config.toml: la autorización vive acá.
+  const auth = await authorize(req, "system");
+  if (auth instanceof Response) return auth;
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, getAdminKey()!);
 
   const { data: instruments, error: instrumentsError } = await supabase
     .from("instruments")
