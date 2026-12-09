@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.22] — 2026-12-09
+
+### El SyncDot del header muestra `syncing` mientras corre el pull (#104)
+
+Sin cambios de esquema, RLS, dependencias ni del motor de sync; el contrato del `SyncDot` no cambia (`syncing` ya existía).
+
+- **Store (`src/stores/sync-activity-store.ts`):** `pulling`, no persistido.
+- **Loop (`src/lib/offline/use-sync-loop.ts`):** prende `pulling` alrededor de `pullFromRemote` y lo apaga en `finally` (también si falla) y al desmontar. En demo el tick sale antes: nunca queda en `syncing`.
+- **Anti-parpadeo (`src/lib/offline/use-pull-indicator.ts`):** el pull se muestra recién a los 300 ms y, una vez visible, dura al menos 700 ms. Los ticks de 30 s contra una base al día terminan en pocos cientos de ms y un destello cada medio minuto se lee como parpadeo.
+- **`app-shell.tsx`:** `syncing` si `pending > 0` o hay pull visible; `offline` sigue mandando.
+- Tests: `use-pull-indicator.test.ts` y `use-sync-loop.test.tsx` (pull en curso, termina, falla, demo).
+
 ## [0.58.20] — 2026-12-09
 
 ### El sync ya no deja filas congeladas ni cambios atascados sin avisar (#061)

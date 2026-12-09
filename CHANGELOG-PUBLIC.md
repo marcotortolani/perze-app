@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.22 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Al abrir la app, el puntito de sincronización ahora late mientras se descargan los datos más recientes, así sabés que se está actualizando.
+
 ## 0.58.20 — 9 de diciembre de 2026
 
 ### Mejorado
