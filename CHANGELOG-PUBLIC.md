@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.32 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Al cargar una factura ahora elegís en qué moneda la hacés, y la cuenta de cobro solo muestra cuentas de esa moneda. Si no tenés una, te ofrecemos crearla.
+
 ## 0.58.31 — 9 de diciembre de 2026
 
 ### Mejorado

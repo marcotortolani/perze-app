@@ -2476,6 +2476,8 @@
     "account": "Conta",
     "accountSheetTitle": "Conta de recebimento",
     "accountHint": "Só contas compartilhadas",
+    "currency": "Moeda",
+    "currencySheetTitle": "Moeda da fatura",
     "accountChoose": "Escolher",
     "note": "Nota",
     "noteHint": "Opcional",
@@ -2486,6 +2488,8 @@
    },
    "noSharedAccounts": "Não há contas compartilhadas. Marque uma como compartilhada em Contas para poder receber, ou salve como rascunho.",
    "goToAccounts": "Ir para Contas",
+   "noAccountsInCurrency": "Você não tem contas compartilhadas em {currency}. Crie uma em {currency} para cobrar esta fatura, ou escolha outra moeda.",
+   "createAccountInCurrency": "Criar conta em {currency}",
    "duplicate": "Você já cadastrou a fatura {number} de {client}. Pode salvar mesmo assim.",
    "saveDraft": "Salvar rascunho",
    "saveInvoice": "Salvar fatura",
@@ -2519,7 +2523,11 @@
     "total": "Total a receber"
    },
    "titleEditing": "Editar fatura",
-   "accountChangedDiscarded": "Essa conta usa outras casas decimais, então apagamos o valor líquido e o imposto corrigido para que o valor não mude. Digite o líquido de novo."
+   "currencyNotice": {
+    "netAdjusted": "Você mudou para uma moeda com outras casas decimais: ajustamos o líquido. Confira.",
+    "netAndTaxAdjusted": "Você mudou para uma moeda com outras casas decimais: ajustamos o líquido e apagamos o imposto corrigido. Confira o líquido.",
+    "netCleared": "Com as casas decimais dessa moeda o líquido ficou em zero e foi apagado. Digite de novo."
+   }
   }
  },
  "debtPayment": {

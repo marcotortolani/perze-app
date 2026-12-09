@@ -1,5 +1,6 @@
 import type { AccountRow, InvoicePartnerRow, InvoiceRow } from "@/lib/db/schema";
 import { decimalsFor } from "@/lib/money/decimals";
+import { roundHalfEven } from "@/lib/money/money";
 import type { InvoiceInput } from "@/lib/repos/invoices-repo";
 import { normalize } from "@/lib/search/rank";
 import {
@@ -35,6 +36,8 @@ export interface InvoiceFormState {
   clientTagId: string | null;
   issuedOn: string | null;
   accountId: string | null;
+  /** Moneda elegida a mano, o `null` mientras rija la sugerida (`resolveFormCurrency`). */
+  currencyCode: string | null;
   note: string;
 }
 
@@ -51,6 +54,7 @@ export function emptyFormState(defaults: { issuedOn: string; accountId: string |
     clientTagId: null,
     issuedOn: defaults.issuedOn,
     accountId: defaults.accountId,
+    currencyCode: null,
     note: "",
   };
 }
@@ -68,6 +72,7 @@ export function formStateFromInvoice(invoice: InvoiceRow): InvoiceFormState {
     clientTagId: invoice.clientTagId,
     issuedOn: invoice.issuedOn,
     accountId: invoice.accountId,
+    currencyCode: invoice.currencyCode,
     note: invoice.note ?? "",
   };
 }
@@ -118,6 +123,7 @@ export function toInvoiceInput(state: InvoiceFormState): InvoiceInput {
     clientTagId: state.clientTagId,
     issuedOn: state.issuedOn,
     accountId: state.accountId,
+    currencyCode: state.currencyCode,
     netAmount: state.netAmount,
     taxRateBps: state.taxRateBps,
     taxOverride: state.taxOverride,
@@ -184,21 +190,72 @@ export function defaultCollectionAccountId<A extends Pick<AccountRow, "id" | "cu
 }
 
 /**
- * Cambiar de cuenta puede cambiar la moneda. El neto está en minor units, así que entre monedas con los
- * mismos decimales el número se conserva; si los decimales difieren (USD → JPY) el mismo entero valdría
- * otra cosa, y se descarta el neto (y el impuesto corregido) en vez de reinterpretarlo en silencio.
- */
-export function withAccount(state: InvoiceFormState, account: Pick<AccountRow, "id" | "currencyCode">, previousCurrency: string): InvoiceFormState {
-  const next = { ...state, accountId: account.id };
-  if (account.currencyCode === previousCurrency || decimalsFor(account.currencyCode) === decimalsFor(previousCurrency)) return next;
-  return { ...next, netAmount: null, taxOverride: null, taxRecalculated: false };
-}
-
-/**
  * La cuenta efectiva del formulario: la que el usuario eligió o, mientras no eligió ninguna, la que sugiere
  * `defaultCollectionAccountId`. Se calcula en cada render (no se fija al montar) porque las cuentas cargan
  * después del formulario: con `accounts = []` al montar, un default fijado ahí quedaría `null` para siempre.
  */
 export function resolveAccountId<A extends Pick<AccountRow, "id" | "currencyCode">>(chosenId: string | null, eligible: readonly A[], baseCurrency: string): string | null {
   return chosenId ?? defaultCollectionAccountId(eligible, baseCurrency);
+}
+
+/** Cuentas de cobro en la moneda de la factura: la cuenta y la factura siempre van en la misma moneda. */
+export function accountsInCurrency<A extends Pick<AccountRow, "currencyCode">>(eligible: readonly A[], currency: string): A[] {
+  return eligible.filter((a) => a.currencyCode === currency);
+}
+
+/** `true` si la cuenta cobra en la moneda de la factura (espejo del trigger `invoices_currency_matches`). */
+export function accountMatchesCurrency(account: Pick<AccountRow, "currencyCode">, currency: string): boolean {
+  return account.currencyCode === currency;
+}
+
+/**
+ * La moneda efectiva de la factura: la elegida a mano; si no, la de la cuenta ya elegida; si no, la de la
+ * cuenta que sugeriría `defaultCollectionAccountId`; y con ninguna cuenta, la moneda base del hogar.
+ */
+export function resolveFormCurrency<A extends Pick<AccountRow, "id" | "currencyCode">>(
+  state: Pick<InvoiceFormState, "currencyCode" | "accountId">,
+  eligible: readonly A[],
+  baseCurrency: string
+): string {
+  if (state.currencyCode !== null) return state.currencyCode;
+  const chosen = state.accountId === null ? undefined : eligible.find((a) => a.id === state.accountId);
+  if (chosen) return chosen.currencyCode;
+  const suggestedId = defaultCollectionAccountId(eligible, baseCurrency);
+  return eligible.find((a) => a.id === suggestedId)?.currencyCode ?? baseCurrency;
+}
+
+/**
+ * La cuenta efectiva dentro de la moneda de la factura: la elegida si es de esa moneda; una elegida de otra
+ * moneda se descarta (cambiar la moneda la deja huérfana) y se vuelve a sugerir entre las que sí coinciden.
+ */
+export function resolveAccountForCurrency<A extends Pick<AccountRow, "id" | "currencyCode">>(
+  chosenId: string | null,
+  eligible: readonly A[],
+  currency: string,
+  baseCurrency: string
+): string | null {
+  const inCurrency = accountsInCurrency(eligible, currency);
+  const kept = chosenId !== null && inCurrency.some((a) => a.id === chosenId) ? chosenId : null;
+  return resolveAccountId(kept, inCurrency, baseCurrency);
+}
+
+/** Pasa un monto en minor units a los decimales de otra moneda (mismo valor mostrado), half-even y sin float. */
+export function convertMinorUnits(amount: bigint, from: string, to: string): bigint {
+  const diff = decimalsFor(to) - decimalsFor(from);
+  if (diff === 0) return amount;
+  if (diff > 0) return amount * 10n ** BigInt(diff);
+  return roundHalfEven(amount, 10n ** BigInt(-diff));
+}
+
+/**
+ * Elegir otra moneda. El neto se reinterpreta con los decimales de la nueva moneda (12,50 USD → 13 JPY), y
+ * el impuesto corregido a mano se descarta porque era de otro neto (`withTaxInputs` avisa). La cuenta que no
+ * coincide con la nueva moneda se limpia; `accountId` lo vuelve a resolver el render.
+ */
+export function withCurrency(state: InvoiceFormState, next: string, previous: string, accountCurrency: string | undefined): InvoiceFormState {
+  const base: InvoiceFormState = { ...state, currencyCode: next };
+  const cleared = accountCurrency !== undefined && accountCurrency !== next ? { ...base, accountId: null } : base;
+  if (next === previous || state.netAmount === null || decimalsFor(next) === decimalsFor(previous)) return cleared;
+  const converted = convertMinorUnits(state.netAmount, previous, next);
+  return withTaxInputs(cleared, { netAmount: converted > 0n ? converted : null });
 }
