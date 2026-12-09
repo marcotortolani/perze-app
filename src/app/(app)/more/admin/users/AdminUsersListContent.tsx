@@ -323,7 +323,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
   ) : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: "calc(var(--chrome-top) + 12px)" }}>
       <AdminUsersControlBar
         criteria={filters.criteria}
         onQueryChange={filters.setQuery}

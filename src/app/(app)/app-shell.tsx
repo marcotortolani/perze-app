@@ -50,8 +50,8 @@ function tabForPathname(pathname: string): string {
 
 /**
  * Pantallas con scroller propio (`height: "100%"` interno) — ver la nota junto a `<main>`.
- * Cada una suma `--chrome-bottom` al padding inferior de su scroller (#120: el tab bar va
- * encima), salvo las de `BOTTOM_BAND_ROUTES`.
+ * #120: las barras van encima, así que cada una suma `--chrome-top`/`--chrome-bottom` al padding
+ * de SU scroller (no de `<main>`) y la lista pasa por detrás de ambas barras.
  */
 const OWN_SCROLLER_ROUTES = new Set([
   "/",
@@ -65,18 +65,10 @@ const OWN_SCROLLER_ROUTES = new Set([
   "/invoices",
 ]);
 
-/**
- * #120 — pantallas con scroller propio y algo apoyado bajo la lista (el botón "Nueva factura",
- * la barra de selección de /transactions): `<main>` conserva una banda inferior fija del alto del
- * tab bar y ese elemento baja con la barra (`chrome-follow-bottom`).
- */
-const BOTTOM_BAND_ROUTES = new Set(["/transactions", "/invoices"]);
-
-/** Padding inferior de `<main>` (mobile): las barras van encima, así que siempre suma `--chrome-bottom` (#120). */
-function mainBottomPadding(pathname: string): string {
-  if (BOTTOM_BAND_ROUTES.has(pathname)) return "pb-[var(--chrome-bottom)]";
+/** Padding de `<main>` (mobile) en pantallas SIN scroller propio: las barras van encima, así que reserva su sitio (#120). */
+function mainPadding(pathname: string): string {
   if (OWN_SCROLLER_ROUTES.has(pathname)) return "";
-  return "pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)]";
+  return "pt-[var(--chrome-top)] pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)]";
 }
 
 /** Las únicas 4 pantallas cuyos datos de verdad se filtran por `scope` (`match-scope.ts`) — ver el comentario junto a `showScope`. */
@@ -486,7 +478,7 @@ export function AppShell({
             pantalla para que lo sume dentro de su propio scroller (ver
             `transactions/page.tsx` y `accounts/page.tsx`), en vez de vivir
             acá afuera donde no hay nada que lo atraviese. */}
-        <main className={`app-shell-main ${mainBottomPadding(pathname)} lg:pb-6`}>
+        <main className={`app-shell-main ${mainPadding(pathname)} lg:pb-6`}>
           {/* `height: 100%` — Movimientos (D1) usa `height: "100%"` en su
               virtualizador y necesita que este contenedor tenga una altura
               definida para resolverlo, no solo `flex: 1` en el ancestro.

@@ -1055,8 +1055,6 @@ html[data-backdrop-intensity="vivid"] {
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding-inline: var(--screen-padding);
-  /* #120 — las barras van encima: <main> reserva el sitio del header arriba (scrollea con el contenido). */
-  padding-top: var(--chrome-top);
 }
 
 /*
@@ -1064,7 +1062,7 @@ html[data-backdrop-intensity="vivid"] {
  * `use-tabbar-scroll-hide.ts`). Desde #120 NO colapsan su alto en el flujo: eso
  * movía todo el contenido (y cambiaba el alto del scroller) al ocultarse. Ahora
  * tienen alto fijo, margen negativo (ocupan 0 en el flex de `.app-shell-column`)
- * y se dibujan ENCIMA de `<main>`, que reserva su sitio con `padding` fijo
+ * y se dibujan ENCIMA de `<main>`; su sitio se reserva con `padding` fijo (en `<main>` o en el scroller de cada pantalla)
  * (`--chrome-top` / `--chrome-bottom`). Ocultar = solo `transform`: el contenido
  * no se mueve y se ve por detrás del indicador de inicio.
  * Los slots tienen `pointer-events: none` (cubren el contenido en ambos estados);
@@ -1105,21 +1103,27 @@ html[data-backdrop-intensity="vivid"] {
 }
 
 /*
- * Lo que se apoya sobre la barra en pantallas con banda inferior (el botón
- * "Nueva factura" de #111, la barra de selección de /transactions) baja con ella:
- * `--tabbar-height` y no el total, para quedar sobre el indicador de inicio.
- * `data-chrome` / `data-motion` los pone el shell en `.app-shell-column`.
+ * Lo que se apoya al pie de una pantalla con scroller propio (el botón "Nueva
+ * factura" de #111, la barra de selección de /transactions). El scroller llega
+ * hasta el borde por detrás de las barras; este bloque queda en el flujo, al pie,
+ * y se sube `--chrome-bottom` para apoyarse sobre el tab bar. Al ocultarse la barra
+ * baja hasta `--safe-bottom` (sobre el indicador de inicio). Fondo sólido y por
+ * encima del scroller, que pasa por detrás. `data-chrome` / `data-motion` los pone
+ * el shell en `.app-shell-column`. Desktop: `--chrome-bottom` vale 0.
  */
 @utility chrome-follow-bottom {
+  position: relative;
+  z-index: 1;
+  background: var(--page);
+  transform: translateY(calc(-1 * var(--chrome-bottom)));
   transition: transform var(--duration-slow) var(--ease-standard);
   [data-chrome="hidden"] & {
-    transform: translateY(var(--tabbar-height));
+    transform: translateY(calc(-1 * var(--safe-bottom)));
   }
-  [data-chrome="hidden"][data-motion="reduced"] & {
+  [data-motion="reduced"] & {
     transition-duration: var(--duration-micro);
   }
-  [data-chrome="hidden"][data-motion="minimal"] & {
-    transform: none;
+  [data-motion="minimal"] & {
     transition: none;
   }
 }

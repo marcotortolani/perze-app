@@ -157,12 +157,12 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
   const liabilityMeta = (r: (typeof liabilities)[number]) => (r.credit > 0n ? t("invoicing.list.liabilityCreditMeta") : r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
 
   return (
-    <div className="scroll-fade-bottom flex h-full min-h-0 flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px" } as CSSProperties}>
+    <div className="scroll-fade-bottom flex h-full min-h-0 flex-col pt-[var(--chrome-top)]" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px" } as CSSProperties}>
       {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
 
       <InvoicesControlBar query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
 
-      <div ref={scrollerRef} className="scroll-bleed-x scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
+      <div ref={scrollerRef} className="scroll-bleed-x scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-[calc(var(--chrome-bottom)_+_1.5rem)] pt-4 lg:pb-6">
         {searching && noMatches ? <EmptyState message={t("invoicing.list.search.noResults")} actionLabel={t("invoicing.list.search.clear")} onAction={() => setQuery("")} /> : null}
 
         {summary && !searching ? (

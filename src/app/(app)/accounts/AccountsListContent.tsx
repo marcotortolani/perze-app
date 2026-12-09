@@ -130,7 +130,7 @@ export function AccountsListContent({ activeId, headerEnabled = true }: Accounts
 
   return (
     <div
-      className="scroll-fade-bottom flex flex-col h-full"
+      className="scroll-fade-bottom flex flex-col h-full pt-[var(--chrome-top)]"
       data-scroll-overflow={overflowing}
       style={{ "--scroll-fade-inset-right": "8px", minHeight: 0 } as CSSProperties}
     >

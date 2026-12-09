@@ -221,8 +221,8 @@ export default function SettingsPage() {
     >
       <div
         ref={scrollerRef}
-        className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right pt-3"
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain" }}
+        className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right"
+        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", paddingTop: "calc(var(--chrome-top) + 12px)" }}
       >
         {/* `lg`+: se agrupa por afinidad real en vez de una sola lista
             plana de 12 filas — Datos a la izquierda (todo lo que cambia CÓMO

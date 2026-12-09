@@ -474,7 +474,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
 
   if (!household || accountsLoading || txLoading) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 16 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: "calc(var(--chrome-top) + 16px)" }}>
         <Skeleton width={220} height={16} style={{ marginBottom: 12 }} />
         <SkeletonRow />
         <SkeletonRow />
@@ -511,7 +511,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   const activeFilterCount = countActiveFilters(filters, dateOwnedByView);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: "calc(var(--chrome-top) + 12px)" }}>
       {pending && pending > 0 ? (
         <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} />
       ) : null}
@@ -678,7 +678,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
             // `ref` de React solo acepta un valor, así que un callback ref
             // reparte — y tiene que ser `useCallback`, ver su definición.
             ref={scrollerRefCallback}
-            className="pb-[calc(var(--block-gap)_+_18px)] lg:pb-8"
+            className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8"
             // `paddingRight`: separa el texto/monto de la barra de scroll,
             // que si no queda pegada contra el borde del contenido en
             // desktop. `lg:pb-8` (32px, no 0): aire real al final de la
