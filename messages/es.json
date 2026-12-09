@@ -593,7 +593,6 @@
   },
   "history": {
    "empty": "Todavía no hay movimientos guardados.",
-   "viewLabel": "Vista del historial",
    "viewBalance": "Balance",
    "viewIncome": "Ingresos",
    "viewExpense": "Egresos",
@@ -603,7 +602,7 @@
    "inProgress": "{period}: período en curso",
    "currentTag": "en curso",
    "needsHistory": "Faltan {days, plural, one {# día} other {# días}} para ver el gráfico",
-   "needsHistoryBody": "El gráfico necesita 30 días de movimientos. Llevás {days} de 30. Mientras tanto, los períodos de abajo funcionan igual.",
+   "needsHistoryBody": "El gráfico necesita {min} días de movimientos. Llevás {days} de {min}. Mientras tanto, los períodos de abajo funcionan igual.",
    "fixedExpense": "Egresos · filtrado por Gasto",
    "fixedIncome": "Ingresos · filtrado por Ingreso",
    "structuralOnly": "Las transferencias y ajustes no suman a ingresos ni egresos.",

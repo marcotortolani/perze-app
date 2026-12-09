@@ -593,7 +593,6 @@
   },
   "history": {
    "empty": "No transactions saved yet.",
-   "viewLabel": "History view",
    "viewBalance": "Balance",
    "viewIncome": "Income",
    "viewExpense": "Expenses",
@@ -603,7 +602,7 @@
    "inProgress": "{period}: period in progress",
    "currentTag": "in progress",
    "needsHistory": "{days, plural, one {# more day} other {# more days}} until the chart appears",
-   "needsHistoryBody": "The chart needs 30 days of transactions. You have {days} of 30. The periods below still work.",
+   "needsHistoryBody": "The chart needs {min} days of transactions. You have {days} of {min}. The periods below still work.",
    "fixedExpense": "Expenses · filtered by Expense",
    "fixedIncome": "Income · filtered by Income",
    "structuralOnly": "Transfers and adjustments don't count as income or expenses.",

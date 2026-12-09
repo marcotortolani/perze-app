@@ -228,7 +228,7 @@ export function TransactionsHistoryPanel({ selectedPeriod, periodStartDay, view:
                 {t("transactions.history.needsHistory", { days: HISTORY_MIN_DAYS - daysOfHistory(firstIso, now) })}
               </p>
               <p className="t-caption text-text-muted" style={{ margin: "8px 0 0" }}>
-                {t("transactions.history.needsHistoryBody", { days: daysOfHistory(firstIso, now) })}
+                {t("transactions.history.needsHistoryBody", { days: daysOfHistory(firstIso, now), min: HISTORY_MIN_DAYS })}
               </p>
             </div>
           )}
