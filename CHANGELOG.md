@@ -6,6 +6,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.23] — 2026-12-09
+
+### La fila de sincronización de Más dice "Sincronización" (#105)
+
+- **`src/app/(app)/more/page.tsx`:** la fila usa la clave nueva `morePage.sync` ("Sincronización" / "Sync" / "Sincronização") en vez de `syncDiagnosticsPage.title`. Con el badge de cambios sin subir, "Estado de sincronización" no entraba en 375 px y `ListRow` corta el label a una línea. Se descartó permitir dos líneas en `ListRow` porque cambia el contrato y todos sus usos. La pantalla destino conserva el título largo.
+
+---
+
 ## [0.58.22] — 2026-12-09
 
 ### El SyncDot del header muestra `syncing` mientras corre el pull (#104)
