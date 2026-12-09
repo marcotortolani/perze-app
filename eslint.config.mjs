@@ -2,6 +2,10 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import noExcessPrimaryFill from "./eslint-rules/no-excess-primary-fill.mjs";
+import noBareRowSelection from "./eslint-rules/no-bare-row-selection.mjs";
+
+// Plugin local con las reglas propias: flat config exige la misma instancia en cada bloque que lo use.
+const perzeTokens = { rules: { "no-excess-primary-fill": noExcessPrimaryFill, "no-bare-row-selection": noBareRowSelection } };
 
 // C10 — `INVOICE_OP` salta la guarda de movimientos generados por una factura (`transactions-repo.ts`). Importarlo
 // desde una pantalla o un hook anularía la garantía: solo `invoices-repo.ts` (y los tests) lo usan.
@@ -104,9 +108,19 @@ const eslintConfig = defineConfig([
     // primary, UndoToast) y no una segunda marca en la misma pantalla.
     files: ["src/app/**/page.tsx"],
     ignores: ["src/app/dev/**"],
-    plugins: { "perze-tokens": { rules: { "no-excess-primary-fill": noExcessPrimaryFill } } },
+    plugins: { "perze-tokens": perzeTokens },
     rules: {
       "perze-tokens/no-excess-primary-fill": "warn",
+    },
+  },
+  {
+    // Fila seleccionada de una lista: el resalte sangra y el contenido no se mueve
+    // (docs/02-design-system.md § "Fila seleccionada de una lista"). Arranca en `warn`.
+    files: ["src/app/**/*.tsx"],
+    ignores: ["src/app/dev/**", "**/*.test.{ts,tsx}"],
+    plugins: { "perze-tokens": perzeTokens },
+    rules: {
+      "perze-tokens/no-bare-row-selection": "warn",
     },
   },
 ]);
