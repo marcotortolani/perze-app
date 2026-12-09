@@ -344,7 +344,7 @@ describe("sync-worker — Facturación (#066)", () => {
 
     await drainOutbox(client);
 
-    expect((await outbox.listAll())[0]?.lastError).toBe("permiso denegado para transactions");
+    expect((await outbox.listAll())[0]?.lastError).toBe("[42501] permiso denegado para transactions");
   });
   /** Cliente que fuerza el resultado del insert de `transactions` y deja el resto del servidor intacto. */
   function withLegInsertError(server: ReturnType<typeof makeServer>, error: { code: string; message: string }): SupabaseClient {

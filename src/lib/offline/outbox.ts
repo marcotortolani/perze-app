@@ -196,6 +196,19 @@ export const outbox = {
   },
 
   /**
+   * #061 — el padre todavía sube desde este mismo outbox: la entrada se reprograma (mismo backoff base)
+   * SIN gastar un intento, así no llega a `dead` mientras espera.
+   */
+  async markWaiting(id: number, error: string): Promise<void> {
+    await getDb().outbox.update(id, {
+      status: "failed",
+      lastError: error,
+      nextAttemptAt: nextAttemptAtFor(1),
+      syncingSince: undefined,
+    });
+  },
+
+  /**
    * Error terminal que reintentar no arregla (p. ej. un id determinista ocupado por una fila de otro
    * hogar): pasa directo a `"dead"` con el motivo, sin gastar los 8 reintentos. Espera descarte manual.
    */

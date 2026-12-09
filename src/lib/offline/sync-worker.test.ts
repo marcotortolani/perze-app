@@ -276,7 +276,7 @@ describe("drainOutbox — BASE-05", () => {
     await drainOutbox(client);
 
     const [stillQueued] = await outbox.listAll();
-    expect(stillQueued?.lastError).toBe("permiso denegado para tags");
+    expect(stillQueued?.lastError).toBe("[42501] permiso denegado para tags");
     expect(stillQueued?.lastError).not.toContain("object Object");
   });
 
