@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.37] — 2026-12-09
+
+### Movimientos: el sheet de Filtros agrupa categorías por padre y cuentas por moneda (#119)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Categorías:** una sección por padre (subtítulo `t-caption` + chip "Todas" + sus hijas). "Todas" agrega al filtro el id del padre y los de las hijas: `matchesNonDateFilters` compara `categoryId` exacto (no incluye descendientes) y no se tocó. Raíces sin hijas y huérfanas van al final en "Sin subcategorías".
+- **Cuentas:** una sección por moneda (base del hogar primero, luego por cantidad de cuentas). Prop nueva opcional `baseCurrency` en `MovementsFiltersSheet`.
+- Con una sola moneda o sin jerarquía no hay subtítulos. Grupos con `role="group"` + `aria-labelledby`.
+- **Lógica pura:** `group-filter-options.ts` con tests unitarios. i18n es/en/pt (`noSubcategories`, `allOfGroup`).
+
 ## [0.58.35] — 2026-12-09
 
 ### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
