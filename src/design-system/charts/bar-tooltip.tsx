@@ -29,11 +29,12 @@ export interface TooltipPlacementInput {
 }
 
 /**
- * Caja del tooltip en px CSS: `TOOLTIP_OFFSET` (48) reales por encima del tope de la barra. Si arriba no
+ * Caja del tooltip en px CSS: `TOOLTIP_OFFSET` (48) reales entre su borde inferior y el tope de la barra. Si arriba no
  * entra (barra alta), va al costado —izquierda y, si no cabe, derecha— sin tapar la barra.
  */
 export function placeTooltip({ barCenter, barWidth, barTop, tipWidth, tipHeight, containerWidth }: TooltipPlacementInput): { left: number; top: number } {
-  const lift = Math.max(TOOLTIP_OFFSET, tipHeight);
+  // 48 px entre el borde INFERIOR de la caja y el tope de la barra: el dedo y la barra vecina quedan libres.
+  const lift = TOOLTIP_OFFSET + tipHeight;
   if (barTop - lift >= 0) return { left: clampTooltipLeft(barCenter, tipWidth, containerWidth) - tipWidth / 2, top: barTop - lift };
   const leftSide = barCenter - barWidth / 2 - SIDE_GAP - tipWidth;
   if (leftSide >= 0) return { left: leftSide, top: barTop };

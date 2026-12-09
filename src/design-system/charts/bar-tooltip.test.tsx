@@ -27,11 +27,17 @@ describe("placeTooltip (px CSS reales, escala del viewBox != 1)", () => {
   const scale = 0.9;
   const base = { barWidth: 22 * scale, tipWidth: 120, tipHeight: 28, containerWidth: 320 * scale };
 
-  it("arriba entra: 48 px reales sobre el tope, sin tapar la barra", () => {
+  it("arriba entra: 48 px reales entre el borde inferior de la caja y el tope", () => {
     const barTop = 100 * scale;
-    const r = placeTooltip({ ...base, barCenter: 150, barTop });
-    expect(barTop - r.top).toBe(48);
-    expect(r.top + 28).toBeLessThanOrEqual(barTop);
+    const r = placeTooltip({ ...base, tipHeight: 36, barCenter: 150, barTop });
+    expect(barTop - (r.top + 36)).toBe(48);
+  });
+
+  it("arriba no entra con 48 px + alto de caja: al costado", () => {
+    // barTop 80: 80 - (48 + 36) < 0 aunque 80 - 48 >= 0.
+    const r = placeTooltip({ ...base, tipHeight: 36, barCenter: 280, barTop: 80 });
+    expect(r.top).toBe(80);
+    expect(r.left + 120).toBeLessThanOrEqual(280 - base.barWidth / 2);
   });
 
   it("barra alta sin lugar arriba: al costado izquierdo, fuera del ancho de la barra", () => {
