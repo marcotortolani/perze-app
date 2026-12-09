@@ -106,6 +106,24 @@ describe("drainOutbox — errores terminales (#061)", () => {
     expect(entry.lastError).toContain("23503");
   });
 
+  it("23503 de transactions_counter_account_id_fkey usa la cuenta contraparte", async () => {
+    await outbox.enqueue({ table: "accounts", op: "insert", entityId: "acc-2", payload: {}, clientRev: 1 });
+    await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-1", payload: { ...txPayload, counterAccountId: "acc-2" }, clientRev: 1 });
+    await drainOutbox(fakeSupabase({ insertError: { code: "23503", message: 'violates foreign key constraint "transactions_counter_account_id_fkey"' } }));
+    const tx = (await outbox.listAll()).find((e) => e.table === "transactions")!;
+    expect(tx.status).toBe("failed");
+    expect(tx.attempts).toBe(0);
+    expect(tx.lastError).toContain("acc-2");
+  });
+
+  it("una FK con 'account' en el nombre pero que no es la de la cuenta NO se clasifica como cuenta faltante", async () => {
+    await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-1", payload: txPayload, clientRev: 1 });
+    await drainOutbox(fakeSupabase({ insertError: { code: "23503", message: 'violates foreign key constraint "transactions_other_account_ref_fkey"' } }));
+    const entry = await onlyEntry();
+    expect(entry.status).toBe("failed");
+    expect(entry.attempts).toBe(1);
+  });
+
   it("un 23503 de otra FK (no la cuenta) sigue el reintento normal", async () => {
     await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-1", payload: txPayload, clientRev: 1 });
     await drainOutbox(fakeSupabase({ insertError: { code: "23503", message: 'violates foreign key constraint "transactions_category_id_fkey"' } }));

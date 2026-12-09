@@ -1011,12 +1011,21 @@ describe("#061: las entradas terminales no congelan filas", () => {
   });
 
   it("un delete terminal cuya fila ya no existe en el servidor se limpia solo (con su conflicto)", async () => {
+    await getDb().categories.add(localCategory("cat-gone", "x", { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }));
     await addTerminal({ table: "categories", op: "delete", entityId: "cat-gone" }, "dead");
     await addTerminal({ table: "categories", op: "update", entityId: "cat-otro" }, "dead");
     currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
     await pullFromRemote(HOUSEHOLD_ID);
     const left = await outbox.listAll();
     expect(left.map((e) => e.entityId)).toEqual(["cat-otro"]); // los update nunca se borran solos
+  });
+
+  it("un delete terminal de OTRO hogar del mismo usuario sobrevive (no está en el fetch de este hogar)", async () => {
+    await getDb().categories.add({ ...localCategory("cat-otro-hogar", "x", { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }), householdId: "hh-2" });
+    await addTerminal({ table: "categories", op: "delete", entityId: "cat-otro-hogar" }, "dead");
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect((await outbox.listAll()).map((e) => e.entityId)).toEqual(["cat-otro-hogar"]);
   });
 
   it("un delete terminal cuya fila viene con deleted_at también se limpia", async () => {

@@ -426,7 +426,9 @@ async function syncOne(
   if (error && error.code === "42501") {
     // #061 — Postgres exige que la fila RESULTANTE pase la policy de SELECT: un payload que la deja fuera de tu
     // alcance (visibilidad u dueño) se rechaza siempre igual. Reintentar no lo arregla nunca.
-    throw new TerminalSyncError(`El cambio dejaría la fila ${entry.table}/${entry.entityId} fuera de tu alcance (visibilidad o dueño): el servidor lo rechazó (paso: update, código 42501).`);
+    throw new TerminalSyncError(
+      `El servidor rechazó el cambio en ${entry.table}/${entry.entityId}: puede que tu rol ya no permita editarlo, o que el cambio deje la fila fuera de tu alcance (visibilidad o dueño) (paso: update, código 42501).`
+    );
   }
   if (error) throw error;
   if (!data || data.length === 0) {
@@ -470,8 +472,10 @@ async function syncOne(
 async function classifyMissingAccount(entry: OutboxEntryRow, payload: Record<string, unknown>, insertError: unknown): Promise<void> {
   const e = insertError as { message?: unknown; details?: unknown };
   const text = `${String(e.message ?? "")} ${String(e.details ?? "")}`;
-  if (!text.includes("account")) return;
-  const accountId = text.includes("counter_account") ? payload.counterAccountId : payload.accountId;
+  // Nombres exactos de las FK: un `includes("account")` también matchearía otras constraints.
+  const isCounter = text.includes("transactions_counter_account_id_fkey");
+  if (!isCounter && !text.includes("transactions_account_id_fkey")) return;
+  const accountId = isCounter ? payload.counterAccountId : payload.accountId;
   if (typeof accountId !== "string") return;
   const parent = await getDb()
     .outbox.where("entityId")

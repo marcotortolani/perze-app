@@ -330,9 +330,12 @@ async function commitSimpleTable<Row extends { id: string; householdId: string }
   // #061 (D2): antes de calcular bloqueos, los `delete` terminales de filas que
   // el servidor ya no tiene (o trae borradas) se limpian solos.
   const serverById = new Map(rows.map((r) => [r.id, r]));
+  // Solo ids de ESTE hogar: el outbox es por usuario, y el delete terminal de otro hogar no aparece en
+  // el fetch de este ("ausente") sin que eso signifique que el servidor ya no lo tiene.
   await cleanTerminalDeletes(outboxTable, (id) => {
     const row = serverById.get(id) as { deletedAt?: string | null } | undefined;
-    return !row || Boolean(row.deletedAt);
+    if (row) return Boolean(row.deletedAt);
+    return localById.has(id);
   });
   const { active: blocked, keepLocal } = await outboxBlocks(
     local.map((l) => l.id),
