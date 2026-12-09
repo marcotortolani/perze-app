@@ -111,16 +111,23 @@ export function AppShell({
     if (!pathname.startsWith("/more")) setPreviousNonMoreRoute(pathname);
   }
   // #112 — el slot del tab bar se colapsa con el scroll (solo mobile). `resetKey`
-  // lo devuelve a visible al cambiar de ruta.
+  // lo devuelve a visible al cambiar de ruta. #115 — el header usa ESE mismo
+  // estado (un solo detector): se ocultan y vuelven juntos.
   const columnRef = useRef<HTMLDivElement>(null);
   const tabBarInnerRef = useRef<HTMLDivElement>(null);
+  const headerInnerRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
   const motionIntensity = useMotionIntensity();
+  // Alto que se libera al ocultar (tab bar + header): ocultar agranda el scroller
+  // en esa suma, y de ella dependen "contenido corto" y la zona de no-ocultar al
+  // final (ver `tabbar-scroll.ts`).
   const measureTabBar = useCallback(
-    () => tabBarInnerRef.current?.offsetHeight ?? 0,
+    () =>
+      (tabBarInnerRef.current?.offsetHeight ?? 0) +
+      (headerInnerRef.current?.offsetHeight ?? 0),
     [],
   );
-  const { hidden: tabBarHidden, reveal: revealTabBar } = useTabBarScrollHide(
+  const { hidden: chromeHidden, reveal: revealChrome } = useTabBarScrollHide(
     columnRef,
     {
       enabled: !isDesktop,
@@ -413,28 +420,43 @@ export function AppShell({
             `backLabel`/`right` vienen de lo que la página activa haya
             registrado vía `usePageHeader`; el resto (scope, búsqueda,
             sync) lo resuelve el layout siempre. */}
-        <div className="mx-auto w-full" style={{ maxWidth }}>
-          <AppHeader
-            title={pageHeader?.title}
-            onBack={pageHeader?.onBack}
-            backLabel={pageHeader?.backLabel}
-            right={pageHeader?.right}
-            showScope={showScope}
-            scope={scopeLabel}
-            onScopeChange={handleScopeChange}
-            scopeOptions={scopeOptions}
-            onSearch={() => setSearchOpen(true)}
-            searchExpanded={searchOpen}
-            searchLabel={t("ds.appHeader.search")}
-            syncState={
-              !online
-                ? "offline"
-                : (pending && pending > 0) || pulling
-                  ? "syncing"
-                  : "synced"
-            }
-            pending={pending ?? 0}
-          />
+        {/* #115 — slot del header (ver `.header-slot` en `globals.css`): fondo sólido,
+            colapsa junto al tab bar. Sin `inert`: el foco del teclado dentro del
+            header lo vuelve a mostrar. */}
+        <div
+          className="header-slot"
+          data-header={chromeHidden ? "hidden" : "visible"}
+          data-motion={motionIntensity}
+          onFocus={revealChrome}
+        >
+          <div className="header-slot-safe" aria-hidden="true" />
+          <div className="header-slot-clip">
+            <div className="header-slot-inner" ref={headerInnerRef}>
+              <div className="mx-auto w-full" style={{ maxWidth }}>
+                <AppHeader
+                  title={pageHeader?.title}
+                  onBack={pageHeader?.onBack}
+                  backLabel={pageHeader?.backLabel}
+                  right={pageHeader?.right}
+                  showScope={showScope}
+                  scope={scopeLabel}
+                  onScopeChange={handleScopeChange}
+                  scopeOptions={scopeOptions}
+                  onSearch={() => setSearchOpen(true)}
+                  searchExpanded={searchOpen}
+                  searchLabel={t("ds.appHeader.search")}
+                  syncState={
+                    !online
+                      ? "offline"
+                      : (pending && pending > 0) || pulling
+                        ? "syncing"
+                        : "synced"
+                  }
+                  pending={pending ?? 0}
+                />
+              </div>
+            </div>
+          </div>
         </div>
         {/* `/transactions` y `/accounts` llevan su propio scroller interno
             que llena exacto esta caja (`height: 100%`) y por eso nunca
@@ -463,9 +485,9 @@ export function AppShell({
             `focusin`) la muestra. */}
         <div
           className="tabbar-slot shrink-0 lg:hidden"
-          data-tabbar={tabBarHidden ? "hidden" : "visible"}
+          data-tabbar={chromeHidden ? "hidden" : "visible"}
           data-motion={motionIntensity}
-          onFocus={revealTabBar}
+          onFocus={revealChrome}
         >
           <div className="tabbar-slot-inner" ref={tabBarInnerRef}>
             <TabBar tabs={tabs} active={activeTab} onChange={handleTabChange} />
