@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Chip, Icon, IconButton, Input, Keypad, ListRow, OptionCard, SegmentedControl, Sheet, Switch } from "@/design-system";
+import { useModalWindow, type ModalDismissRef } from "@/components/modal";
 import { ScreenShell } from "@/components/screen-shell";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
@@ -63,11 +64,18 @@ export interface AccountFormFlowProps {
   existing?: AccountRow | undefined;
   onClose: () => void;
   onSaved: (account: AccountRow) => void;
+  /**
+   * #129 — solo dentro de la ventana de `Modal` en desktop: el click afuera
+   * no cierra si ya se tocó algún campo del formulario. Esc y la X siempre
+   * cierran (el formulario es corto de rehacer: sin toast de deshacer).
+   */
+  dismissRef?: ModalDismissRef | undefined;
 }
 
 /** E3 — crear/editar cuenta. Bloque E, Fase 8. */
-export function AccountFormFlow({ householdId, userId, existing, onClose, onSaved }: AccountFormFlowProps) {
+export function AccountFormFlow({ householdId, userId, existing, onClose, onSaved, dismissRef }: AccountFormFlowProps) {
   const t = useTranslations();
+  const inWindow = useModalWindow();
   const locale = useLocale() as Locale;
   const KIND_OPTIONS: Array<{ id: AccountKind; label: string; description: string; icon: IconName }> = [
     { id: "cash", label: t(ACCOUNT_KIND_MESSAGE_KEY.cash), description: t("accounts.form.kindDescription.cash"), icon: KIND_ICON.cash },
@@ -135,6 +143,17 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
   const [joinGroupId, setJoinGroupId] = useState<string | null>(existing?.accountGroupId ?? null);
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const [createNewGroup, setCreateNewGroup] = useState(false);
+
+  // #129 — "¿se tocó algo?": firma de los campos del formulario contra la del
+  // primer render. `kind` queda afuera: elegirlo es lo que lleva al paso de
+  // detalles, no un dato tipeado.
+  const formSignature = JSON.stringify([name, countryCode, currencyCode, color, openingExpr, includeInNetWorth, visibility, statementDay, dueDay, creditLimitExpr, interestRate, termMonths, joinGroupId, createNewGroup]);
+  const [initialSignature] = useState(formSignature);
+  const touched = step === "details" && formSignature !== initialSignature;
+  useEffect(() => {
+    if (!dismissRef) return;
+    dismissRef.current = (source) => (source === "backdrop" && touched ? "block" : "close");
+  }, [dismissRef, touched]);
   const joinedGroup = joinGroupId ? (creditCardGroups.find((g) => g.id === joinGroupId) ?? null) : null;
   // Un grupo solo aparece como destino a UNIRSE si tiene otro miembro vivo
   // que no sea esta cuenta — el propio (re-seleccionarlo es un no-op
@@ -280,26 +299,31 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
 
   return (
     <ScreenShell style={{ padding: "16px var(--screen-padding) calc(var(--screen-padding) + env(safe-area-inset-bottom))", gap: 20 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <IconButton
-          icon={step === "details" && !existing ? "chevron-left" : "close"}
-          ariaLabel={step === "details" && !existing ? t("accounts.form.back") : t("accounts.form.close")}
-          onClick={() => (step === "details" && !existing ? setStep("kind") : onClose())}
-          style={{ margin: -11 }}
-        />
-        <span className="t-label" style={{ color: "var(--text-secondary)" }}>
-          {existing ? t("accounts.form.editTitle") : t("accounts.form.newTitle")}
-        </span>
-      </div>
+      {/* En la ventana de desktop la X y el título son los de `Modal`: acá solo queda el "volver" del paso de detalles. */}
+      {!inWindow || (step === "details" && !existing) ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <IconButton
+            icon={step === "details" && !existing ? "chevron-left" : "close"}
+            ariaLabel={step === "details" && !existing ? t("accounts.form.back") : t("accounts.form.close")}
+            onClick={() => (step === "details" && !existing ? setStep("kind") : onClose())}
+            style={{ margin: -11 }}
+          />
+          {inWindow ? null : (
+            <span className="t-label" style={{ color: "var(--text-secondary)" }}>
+              {existing ? t("accounts.form.editTitle") : t("accounts.form.newTitle")}
+            </span>
+          )}
+        </div>
+      ) : null}
 
       {step === "kind" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: "auto" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: inWindow ? "visible" : "auto" }}>
           {KIND_OPTIONS.map((k) => (
             <OptionCard key={k.id} title={k.label} description={k.description} icon={k.icon} selected={kind === k.id} onClick={() => { setKind(k.id); setStep("details"); }} />
           ))}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20, overflowY: "auto", paddingBottom: 24 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, overflowY: inWindow ? "visible" : "auto", paddingBottom: 24, ...(inWindow ? { flex: 1 } : null) }}>
           <button type="button" onClick={() => setStep("kind")} style={{ alignSelf: "flex-start", background: "none", border: 0, padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
             <span
               style={{
@@ -504,7 +528,7 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
             ) : null}
           </div>
 
-          <div style={{ marginTop: "auto" }}>
+          <div style={{ marginTop: "auto", ...(inWindow ? { position: "sticky", bottom: 0, background: "var(--page)", paddingBottom: 20 } : null) }}>
             <Button disabled={!canSave || saving} onClick={handleSave}>
               {existing ? t("accounts.form.saveChanges") : t("accounts.form.createAccount")}
             </Button>

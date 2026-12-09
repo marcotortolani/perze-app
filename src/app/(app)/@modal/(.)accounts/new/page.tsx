@@ -1,7 +1,10 @@
 "use client";
 
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Modal, useModalClose } from "@/components/modal";
+import { useTranslations } from "next-intl";
+import { Modal, useModalClose, type ModalDismissHandler, type ModalDismissRef } from "@/components/modal";
+import { Skeleton } from "@/design-system";
 import { AccountFormFlow } from "@/features/accounts/AccountFormFlow";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
@@ -22,6 +25,8 @@ import type { AccountRow } from "@/lib/db/schema";
  */
 export default function InterceptedNewAccountPage() {
   const router = useRouter();
+  const t = useTranslations();
+  const dismissRef = useRef<ModalDismissHandler>(() => "close");
   const { data: household } = useCurrentHousehold();
   // `useEffectiveUserId`: con el hook crudo, `userId` queda en `null` para
   // siempre en modo demo (nunca hay sesión de Supabase) y el `return null`
@@ -29,11 +34,22 @@ export default function InterceptedNewAccountPage() {
   const userId = useEffectiveUserId();
   const invalidateAccounts = useInvalidateAccounts(household?.id);
 
-  if (!household || !userId) return null;
+  // La ventana abre ya con su alto final; mientras carga el hogar, un esqueleto en vez de nada.
+  if (!household || !userId) {
+    return (
+      <Modal height="fixed" title={t("accounts.form.newTitle")}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "16px var(--screen-padding)" }} role="status" aria-label={t("common.loading")}>
+          <Skeleton height={84} radius={16} />
+          <Skeleton height={84} radius={16} />
+          <Skeleton height={84} radius={16} />
+        </div>
+      </Modal>
+    );
+  }
 
   return (
-    <Modal>
-      <InterceptedNewAccountInner householdId={household.id} userId={userId} onSaved={(account) => {
+    <Modal height="fixed" title={t("accounts.form.newTitle")} onDismiss={(source) => dismissRef.current(source)}>
+      <InterceptedNewAccountInner dismissRef={dismissRef} householdId={household.id} userId={userId} onSaved={(account) => {
         invalidateAccounts();
         router.replace(`/accounts?account=${account.id}`);
       }} />
@@ -46,11 +62,13 @@ function InterceptedNewAccountInner({
   householdId,
   userId,
   onSaved,
+  dismissRef,
 }: {
   householdId: string;
   userId: string;
   onSaved: (account: AccountRow) => void;
+  dismissRef: ModalDismissRef;
 }) {
   const closeModal = useModalClose();
-  return <AccountFormFlow householdId={householdId} userId={userId} onClose={closeModal} onSaved={onSaved} />;
+  return <AccountFormFlow householdId={householdId} userId={userId} onClose={closeModal} onSaved={onSaved} dismissRef={dismissRef} />;
 }

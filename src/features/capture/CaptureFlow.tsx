@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
-import { Button, IconButton } from "@/design-system";
+import { Button, IconButton, Skeleton } from "@/design-system";
 import { numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
 import { MorphButton, useHaptics } from "@/components/motion";
+import { useModalWindow, type ModalDismissRef } from "@/components/modal";
 import { ScreenShell } from "@/components/screen-shell";
+import { showUndoToast } from "@/lib/undo-toast";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories, useInvalidateCategories } from "@/hooks/use-categories";
@@ -24,6 +26,8 @@ import { CaptureDraftProvider, useCaptureDraftStore, useCaptureDraftStoreApi, ty
 import { useCaptureRecencyStore } from "@/stores/capture-recency-store";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { draftFromSearchParams, isPreloadedDraft } from "./draft-from-search-params";
+import { captureDismissPolicy } from "./capture-dismiss";
+import { clearDiscardedDraft, peekDiscardedDraft, stashDiscardedDraft } from "./discarded-draft";
 import { AccountPickerSheet } from "./AccountPickerSheet";
 import { CurrencyPickerSheet } from "./CurrencyPickerSheet";
 import { AmountStep, amountToExpression } from "./AmountStep";
@@ -62,6 +66,12 @@ export type CaptureCloseResult = { saved: true; kind: CaptureKind } | { saved: f
 
 export interface CaptureFlowProps {
   onClose?: ((result: CaptureCloseResult) => void) | undefined;
+  /**
+   * #129 — solo dentro de la ventana de `Modal` en desktop. El flujo
+   * reemplaza `.current` por la política de cierre de la captura: el click
+   * afuera nunca cierra; Esc o la X descartan el borrador con "Deshacer".
+   */
+  dismissRef?: ModalDismissRef | undefined;
 }
 
 /**
@@ -78,19 +88,28 @@ export interface CaptureFlowProps {
  * draft — nunca escrito encima de un store ya montado (ver el comentario
  * de `CaptureDraftProvider`).
  */
-export function CaptureFlow({ onClose }: CaptureFlowProps) {
+export function CaptureFlow({ onClose, dismissRef }: CaptureFlowProps) {
   const searchParams = useSearchParams();
-  const [initialDraft] = useState(() => draftFromSearchParams(searchParams));
-  const preloaded = isPreloadedDraft(initialDraft);
+  // "Deshacer" del toast de descarte reabre la captura con el borrador
+  // restaurado (`discarded-draft.ts`); si no hay, el de siempre (URL).
+  const [restored] = useState(() => peekDiscardedDraft());
+  const [initialDraft] = useState(() => restored ?? draftFromSearchParams(searchParams));
+  // Un borrador restaurado trae cuenta y destino ya elegidos: se trata como precargado.
+  const preloaded = restored !== null || isPreloadedDraft(initialDraft);
+  useEffect(() => {
+    clearDiscardedDraft();
+  }, []);
   return (
     <CaptureDraftProvider initial={initialDraft}>
-      <CaptureFlowInner onClose={onClose} preloaded={preloaded} />
+      <CaptureFlowInner onClose={onClose} dismissRef={dismissRef} preloaded={preloaded} />
     </CaptureDraftProvider>
   );
 }
 
-function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded: boolean }) {
+function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps & { preloaded: boolean }) {
   const t = useTranslations();
+  const router = useRouter();
+  const inWindow = useModalWindow();
   const locale = useLocale() as Locale;
   const { data: household } = useCurrentHousehold();
   // `useEffectiveUserId` y no `useCurrentUserId`: el gate de más abajo
@@ -466,6 +485,26 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
     return true;
   };
 
+  // Estado del borrador al abrir, para saber si se tocó algo (`isDraftDirty`).
+  const [initialSnapshot] = useState(() => draftStoreApi.getState().draft);
+  useEffect(() => {
+    if (!dismissRef) return;
+    dismissRef.current = (source) => {
+      const state = draftStoreApi.getState();
+      return captureDismissPolicy(source, state.parked ?? state.draft, initialSnapshot, (discarded) =>
+        showUndoToast(
+          t("capture.draftDiscarded"),
+          t("capture.undo"),
+          async () => {
+            stashDiscardedDraft(discarded);
+            router.push("/add");
+          },
+          t("common.undoFailed")
+        )
+      );
+    };
+  }, [dismissRef, draftStoreApi, initialSnapshot, router, t]);
+
   const handleCancel = () => {
     if (step === "category") {
       setStep("amount");
@@ -483,9 +522,17 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
   if (!household || !userId) {
     return (
       <ScreenShell style={{ alignItems: "center", justifyContent: "center" }}>
-        <p className="t-body" style={{ color: "var(--text-secondary)" }}>
-          {t("common.loading")}
-        </p>
+        {inWindow ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, width: "100%", padding: "16px var(--screen-padding)" }} role="status" aria-label={t("common.loading")}>
+            <Skeleton height={56} radius={16} />
+            <Skeleton height={120} radius={16} />
+            <Skeleton height={320} radius={16} />
+          </div>
+        ) : (
+          <p className="t-body" style={{ color: "var(--text-secondary)" }}>
+            {t("common.loading")}
+          </p>
+        )}
       </ScreenShell>
     );
   }
@@ -546,19 +593,27 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
       style={{ padding: "16px var(--screen-padding) calc(var(--screen-padding) + env(safe-area-inset-bottom))", gap: 16 }}
       onClick={(e) => e.stopPropagation()}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <IconButton
-          icon={step === "category" || parked ? "chevron-left" : "close"}
-          ariaLabel={step === "category" ? t("capture.back") : parked ? t("capture.funds.backToExpense") : t("capture.close")}
-          onClick={handleCancel}
-          style={{ margin: -11 }}
-        />
-        {draft.burstMode ? (
-          <span className="t-label" style={{ color: "var(--text-secondary)" }}>
-            {t("capture.burstCount", { count: draft.burstCount })}
-          </span>
-        ) : null}
-      </div>
+      {/* En la ventana de desktop la X es la de `Modal`: acá queda solo el
+          "volver" interno (categorías / gasto estacionado) y el contador de ráfaga. */}
+      {!inWindow || step === "category" || parked || draft.burstMode ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          {!inWindow || step === "category" || parked ? (
+            <IconButton
+              icon={step === "category" || parked ? "chevron-left" : "close"}
+              ariaLabel={step === "category" ? t("capture.back") : parked ? t("capture.funds.backToExpense") : t("capture.close")}
+              onClick={handleCancel}
+              style={{ margin: -11 }}
+            />
+          ) : (
+            <span />
+          )}
+          {draft.burstMode ? (
+            <span className="t-label" style={{ color: "var(--text-secondary)" }}>
+              {t("capture.burstCount", { count: draft.burstCount })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       {step === "amount" ? (
         <AmountStep
@@ -624,7 +679,7 @@ function CaptureFlowInner({ onClose, preloaded }: CaptureFlowProps & { preloaded
               if (!(await commitCategory(category))) setStep("amount");
             }}
           />
-          <div style={{ marginTop: "auto" }}>{categoryConfirmButton}</div>
+          <div style={{ marginTop: "auto", ...(inWindow ? { position: "sticky", bottom: 0, background: "var(--page)", paddingBottom: 20 } : null) }}>{categoryConfirmButton}</div>
         </>
       )}
 

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as m from "motion/react-m";
 import { useLocale, useTranslations } from "next-intl";
+import { useModalWindow } from "@/components/modal";
 import { AmountScrubber, Button, Chip, FxEditor, Icon, IconButton, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression, firstOperand, formatKeypadExpressionPreview, hasKeypadOperator } from "@/lib/money/keypad";
@@ -162,6 +163,10 @@ export function AmountStep({
   footerButton,
 }: AmountStepProps) {
   const t = useTranslations();
+  // #129 — en la ventana de desktop la zona de arriba scrollea y el keypad +
+  // botón quedan fijos al pie (`sticky` dentro del cuerpo con scroll de la
+  // ventana), con 440 px como máximo: a 520 las teclas se estiran de más.
+  const inWindow = useModalWindow();
   // Enter = tocar el botón de Siguiente/Guardar: un solo camino (el mismo
   // `MorphButton` con su animación). `click()` sobre un botón deshabilitado
   // no dispara nada, así que "solo si está habilitado" sale gratis.
@@ -618,7 +623,15 @@ export function AmountStep({
       </div>
       )}
 
-      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+      <div
+        style={{
+          marginTop: "auto",
+          display: "flex",
+          flexDirection: "column",
+          gap: 8,
+          ...(inWindow ? { position: "sticky", bottom: 0, width: "100%", maxWidth: 440, alignSelf: "center", background: "var(--page)", paddingBottom: 20 } : null),
+        }}
+      >
         <Keypad onKey={onAmountKey} onSubmit={submitFromKeyboard} onClear={() => onAmountKey("clear")} announceValue={formatAmount(hero, { showSign: false })} />
         {/* "=" + el botón de Siguiente/Guardar comparten fila para ahorrar
             el alto de una fila entera de keypad. 1:3 en reposo, 2:2
