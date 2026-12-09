@@ -917,7 +917,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         </div>
 
       {selection && selection.size > 0 ? (
-        <div style={{ position: "sticky", bottom: 0, display: "flex", gap: 12, padding: "12px 0", background: "var(--page)" }}>
+        <div className="chrome-follow-bottom" style={{ position: "sticky", bottom: 0, display: "flex", gap: 12, padding: "12px 0", background: "var(--page)" }}>
           <Button variant="danger" fullWidth={false} onClick={handleBulkDelete} style={{ flex: 1 }}>
             {t("transactions.list.deleteCount", { count: selection.size })}
           </Button>

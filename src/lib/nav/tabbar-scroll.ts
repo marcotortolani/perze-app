@@ -1,41 +1,38 @@
 import type { MotionIntensity } from "@/stores/motion-store";
 
 /**
- * Lógica pura (sin DOM ni React) de "el tab bar mobile se oculta al bajar y
- * vuelve al subir" (#112). Vive aparte del hook para poder testear la
- * histéresis y, sobre todo, la anti-oscilación sin un navegador.
+ * Lógica pura (sin DOM ni React) de "las barras mobile (tab bar y header) se
+ * ocultan al bajar y vuelven al subir" (#112, #115, #120). Vive aparte del hook
+ * para poder testear la histéresis sin un navegador.
  *
- * El riesgo central: ocultar/mostrar la barra cambia el alto del scroller, y
- * eso puede disparar otro `scroll` (el navegador recorta `scrollTop` al crecer
- * el scroller cerca del final) que se leería como un gesto nuevo. Se cubre
- * con tres defensas: bloqueo tras cada cambio, no ocultar cerca del final y
- * recorte del rebote de iOS.
+ * Desde #120 las barras van SUPERPUESTAS al contenido: ocultarlas no cambia el
+ * alto del scroller ni mueve nada, así que ya no hay oscilación por layout. Lo
+ * que queda: umbrales con histéresis (un temblor del dedo no la muestra), un
+ * bloqueo corto tras cada cambio (no reaccionar a la inercia mientras la barra
+ * está en movimiento) y el recorte del rebote de iOS.
  */
 
-/** Scroll acumulado hacia abajo que oculta la barra. */
-export const HIDE_AFTER_PX = 12;
-/** Scroll acumulado hacia arriba que la muestra (menos que al ocultar: la captura vuelve rápido). */
-export const SHOW_AFTER_PX = 8;
+/** Scroll acumulado hacia abajo que oculta las barras (#120: antes 12, se ocultaban "de un golpe"). */
+export const HIDE_AFTER_PX = 48;
+/** Scroll acumulado hacia arriba que las muestra: menos que al ocultar, pero no tan poco como para que un temblor las traiga. */
+export const SHOW_AFTER_PX = 24;
 /** Arriba de todo: dentro de esta franja la barra siempre se ve. */
 export const TOP_ZONE_PX = 64;
-/** Distancia al final que cuenta como "llegué al final". */
-export const END_EPSILON_PX = 2;
-/** Margen extra sobre la duración de la animación antes de volver a escuchar el scroll. */
-export const LOCK_MARGIN_MS = 80;
 
 export type TabBarVisibility = "visible" | "hidden";
 
-/** Duración efectiva de la animación por intensidad (ver `.tabbar-slot` en `globals.css`). */
+/** Duración efectiva de la animación por intensidad (ver `.tabbar-slot-inner` en `globals.css`). */
 const ANIMATION_MS: Record<MotionIntensity, number> = {
-  full: 240,
+  // `--duration-slow`: el techo de 320 ms de CLAUDE.md.
+  full: 320,
   reduced: 120,
   // Fundido de 100 ms, sin desplazamiento.
   minimal: 100,
 };
 
-/** Tiempo de bloqueo tras un cambio: duración de la animación + margen. */
+/** Tiempo de bloqueo tras un cambio: lo que dura la animación (sin margen: ya no hay ajuste de layout que esperar). */
 export function tabBarLockMs(intensity: MotionIntensity): number {
-  return ANIMATION_MS[intensity] + LOCK_MARGIN_MS;
+  return ANIMATION_MS[intensity];
 }
 
 export interface TabBarScrollSample {
@@ -43,7 +40,7 @@ export interface TabBarScrollSample {
   top: number;
   clientHeight: number;
   scrollHeight: number;
-  /** Alto total de la barra (con safe area): define "contenido corto" y la zona de no-ocultar al final. */
+  /** Alto que ocupan las barras (tab bar + header, con safe area): define "contenido corto". */
   tabBarHeight: number;
   /** Reloj en ms (`performance.now()`), inyectado para testear el bloqueo. */
   now: number;
@@ -106,21 +103,18 @@ export function createTabBarScrollController(): TabBarScrollController {
       const delta = previous === undefined ? 0 : top - previous;
       if (delta === 0) return null;
 
-      // Arriba de todo, al final y contenido corto mandan SIEMPRE, también durante el
-      // bloqueo: un salto único hasta el tope (sin más eventos después) no puede dejar
-      // la barra oculta ahí. No reintroduce oscilación: ocultar exige estar a más de
-      // `tabBarHeight + HIDE_AFTER_PX` del final, así que el recorte del navegador al
-      // crecer el scroller nunca cae en estas zonas.
+      // Arriba de todo y contenido corto mandan SIEMPRE, también durante el bloqueo: un
+      // salto único hasta el tope (sin más eventos después) no puede dejar la barra
+      // oculta ahí. Al final NO hay regla (#120): bajar hasta el final la deja oculta.
       const atTop = top <= TOP_ZONE_PX;
-      const atEnd = maxTop - top <= END_EPSILON_PX;
       const shortContent = maxTop < tabBarHeight * 2;
-      if (atTop || atEnd || shortContent) {
+      if (atTop || shortContent) {
         accumulated = 0;
         return state === "hidden" ? change("visible", now, lockMs) : null;
       }
 
-      // Durante el bloqueo se sigue la posición (para no leer el ajuste del
-      // navegador como un gesto) pero no se decide nada más.
+      // Durante el bloqueo se sigue la posición (para que la inercia de un gesto que
+      // ya cambió el estado no cuente como uno nuevo) pero no se decide nada más.
       if (now < lockedUntil) {
         accumulated = 0;
         return null;
@@ -130,9 +124,6 @@ export function createTabBarScrollController(): TabBarScrollController {
       accumulated = Math.sign(delta) === Math.sign(accumulated) ? accumulated + delta : delta;
 
       if (state === "visible" && accumulated >= HIDE_AFTER_PX) {
-        // Ocultar achica el final del scroller en ~tabBarHeight: cerca del final
-        // la barra volvería a mostrarse sola y oscilaría.
-        if (maxTop - top < tabBarHeight + HIDE_AFTER_PX) return null;
         return change("hidden", now, lockMs);
       }
       if (state === "hidden" && accumulated <= -SHOW_AFTER_PX) {

@@ -347,7 +347,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
           la última fila — mismo patrón que `AccountsListContent`/
           `TransactionsListContent`, obligatorio en toda pantalla listada en
           `OWN_SCROLLER_ROUTES` (ver `(app)/app-shell.tsx`). */}
-      <div ref={scrollerRefCallback} className="pb-[calc(var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right" style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
+      <div ref={scrollerRefCallback} className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right" style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
         {showBanner ? (
           <Banner
             status="warning"

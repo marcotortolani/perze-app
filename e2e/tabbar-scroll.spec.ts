@@ -48,26 +48,44 @@ async function installGuard(page: Page): Promise<string[]> {
 }
 
 const slot = (page: Page): Locator => page.locator("[data-tabbar]");
-/** #115 — el slot del header comparte estado con el del tab bar. */
+/** #115 — el slot del header comparte estado con el del tab bar (#120: ambos superpuestos, de alto fijo). */
 const headerSlot = (page: Page): Locator => page.locator("[data-header]");
 const fab = (page: Page): Locator => page.getByRole("link", { name: "Agregar" });
 
 /** El estado que publica el shell. */
 const tabBarState = (page: Page) => slot(page).getAttribute("data-tabbar");
 
-/** Header oculto de verdad: el slot colapsó a la safe area (en el e2e vale 0) y el `<header>` quedó recortado. */
+/** Header oculto de verdad: el `<header>` quedó fuera de pantalla, por detrás de la franja de safe area (en el e2e vale 0). */
 async function headerIsCollapsed(page: Page): Promise<boolean> {
-  const slotBox = await headerSlot(page).boundingBox();
   const headerBox = await page.locator("[data-header] header").boundingBox();
-  if (!slotBox || !headerBox) return false;
-  return slotBox.height <= 1 && headerBox.y + headerBox.height <= slotBox.y + slotBox.height + 1;
+  if (!headerBox) return false;
+  return headerBox.y + headerBox.height <= 1;
 }
 
 async function headerIsExpanded(page: Page): Promise<boolean> {
-  const slotBox = await headerSlot(page).boundingBox();
   const headerBox = await page.locator("[data-header] header").boundingBox();
-  if (!slotBox || !headerBox) return false;
-  return slotBox.height >= headerBox.height && headerBox.y >= slotBox.y - 1;
+  if (!headerBox) return false;
+  return headerBox.y >= -1 && headerBox.y + headerBox.height > 1;
+}
+
+/**
+ * #120 — huella del layout del scroller de la pantalla: alto visible, alto total y posición del primer hijo en
+ * coordenadas del contenido (no depende del scroll). Ocultar o mostrar las barras no puede cambiar ninguna.
+ */
+async function layoutProbe(page: Page): Promise<{ clientHeight: number; scrollHeight: number; firstOffset: number }> {
+  return page.evaluate(() => {
+    const main = document.querySelector("main");
+    if (!main) throw new Error("sin <main>");
+    const candidates = [main, ...Array.from(main.querySelectorAll<HTMLElement>("*"))].filter((el) => {
+      const overflowY = getComputedStyle(el).overflowY;
+      return (overflowY === "auto" || overflowY === "scroll") && el.scrollHeight - el.clientHeight > 80;
+    });
+    const scroller = candidates.sort((a, b) => b.scrollHeight - b.clientHeight - (a.scrollHeight - a.clientHeight))[0];
+    const first = scroller?.firstElementChild;
+    if (!scroller || !first) throw new Error("ningún scroller con recorrido");
+    const offset = first.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    return { clientHeight: scroller.clientHeight, scrollHeight: scroller.scrollHeight, firstOffset: Math.round(offset) };
+  });
 }
 
 /** Oculto de verdad: el "+" quedó fuera del viewport (el `nav` se desplaza con `transform`). */
@@ -191,18 +209,17 @@ test.describe("mobile", () => {
     await expect.poll(() => fabIsOnscreen(page)).toBe(true);
 
     await scrollDownUntilHidden(page);
-    // #115 — el header baja de estado con la barra, y su slot colapsa.
+    // #115 — el header baja de estado con la barra y se traslada fuera de pantalla.
     await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
     await expect.poll(() => headerIsCollapsed(page)).toBe(true);
 
-    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja a ~300 px (el recorrido total es ~550 px
-    // y cerca del final la barra no se oculta ni se mantiene oculta, por diseño): así "un poco" no cae ni en la zona
-    // de arriba (64 px) ni en la del final.
-    // Con poll: mientras el header termina de colapsar / las filas terminan de pintar, el recorrido máximo es menor
-    // y el scroll se recorta (se vio 203 y 266 en corridas sueltas); se reintenta hasta llegar a 300.
+    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja a ~300 px: así "un poco" no cae en la zona
+    // de arriba (64 px).
+    // Con poll: mientras las filas terminan de pintar el recorrido máximo puede ser menor y el scroll se recorta
+    // (se vio 203 y 266 en corridas sueltas); se reintenta hasta llegar a 300.
     await expect.poll(async () => scrollScreenBy(page, 300 - (await scrollScreenBy(page, 0))), { intervals: [200], timeout: 5_000 }).toBe(300);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
-    // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms).
+    // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms): a los ~24 px acumulados vuelve.
     await scrollUpUntilVisible(page, 20);
     expect(await scrollScreenBy(page, 0)).toBeGreaterThan(200);
     await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
@@ -217,6 +234,44 @@ test.describe("mobile", () => {
     expect(await scrollScreenBy(page, 0)).toBe(0);
     await expect.poll(() => fabIsOnscreen(page)).toBe(true);
     await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+
+  test("ocultar y mostrar las barras no mueve el contenido ni cambia el alto del scroller", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await page.goto("/transactions");
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
+    await expect.poll(() => scrollScreenBy(page, 0).then(() => true, () => false)).toBe(true);
+    const before = await layoutProbe(page);
+
+    await scrollDownUntilHidden(page);
+    await expect.poll(() => headerIsCollapsed(page)).toBe(true);
+    // Terminada la animación (320 ms), el layout es idéntico: nada saltó.
+    await page.waitForTimeout(450);
+    expect(await layoutProbe(page)).toEqual(before);
+
+    await scrollUpUntilVisible(page, 20);
+    await page.waitForTimeout(450);
+    expect(await layoutProbe(page)).toEqual(before);
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+
+  test("bajar hasta el final deja las barras ocultas (no reaparecen)", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await page.goto("/transactions");
+    await scrollDownUntilHidden(page);
+    await page.waitForTimeout(450);
+    await scrollScreenBy(page, 5000);
+    await page.waitForTimeout(600);
+    await scrollScreenBy(page, 5000);
+    await page.waitForTimeout(600);
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
+    await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
+    await expect.poll(() => fabIsOffscreen(page)).toBe(true);
 
     expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
   });
@@ -258,7 +313,7 @@ test.describe("mobile", () => {
     const yVisible = (await newInvoice.boundingBox())!.y;
 
     await scrollDownUntilHidden(page);
-    // El slot colapsa (animación de `height`): el botón, apoyado en el borde de <main>, baja.
+    // El botón (`chrome-follow-bottom`) baja con la barra, trasladado `--tabbar-height` (64 px).
     await expect.poll(async () => (await newInvoice.boundingBox())!.y).toBeGreaterThan(yVisible + 20);
 
     await scrollUpUntilVisible(page, 30);
@@ -301,7 +356,7 @@ test.describe("mobile", () => {
 });
 
 test.describe("mobile (salto único)", () => {
-  // Si dentro del bloqueo posterior a ocultar (~320 ms) el scroll llega arriba de todo en un salto único (sin más
+  // Si dentro del bloqueo posterior a ocultar (320 ms) el scroll llega arriba de todo en un salto único (sin más
   // eventos después), la barra tiene que volver igual: arriba de todo manda también durante el bloqueo.
   test("subir hasta arriba de todo dentro del bloqueo de 320 ms deja la barra visible", async ({ page }) => {
     const hits = await installGuard(page);
