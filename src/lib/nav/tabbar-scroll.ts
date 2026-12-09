@@ -73,6 +73,7 @@ export function createTabBarScrollController(): TabBarScrollController {
   let accumulated = 0;
   let lockedUntil = 0;
   let lastTops = new WeakMap<object, number>();
+  let lastScrollHeights = new WeakMap<object, number>();
 
   function change(next: TabBarVisibility, now: number, lockMs: number): TabBarVisibility {
     state = next;
@@ -92,6 +93,8 @@ export function createTabBarScrollController(): TabBarScrollController {
       const top = clamp(rawTop, 0, maxTop);
       const previous = lastTops.get(source);
       lastTops.set(source, top);
+      const previousHeight = lastScrollHeights.get(source);
+      lastScrollHeights.set(source, scrollHeight);
 
       if (frozen) {
         accumulated = 0;
@@ -111,6 +114,14 @@ export function createTabBarScrollController(): TabBarScrollController {
       if (atTop || shortContent) {
         accumulated = 0;
         return state === "hidden" ? change("visible", now, lockMs) : null;
+      }
+
+      // Un recorte por contenido que se achica (el virtualizador mide filas más bajas que su estimación y el
+      // navegador baja `scrollTop` al nuevo máximo) no es un gesto hacia arriba: sin esto, bajar hasta el final de
+      // /transactions volvía a mostrar las barras (#120).
+      if (delta < 0 && previousHeight !== undefined && scrollHeight < previousHeight) {
+        accumulated = 0;
+        return null;
       }
 
       // Durante el bloqueo se sigue la posición (para que la inercia de un gesto que
@@ -142,6 +153,7 @@ export function createTabBarScrollController(): TabBarScrollController {
       accumulated = 0;
       lockedUntil = 0;
       lastTops = new WeakMap();
+      lastScrollHeights = new WeakMap();
     },
   };
 }
