@@ -99,7 +99,8 @@ export default function HomePage() {
           status="error"
           message={stuckCount > 0 ? t("conflictsPage.homeBannerStuck", { count: conflictCount + stuckCount }) : t("conflictsPage.homeBanner", { count: conflictCount })}
           action={{ label: t("conflictsPage.homeBannerAction"), onClick: () => router.push("/more/sync") }}
-          style={{ marginLeft: "calc(-1 * var(--screen-padding))", marginRight: "calc(-1 * var(--screen-padding) - 8px)", borderRadius: 0 }}
+          // paddingRight +8px: el margen derecho de más arriba sangra 8px de más y la acción "Revisar" quedaba cortada (también en el banner de conflictos original).
+          style={{ marginLeft: "calc(-1 * var(--screen-padding))", marginRight: "calc(-1 * var(--screen-padding) - 8px)", paddingRight: "calc(var(--screen-padding) + 8px)", borderRadius: 0 }}
         />
       </AnimatedBanner>
       {/* Recurrentes manuales (auto_post=false) vencidos o que vencen hoy —

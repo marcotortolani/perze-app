@@ -204,7 +204,9 @@ export default function MorePage() {
                 value={
                   syncIssueCount > 0 ? (
                     <StatusBadge status="critical">
-                      {stuckCount > 0 ? t("conflictsPage.badgeCountStuck", { count: syncIssueCount }) : t("conflictsPage.badgeCount", { count: conflicts.length })}
+                      {/* Solo el número a la vista: el texto completo no entra en 375 px y recortaba el título de la fila. */}
+                      <span aria-hidden="true">{syncIssueCount}</span>
+                      <span className="sr-only">{stuckCount > 0 ? t("conflictsPage.badgeCountStuck", { count: syncIssueCount }) : t("conflictsPage.badgeCount", { count: conflicts.length })}</span>
                     </StatusBadge>
                   ) : undefined
                 }
