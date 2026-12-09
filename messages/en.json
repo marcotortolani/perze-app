@@ -487,7 +487,8 @@
    "summary": {
     "all": "All",
     "accountsCount": "{count, plural, one {# account} other {# accounts}}",
-    "categoriesCount": "{count, plural, one {# category} other {# categories}}"
+    "categoriesCount": "{count, plural, one {# category} other {# categories}}",
+    "selectedCount": "{count, plural, one {# selected} other {# selected}}"
    },
    "allOfGroup": "All",
    "recurring": "Recurring"
