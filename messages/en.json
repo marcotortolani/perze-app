@@ -592,9 +592,29 @@
    "dayCount": "{count, plural, one {# transaction} other {# transactions}}"
   },
   "history": {
-   "year": "Year",
-   "chooseYear": "Choose year",
-   "empty": "No transactions saved yet."
+   "empty": "No transactions saved yet.",
+   "viewBalance": "Balance",
+   "viewIncome": "Income",
+   "viewExpense": "Expenses",
+   "windowLabel": "{from} – {to}",
+   "prevWindow": "Show the previous 12 periods",
+   "nextWindow": "Show the next 12 periods",
+   "inProgress": "{period}: period in progress",
+   "currentTag": "in progress",
+   "needsHistory": "{days, plural, one {# more day} other {# more days}} until the chart appears",
+   "needsHistoryBody": "The chart needs {min} days of transactions. You have {days} of {min}. The periods below still work.",
+   "fixedExpense": "Expenses · filtered by Expense",
+   "fixedIncome": "Income · filtered by Income",
+   "structuralOnly": "Transfers and adjustments don't count as income or expenses.",
+   "tableMonth": "Month",
+   "tablePeriod": "Period",
+   "periods": "Periods",
+   "emptyFiltered": "No transactions match these filters in these 12 periods. Remove one to see more.",
+   "clearFilters": "Clear filters",
+   "removeFilter": "Remove filter {name}",
+   "noMovements": "no transactions",
+   "loadError": "Couldn't load the history.",
+   "loadErrorNext": "Your transactions are still saved on this device."
   },
   "detail": {
    "selectPrompt": "Pick a transaction from the list to see its detail here.",

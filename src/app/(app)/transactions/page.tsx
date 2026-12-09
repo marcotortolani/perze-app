@@ -159,8 +159,26 @@ export default function MovementsPage() {
     />
   ) : null;
 
+  // `?payee=` no vive en `filters`: quitarlo es borrar el param, conservando los demás (mismo criterio que el resto de la URL).
+  const clearPayee = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("payee");
+    const query = next.toString();
+    router.push(query ? `/transactions?${query}` : "/transactions", { scroll: false });
+  };
+
   const historyPanel = historyView.open ? (
-    <TransactionsHistoryPanel selectedMonth={historyView.selectedMonth} onSelectMonth={historyView.selectMonth} />
+    <TransactionsHistoryPanel
+      selectedPeriod={historyView.selectedPeriod}
+      periodStartDay={historyView.periodStartDay}
+      view={historyView.view}
+      onViewChange={historyView.setView}
+      onSelectPeriod={historyView.selectPeriod}
+      filters={filters}
+      onFiltersChange={setFilters}
+      payeeId={payeeIdParam}
+      onClearPayee={clearPayee}
+    />
   ) : null;
 
   // Calendario e historial se pelean la misma columna que el detalle — y

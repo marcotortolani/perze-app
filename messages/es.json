@@ -592,9 +592,29 @@
    "dayCount": "{count, plural, one {# movimiento} other {# movimientos}}"
   },
   "history": {
-   "year": "Año",
-   "chooseYear": "Elegir año",
-   "empty": "Todavía no hay movimientos guardados."
+   "empty": "Todavía no hay movimientos guardados.",
+   "viewBalance": "Balance",
+   "viewIncome": "Ingresos",
+   "viewExpense": "Egresos",
+   "windowLabel": "{from} – {to}",
+   "prevWindow": "Ver los 12 períodos anteriores",
+   "nextWindow": "Ver los 12 períodos siguientes",
+   "inProgress": "{period}: período en curso",
+   "currentTag": "en curso",
+   "needsHistory": "Faltan {days, plural, one {# día} other {# días}} para ver el gráfico",
+   "needsHistoryBody": "El gráfico necesita {min} días de movimientos. Llevás {days} de {min}. Mientras tanto, los períodos de abajo funcionan igual.",
+   "fixedExpense": "Egresos · filtrado por Gasto",
+   "fixedIncome": "Ingresos · filtrado por Ingreso",
+   "structuralOnly": "Las transferencias y ajustes no suman a ingresos ni egresos.",
+   "tableMonth": "Mes",
+   "tablePeriod": "Período",
+   "periods": "Períodos",
+   "emptyFiltered": "Con estos filtros no hay movimientos en estos 12 períodos. Quitá alguno para ver más.",
+   "clearFilters": "Quitar filtros",
+   "removeFilter": "Quitar filtro {name}",
+   "noMovements": "sin movimientos",
+   "loadError": "No pudimos cargar el historial.",
+   "loadErrorNext": "Tus movimientos siguen guardados en este dispositivo."
   },
   "detail": {
    "selectPrompt": "Elegí un movimiento de la lista para ver el detalle acá.",
