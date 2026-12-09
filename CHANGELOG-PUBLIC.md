@@ -46,6 +46,12 @@ inventes de memoria.
 
 - Cuando cobrás una factura, ahora se ve como un solo movimiento por el total en tu cuenta, en Movimientos, en el inicio y en la búsqueda. Al abrirlo ves el desglose: tu parte, el impuesto y lo del socio.
 
+## 0.58.30 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En el celular, la barra de abajo se esconde cuando bajás por una lista y vuelve en cuanto subís un poco, para que veas más pantalla.
+
 ## 0.58.29 — 9 de diciembre de 2026
 
 ### Arreglado

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -20,6 +20,10 @@ import { useScopeStore } from "@/stores/scope-store";
 import { usePendingMutations } from "@/lib/offline";
 import { usePullIndicator } from "@/lib/offline/use-pull-indicator";
 import { useOnlineStatus } from "@/hooks/use-online-status";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { useTabBarScrollHide } from "@/hooks/use-tabbar-scroll-hide";
+import { useMotionIntensity } from "@/components/motion/use-motion-intensity";
+import { tabBarLockMs } from "@/lib/nav/tabbar-scroll";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useRemoteHouseholdMembers } from "@/hooks/use-remote-household-members";
@@ -67,7 +71,8 @@ const SCOPE_AWARE_ROUTES = new Set([
 
 /**
  * Shell de la app: header de 56px + contenido + tab bar de 64px con el
- * FAB central. Tres slots fijos, uno elegido por el usuario (K3, default
+ * FAB central. En mobile el tab bar se oculta al scrollear hacia abajo y
+ * vuelve al subir (#112); el "+" va con él. Tres slots fijos, uno elegido por el usuario (K3, default
  * Análisis) — `docs/02-design-system.md` § 8. La navegación nunca se
  * reconfigura sola.
  *
@@ -105,6 +110,25 @@ export function AppShell({
     setLastPathname(pathname);
     if (!pathname.startsWith("/more")) setPreviousNonMoreRoute(pathname);
   }
+  // #112 — el slot del tab bar se colapsa con el scroll (solo mobile). `resetKey`
+  // lo devuelve a visible al cambiar de ruta.
+  const columnRef = useRef<HTMLDivElement>(null);
+  const tabBarInnerRef = useRef<HTMLDivElement>(null);
+  const isDesktop = useIsDesktop();
+  const motionIntensity = useMotionIntensity();
+  const measureTabBar = useCallback(
+    () => tabBarInnerRef.current?.offsetHeight ?? 0,
+    [],
+  );
+  const { hidden: tabBarHidden, reveal: revealTabBar } = useTabBarScrollHide(
+    columnRef,
+    {
+      enabled: !isDesktop,
+      lockMs: tabBarLockMs(motionIntensity),
+      resetKey: pathname,
+      measureTabBar,
+    },
+  );
   const fourthTab = useNavStore((s) => s.fourthTab);
   const scope = useScopeStore((s) => s.scope);
   const setScope = useScopeStore((s) => s.setScope);
@@ -381,7 +405,7 @@ export function AppShell({
         signOutLabel={t("morePage.signOut")}
         className="hidden lg:flex"
       />
-      <div className="app-shell-column">
+      <div className="app-shell-column" ref={columnRef}>
         {/* Único header de toda la app: siempre presente, mismo `maxWidth`
             fijo que `<main>` de abajo, en cualquier ruta — el ancho de
             lectura de una página puntual es cosa de esa página (ver
@@ -434,8 +458,18 @@ export function AppShell({
             </PageHeaderContext.Provider>
           </div>
         </main>
-        <div className="lg:hidden" style={{ flexShrink: 0 }}>
-          <TabBar tabs={tabs} active={activeTab} onChange={handleTabChange} />
+        {/* Sin `inert`/`aria-hidden` al ocultarse: el lector de pantalla y el Tab
+            del teclado siguen llegando a la barra, y `onFocus` (burbujea como
+            `focusin`) la muestra. */}
+        <div
+          className="tabbar-slot shrink-0 lg:hidden"
+          data-tabbar={tabBarHidden ? "hidden" : "visible"}
+          data-motion={motionIntensity}
+          onFocus={revealTabBar}
+        >
+          <div className="tabbar-slot-inner" ref={tabBarInnerRef}>
+            <TabBar tabs={tabs} active={activeTab} onChange={handleTabChange} />
+          </div>
         </div>
       </div>
       {modal}

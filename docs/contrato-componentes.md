@@ -541,6 +541,7 @@ ficha de ese componente en § 2/§ 2.5, no acá dos veces.
 18. **ComparisonBars** — hecho, ficha en § 4.1.
 19. **MirrorBanner** — hecho, ficha en § 4.1.
 20. **TabBar** — hecho (CON-13, § 2 `TabBar`).
+    - Ocultar el tab bar con el scroll en mobile (#112) vive en el shell (`(app)/app-shell.tsx`, hook `use-tabbar-scroll-hide.ts`, utilities `tabbar-slot` en `globals.css`), **no en el componente**: `TabBar` no cambió y no tiene props de visibilidad. Reglas en `02-design-system.md` § 8.
 21. **TransactionRow** — hecho (CON-14, § 2 `TransactionRow`).
 22. **AccountRow / RateRow / GroupCard / ResultGroup / ResolutionChain** — hecho (LIB-16). Solo `ResultGroup` era genuinamente "header de caption + hijos" — se renombró a `SectionGroup` (§ 2). Los otros cuatro, ya escritos, resultaron ser composiciones distintas entre sí y quedan separados — ver la nota completa en la ficha de `SectionGroup`.
 23. **AccountCarousel** — hecho (CON-15, § 2 `AccountCarousel`).

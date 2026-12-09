@@ -23,6 +23,19 @@ Opción A (solo presentación): sin cambios de esquema, RLS, migraciones, outbox
 - i18n es/en/pt: `transactions.collection.*`. Docs: `01-arquitectura-datos.md` § 2.10.
 - **Tests:** `invoice-collection-rows.test.ts` (agrupación, pata faltante/duplicada, needs_fx, sync por pata, filtros parciales, orden, monedas), `filter-predicate.test.ts`, gate C16.
 
+## [0.58.30] — 2026-12-09
+
+### En mobile, el tab bar se oculta al bajar y vuelve al subir (#112)
+
+Sin cambios de esquema, RLS ni dependencias. `TabBar.tsx` no cambia; desktop (≥ 1024 px) tampoco.
+
+- **Mecanismo:** el tab bar sigue en el flujo, dentro de un slot (`.tabbar-slot` en `globals.css`) cuyo alto pasa de `--tabbar-total-height` a `--safe-bottom`; el `<nav>` se desplaza con `transform`. `<main>` crece solo, así que lo apoyado en su borde inferior (botón "Nueva factura", barra de selección de `/transactions`) baja con la misma curva sin tocar pantallas, y ningún botón queda bajo el indicador de inicio. Se descartó el overlay con `--tabbar-offset` (tocaba ~10 pantallas); queda como plan B si la medición de rendimiento falla.
+- **`lib/nav/tabbar-scroll.ts` (pura, con tests):** oculta tras 12 px acumulados hacia abajo, muestra tras 8 hacia arriba (histéresis: el acumulador se reinicia al cambiar de dirección). Siempre visible en los primeros 64 px, al final (≤ 2 px) y en contenido corto (rango scrolleable < 2 × alto de la barra). Anti-oscilación (ocultar achica el scroller y puede disparar otro `scroll`): bloqueo de duración + 80 ms tras cada cambio que solo re-basa la posición, no se oculta en los últimos 64 + 12 px, y `scrollTop` se recorta a `[0, máx]` (rebote de iOS). Excepción: arriba de todo, al final y contenido corto mandan también durante el bloqueo (un salto único hasta el tope, sin más eventos, dejaba la barra oculta arriba; hallazgo de los e2e). No reintroduce oscilación: ocultar exige estar a más de 76 px del final. Posición previa por scroller (`WeakMap`); un scroller horizontal (carrusel) no mueve la barra.
+- **`hooks/use-tabbar-scroll-hide.ts`:** un listener `scroll` en captura y `passive` sobre la columna del shell; una lectura por frame (rAF) y `setState` solo si hay cambio. Ignora `[role="dialog"]` y todo fuera de `<main>`. Con un campo editable enfocado la barra queda quieta. Vuelve a visible al cambiar de ruta (ajuste de estado en render) y cuando el foco entra al slot; sin `inert` ni `aria-hidden`.
+- **Motion:** 240 ms `--ease-out-expo` (sin spring: un overshoot en `height` haría temblar el contenido). Reducida y `prefers-reduced-motion`: 120 ms. Mínima: sin desplazamiento, fundido de 100 ms y `pointer-events: none` mientras está oculta. El "+" se oculta con la barra.
+- **Tests:** 19 de la lógica pura (umbrales, zigzag, zona superior, final, contenido corto, rebote, bloqueo y re-base, scrollers por separado) y 9 del hook con scroll simulado (happy-dom). Docs: `02-design-system.md` § 8 y nota en `contrato-componentes.md`.
+- Pendiente de verificar a mano: rebote de iOS/PWA, fluidez de la animación de `height` en `/transactions` (virtualizador) y safe area.
+
 ---
 
 ## [0.58.29] — 2026-12-09

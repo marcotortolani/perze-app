@@ -415,6 +415,8 @@ Tab bar (5 slots, el central es el FAB)
 - **Cuarto slot** — configurable por el usuario (ver abajo). Default: **Análisis**
 - **Más** — índice de secciones, nunca un menú hamburguesa
 
+**Tab bar mobile (< 1024 px): se oculta con el scroll** (#112). Baja más de 12 px acumulados → se oculta; sube más de 8 → vuelve. El "+" central va con la barra. El slot se colapsa en el flujo (a `--safe-bottom`), así que lo que se apoya sobre la barra (el botón "Nueva factura", la barra de selección) baja solo con ella. Siempre visible: en los primeros 64 px, al llegar al final, en contenido corto (rango scrolleable < 2 × alto de la barra), al cambiar de ruta y cuando el foco del teclado entra a la barra. Con un campo de texto enfocado (teclado abierto) queda quieta. No usa `inert` ni `aria-hidden`. Motion: 240 ms `--ease-out-expo`; Reducida 120 ms; Mínima, solo un fundido de 100 ms sin desplazamiento (§ 5.4). Desktop (≥ 1024 px) no cambia.
+
 Los módulos apagados no aparecen en ningún lado, y su código no llega al bundle.
 
 ### El cuarto slot lo elige el usuario
