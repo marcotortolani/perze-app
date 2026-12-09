@@ -12,7 +12,7 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
     // #093 — la parte pura del helper de auth de las Edge Functions (sin Deno).
-    include: ["src/**/*.test.{ts,tsx}", "supabase/functions/_shared/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "eslint-rules/**/*.test.ts", "supabase/functions/_shared/**/*.test.ts"],
   },
   resolve: {
     alias: {

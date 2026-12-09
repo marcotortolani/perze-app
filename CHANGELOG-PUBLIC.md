@@ -40,6 +40,46 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.29 — 9 de diciembre de 2026
+
+### Arreglado
+
+- En el celular, en Facturación, el botón "Nueva factura" ya no deja un espacio vacío grande contra la barra de abajo y la lista aprovecha mejor la pantalla.
+
+## 0.58.28 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Al pagar lo que debés al socio o el impuesto, ahora una pista te avisa que podés tocar el monto para pagar solo una parte.
+
+## 0.58.27 — 9 de diciembre de 2026
+
+### Nuevo
+
+- En Facturación podés buscar por cliente, número, importe o nota, y ordenar la lista por número, fecha de emisión, fecha de cobro, importe o cliente. La búsqueda y el orden quedan al abrir una factura o recargar.
+
+### Mejorado
+
+- Las facturas ahora se ordenan por número, con la más nueva arriba.
+
+## 0.58.26 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En Facturación, lo que tenés para pagar (impuesto y parte del socio) ahora se ve aparte de las facturas, en un bloque propio debajo del total pendiente.
+
+## 0.58.25 — 9 de diciembre de 2026
+
+### Nuevo
+
+- Ahora podés eliminar una factura anulada desde su detalle. Si te arrepentís, el aviso trae "Deshacer".
+
+## 0.58.24 — 9 de diciembre de 2026
+
+### Arreglado
+
+- En Facturación, en la computadora, la factura abierta se marca con un poco de aire a los lados y el texto ya no queda pegado al borde.
+
 ## 0.58.22 — 9 de diciembre de 2026
 
 ### Mejorado

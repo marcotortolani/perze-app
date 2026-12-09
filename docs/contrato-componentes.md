@@ -140,6 +140,7 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 - **Estados:** navegación · acción (label en `--primary-ink`, y entonces es la acción primaria de la pantalla) · estática · destructiva · deshabilitada · presionada (`scale(.96)`).
 - **Tokens:** `--text-primary --text-muted --text-secondary --primary-ink --critical --surface-2 --press-scale`.
 - **A11y:** con `right` la fila es `div` y el control anidado porta el rol (un `button` no puede contener contenido interactivo). Sin `right` e interactiva, es `button`. `meta` acepta ReactNode: si lleva un `StatusBadge`, el badge aporta su propio `role="status"`.
+- **Fila seleccionada:** `ListRow` no tiene padding horizontal; para resaltarla en una lista master-detail, ver la regla "Fila seleccionada de una lista" en `docs/02-design-system.md` (`row-selected-bleed`).
 - **Bloques:** todos.
 
 ### SelectableRow

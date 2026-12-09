@@ -2151,6 +2151,7 @@
    "editAmount": "Alterar o valor",
    "amountTitle": "Valor a pagar",
    "remaining": "Faltam {amount} para pagar",
+   "partialHint": "Toque no valor para pagar só uma parte.",
    "owes": "Você deve {amount}. Pode pagar menos.",
    "from": "Pagar de",
    "fromDefault": "Onde se acumulou · saldo {balance}",
@@ -2263,7 +2264,37 @@
    "liabilityCreditMeta": "A favor",
    "liabilityOther": "{name}",
    "syncPending": "falta sincronizar",
-   "syncAttention": "não foi possível sincronizar"
+   "syncAttention": "não foi possível sincronizar",
+   "search": {
+    "placeholder": "Buscar cliente, número ou valor",
+    "clear": "Limpar busca",
+    "noResults": "Não encontramos faturas com isso. Tente outro número ou cliente."
+   },
+   "sort": {
+    "pill": "Ordenar: {field} {arrow}",
+    "title": "Ordenar por",
+    "fields": {
+     "number": "Número",
+     "issuedOn": "Data de emissão",
+     "collectedAt": "Data de recebimento",
+     "amount": "Valor",
+     "client": "Cliente"
+    },
+    "dirs": {
+     "numeric": {
+      "desc": "Maior para menor",
+      "asc": "Menor para maior"
+     },
+     "date": {
+      "desc": "Mais recente primeiro",
+      "asc": "Mais antiga primeiro"
+     },
+     "text": {
+      "desc": "Z a A",
+      "asc": "A a Z"
+     }
+    }
+   }
   },
   "collectSheet": {
    "title": "Fatura {number} recebida",
@@ -2288,7 +2319,7 @@
    "badgePending": "Pendente",
    "badgePendingAge": "Pendente · {days, plural, one {# dia} other {# dias}} sem receber",
    "badgeCollected": "Recebida em {date}",
-   "badgeVoid": "Anulada em {date}",
+   "badgeVoid": "Anulada",
    "badgeDraft": "Rascunho · falta {fields}",
    "subtitleIssued": "{client} · emitida em {date}",
    "subtitleClient": "{client}",
@@ -2313,6 +2344,8 @@
    "voided": "Fatura {number} anulada.",
    "unvoided": "Anulação desfeita.",
    "draftDeleted": "Rascunho apagado.",
+   "deleteInvoice": "Excluir fatura",
+   "invoiceDeleted": "Fatura excluída.",
    "actionFailed": "Não conseguimos fazer isso. Tente de novo.",
    "collect": "Recebi",
    "collectedToast": "Fatura {number} recebida: {account} soma {amount}.",

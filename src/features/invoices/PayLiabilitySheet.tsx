@@ -232,6 +232,8 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
             <Amount value={money(amount, currency)} size="hero" showSign={false} polarity="neutral" fit />
           </button>
           <span className="t-label text-text-muted">{credit > 0n ? t("invoicing.pay.credit", { amount: fmt(credit), name: label }) : amount > 0n && amount < owed ? t("invoicing.pay.remaining", { amount: fmt(owed - amount) }) : t("invoicing.pay.owes", { amount: fmt(owed) })}</span>
+          {/* #110 — el monto viene completo, pero se puede cambiar para pagar solo una parte: la pista se va al tocarlo. */}
+          {pristine && owed > 0n && amount === owed ? <span className="t-label text-text-muted">{t("invoicing.pay.partialHint")}</span> : null}
         </div>
 
         <div className="flex flex-col">

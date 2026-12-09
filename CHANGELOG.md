@@ -6,6 +6,86 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.29] — 2026-12-09
+
+### En mobile, "Nueva factura" ya no deja un hueco ni corta la lista (#111)
+
+Sin cambios de esquema, RLS ni dependencias. No se toca el tab bar (otra tarjeta).
+
+- **Causa:** `/invoices` no estaba en `OWN_SCROLLER_ROUTES`, así que `<main>` le sumaba `pb-[calc(var(--block-gap)+18px)]` (42 px, el despeje del FAB) por debajo de la pantalla, además del `pb-4` del área del botón: ~58 px vacíos entre "Nueva factura" y el tab bar, y un scroller más bajo de lo necesario (la fila se cortaba antes).
+- **`app-shell.tsx`:** se suma `/invoices` a `OWN_SCROLLER_ROUTES`, igual que `/accounts` y `/transactions`: es el único cambio en el contenedor compartido y solo afecta esa ruta.
+- **`InvoicesListContent.tsx`:** el despeje del FAB lo pone la pantalla: el área del botón lleva `pb-[26px]` en mobile (18 px que el FAB sube sobre el borde + 8 px de aire; `lg:pb-4` en desktop, donde no hay tab bar). El scroller conserva su `pb-6`, así que la última fila scrollea entera por encima del botón.
+- Un scroller siempre recorta la fila que cruza su borde inferior mientras hay más para scrollear; lo que se elimina es el hueco y el alto perdido. Sin tests nuevos (layout/CSS).
+
+---
+
+## [0.58.28] — 2026-12-09
+
+### Pista para pagar solo una parte al socio o al impuesto (#110)
+
+Sin cambios de esquema, RLS ni dependencias. El pago ya se podía editar (el monto viene con todo lo que se debe y se cambia con el teclado); faltaba que se descubriera.
+
+- **`PayLiabilitySheet.tsx`:** debajo del monto, "Tocá el monto para pagar solo una parte." mientras el monto siga siendo el prellenado (`pristine && amount === owed`). Clave `invoicing.pay.partialHint` en es/en/pt.
+- Sin tests nuevos: es una línea condicional de UI sobre la lógica existente (`pay-liability.ts` ya está cubierta).
+
+---
+
+## [0.58.27] — 2026-12-09
+
+### Buscar y ordenar facturas: ?q= y ?sort= (#109)
+
+Sin cambios de esquema, RLS ni dependencias (`Intl.Collator` es nativo).
+
+- **`invoice-list.ts` (lógica pura, con tests):** `compareInvoices` / `groupInvoices(rows, sort, ctx)` reemplazan a `newestFirst`. Orden por defecto: número natural **descendente** (lo más nuevo arriba; `Intl.Collator` numérico, "A4" < "A35", sin número al final en ambas direcciones). Otros campos: emisión, cobro (cae a emisión), importe y cliente. El importe agrupa por moneda (la base primero) y nunca compara montos de monedas distintas (C18). Desempate por `createdAt`. Se aplica dentro de cada sección. `matchesInvoiceQuery`: texto con `normalize` (número, cliente, nota) e importe en `bigint` con `parseAmountString` (separador del ajuste de formato y precisión de la moneda de cada factura; exacto contra total o neto, o prefijo de la parte entera si no hay decimales tipeados).
+- **`use-invoice-list-params.ts`:** `q` (debounce 300 ms, `replace`) y `sort` (`<campo>-<dir>`, el default no se escribe) en la URL; abrir una factura los conserva. Copia de `use-admin-users-filters.ts`, pero lee los params vigentes por ref para que el debounce no pise un `?invoice=` abierto entre tanto, y no escribe la URL si `q` ya coincide.
+- **`InvoicesControlBar.tsx`:** composición de feature (píldora de búsqueda + pill de orden con `Sheet` y `SelectableRow`, como `AdminUsersControlBar`) en una sola fila de 44 px: en 375 px no empuja el héroe fuera del pliegue. No se extrajo `SearchField` (queda para Backlog).
+- **`InvoicesListContent.tsx`:** con búsqueda activa se ocultan el héroe y "A pagar", las secciones muestran solo lo que coincide, "Ver todas" de Cobradas y Anuladas se expanden solas; sin resultados, `EmptyState` que propone otro número o cliente.
+- **i18n:** `invoicing.list.search.*` y `invoicing.list.sort.*` en es/en/pt.
+- **Cambio de comportamiento:** el orden por defecto pasa de "fecha más reciente" a "número descendente" (decisión de Marco, 2026-12-09).
+
+---
+
+## [0.58.26] — 2026-12-09
+
+### "A pagar" en una Card propia, debajo del héroe (#108)
+
+Sin cambios de esquema, RLS ni dependencias. **Se aparta del diseño M1** (`docs/design/bloque-facturacion.html`, donde "A pagar" iba entre Pendientes y Cobradas), con OK de Marco (2026-12-09).
+
+- **`InvoicesListContent.tsx`:** la sección "A pagar" sale del flujo de secciones de facturas y va en `<Card surface={2} padding={16}>` justo debajo del héroe, sin borde. Mismas filas y mismo `PayLiabilityButton` secundario: el único violeta sigue siendo "Nueva factura" (presupuesto de ruido).
+- Sin tests nuevos: es solo composición de componentes existentes.
+- **QA (375 px):** cada fila de "A pagar" apila el botón "Pagar" (ancho completo) debajo de la fila, para que título y subtítulo usen todo el ancho; en el split de desktop queda como estaba.
+
+---
+
+## [0.58.25] — 2026-12-09
+
+### Eliminar facturas anuladas, con deshacer (#107)
+
+Sin cambios de esquema, RLS ni dependencias: el borrado ya era soft delete (`deleted_at`) por el outbox.
+
+- **`invoices-repo.ts`:** `softDelete` ahora solo acepta borrador y anulada; una emitida o cobrada lanza `InvoiceError("invalidStatus")` (antes solo rechazaba las cobradas). Decisión de Marco: una emitida primero se anula.
+
+- **`InvoiceDetailContent.tsx`:** una anulada muestra "Eliminar factura" (ghost) debajo de "Deshacer anulación". `deleteDraft` pasa a `deleteInvoice`, con el texto del toast según el estado; toast con deshacer (`invoicesRepo.restore`) y `router.back()`, sin diálogo (reversible, no confirmable). En anuladas el botón exige `canWrite`; el de borradores queda como estaba.
+- **`invoice-list.ts`:** `canDeleteInvoice(status)`: solo borrador y anulada. Una emitida primero se anula (queda el rastro) y una cobrada primero deshace el cobro. Las patas de una anulada ya están soft-borradas por `undoCollect`, así que el guard del servidor tampoco se activa.
+- **i18n:** `invoicing.detail.deleteInvoice` e `invoiceDeleted` en es/en/pt.
+- Tests: `canDeleteInvoice` y dos casos en `invoices-repo.test.ts` (anulada: eliminar + restaurar; cobrar → deshacer → anular → eliminar sin patas vivas).
+- **QA:** el badge de una anulada dice solo "Anulada" (`badgeVoid` sin fecha): no hay columna `voided_at` y `updated_at` cambia también con eliminar/restaurar, así que mostrar la fecha de emisión como si fuera la de anulación era engañoso; agregarla pide esquema y queda fuera. Al eliminar se llama a `toast.dismiss()` antes del toast de deshacer para que "Factura X anulada" no se apile.
+
+---
+
+## [0.58.24] — 2026-12-09
+
+### El resalte de la fila seleccionada de Facturación tiene aire a los lados (#106)
+
+Sin cambios de esquema, RLS ni dependencias.
+
+- **`InvoicesListContent.tsx`:** la fila activa usaba `rounded-card bg-selection-surface` sobre un `ListRow` sin padding horizontal, así que el texto y el monto quedaban pegados al borde del resalte. Ahora usa `row-selected-bleed` (sangra 12 px y el contenido no se mueve), con anillo y `aria-current`; el scroller suma `scroll-bleed-x` para que `overflow-x: hidden` no recorte el sangrado.
+- **`globals.css`:** utilities nuevas `row-selected-bleed` y `scroll-bleed-x`. Movimientos e Historial no se migran (su resalte vive en un `style` absoluto del virtualizador): un cambio, una cosa.
+- **Regla de diseño** en `docs/02-design-system.md` y nota en `docs/contrato-componentes.md` § ListRow.
+- **Lint:** regla propia `perze-tokens/no-bare-row-selection` (`eslint-rules/no-bare-row-selection.mjs`, en `warn`) que marca `bg-selection-surface` sin `row-selected-bleed` y objetos `style` con el resalte sin inset horizontal. Test con `RuleTester` (`eslint-rules/no-bare-row-selection.test.ts`); `vitest.config.mts` incluye `eslint-rules/**/*.test.ts` y `eslint.config.mjs` comparte una sola instancia del plugin `perze-tokens`.
+
+---
+
 ## [0.58.23] — 2026-12-09
 
 ### La fila de sincronización de Más dice "Sincronización" (#105)

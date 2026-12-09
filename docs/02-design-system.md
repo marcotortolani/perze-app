@@ -286,6 +286,15 @@ pregunta operativa es "¿puede esta lista, alguna vez, mezclar monedas?", no el 
   donde estaba y acerca la barra al borde real. Aplicarlo directo en el nodo `overflow-y: auto` de
   cualquier scroller nuevo — nunca agrandar el padding lateral global para "arreglarlo", eso mueve
   el contenido de toda la app, no solo el borde de la barra.
+- **Fila seleccionada de una lista: el resalte sangra, el contenido no se mueve.** Una fila sin
+  padding horizontal propio (`ListRow`, `TransactionRow`) que se marca como seleccionada usa
+  `row-selected-bleed` (fondo `--selection-surface` + anillo `--selection-ring` + `--radius-card` +
+  12 px de sangrado compensado, `globals.css`) y su scroller usa `scroll-bleed-x`. Nunca un
+  `bg-selection-surface` suelto sobre el wrapper de la fila: deja el texto pegado al borde del
+  resalte (Movimientos v0.19, Historial v0.30.17, Facturación v0.58). La fila activa lleva además
+  `aria-current`. Lo verifica la regla de lint `perze-tokens/no-bare-row-selection`
+  (`eslint-rules/`, en `warn`). Movimientos e Historial resuelven lo mismo con `SELECTION_BLEED`
+  inline, porque su resalte vive en un `style` absoluto del virtualizador.
 
 ---
 
