@@ -199,7 +199,9 @@ export default function MorePage() {
               <ListRow icon="alert" label={t("notificationsPage.title")} onClick={() => router.push("/more/notifications")} />
               <ListRow
                 icon="refresh"
-                label={t("syncDiagnosticsPage.title")}
+                // #105 — etiqueta corta: "Estado de sincronización" no entra en 375 px junto al badge
+                // (ListRow corta el label a una línea). La pantalla destino conserva el título largo.
+                label={t("morePage.sync")}
                 chevron
                 value={
                   syncIssueCount > 0 ? (

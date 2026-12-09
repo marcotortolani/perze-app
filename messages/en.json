@@ -924,6 +924,7 @@
   "categories": "Categories",
   "modules": "Modules",
   "security": "Security",
+  "sync": "Sync",
   "profile": "Profile",
   "tagsAndPayees": "Tags and payees",
   "rules": "Auto-categorization rules",
