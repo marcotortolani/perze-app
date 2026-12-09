@@ -1112,7 +1112,8 @@
   "retriedAll": "{count} entradas vuelven a la cola",
   "discard": "Descartar",
   "discarded": "Descartada.",
-  "discardBusy": "Se está sincronizando ahora — esperá un momento y probá de nuevo."
+  "discardBusy": "Se está sincronizando ahora — esperá un momento y probá de nuevo.",
+  "orphan": "Ya no existe en el servidor: solo se puede descartar."
  },
  "notificationsPage": {
   "title": "Notificaciones",

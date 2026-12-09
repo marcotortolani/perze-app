@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button, EmptyState, StatusBadge, usePageHeader } from "@/design-system";
 import { getDb } from "@/lib/db/client";
 import { outbox } from "@/lib/offline/outbox";
+import { isOrphanedEntry } from "@/lib/offline/orphan-entry";
 import { discardOutboxEntry, undoDiscardOutboxEntry } from "@/lib/offline/outbox-actions";
 import type { OutboxEntryRow, OutboxStatus } from "@/lib/db/schema";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
@@ -86,6 +87,12 @@ export default function SyncPage() {
 
   const entries = useLiveQuery(() => getDb().outbox.toCollection().toArray(), []);
   const deadCount = entries?.filter((e) => e.status === "dead").length ?? 0;
+  // #061 (D2): entradas terminales de filas que ya no existen — solo Descartar.
+  const orphanIds = useLiveQuery(async () => {
+    const all = await getDb().outbox.toCollection().toArray();
+    const flags = await Promise.all(all.map(async (e) => ((await isOrphanedEntry(e)) ? e.id : undefined)));
+    return new Set(flags.filter((id): id is number => id !== undefined));
+  }, []);
 
   const handleResolveConflict = async (conflict: ConflictRecordRow, keep: "local" | "server") => {
     if (resolving) return;
@@ -244,9 +251,14 @@ export default function SyncPage() {
                     {entry.lastError}
                   </div>
                 ) : null}
+                {entry.id !== undefined && orphanIds?.has(entry.id) ? (
+                  <div className="t-caption" style={{ color: "var(--text-muted)" }}>
+                    {t("syncDiagnosticsPage.orphan")}
+                  </div>
+                ) : null}
                 {entry.status === "dead" || entry.status === "failed" || entry.status === "conflict" ? (
                   <div style={{ display: "flex", gap: 8 }}>
-                    {entry.status !== "conflict" ? (
+                    {entry.status !== "conflict" && !(entry.id !== undefined && orphanIds?.has(entry.id)) ? (
                       <Button variant="secondary" disabled={retrying === entry.id} onClick={() => handleRetry(entry)} style={{ flex: 1 }}>
                         {t("syncDiagnosticsPage.retry")}
                       </Button>

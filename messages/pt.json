@@ -1112,7 +1112,8 @@
   "retriedAll": "{count} entradas de volta na fila",
   "discard": "Descartar",
   "discarded": "Descartada.",
-  "discardBusy": "Está sincronizando agora — aguarde um momento e tente de novo."
+  "discardBusy": "Está sincronizando agora — aguarde um momento e tente de novo.",
+  "orphan": "Não existe mais no servidor: só pode ser descartada."
  },
  "notificationsPage": {
   "title": "Notificações",
