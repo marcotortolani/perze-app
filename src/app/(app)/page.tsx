@@ -42,7 +42,8 @@ export default function HomePage() {
     dismissBirthdayBanner,
     now,
     pending,
-    conflicts,
+    conflictCount,
+    stuckCount,
     showReminderBanner,
     activeReminder,
     showRecurringDueBanner,
@@ -92,10 +93,11 @@ export default function HomePage() {
       <AnimatedBanner show={!!pending && pending > 0}>
         <Banner status="offline" pending={pending} style={{ marginLeft: "calc(-1 * var(--screen-padding))", marginRight: "calc(-1 * var(--screen-padding) - 8px)", borderRadius: 0 }} />
       </AnimatedBanner>
-      <AnimatedBanner show={conflicts.length > 0}>
+      {/* #061: un solo banner con el total. Sin entradas atascadas, el copy de siempre (conflictos de movimientos). */}
+      <AnimatedBanner show={conflictCount + stuckCount > 0}>
         <Banner
           status="error"
-          message={t("conflictsPage.homeBanner", { count: conflicts.length })}
+          message={stuckCount > 0 ? t("conflictsPage.homeBannerStuck", { count: conflictCount + stuckCount }) : t("conflictsPage.homeBanner", { count: conflictCount })}
           action={{ label: t("conflictsPage.homeBannerAction"), onClick: () => router.push("/more/sync") }}
           style={{ marginLeft: "calc(-1 * var(--screen-padding))", marginRight: "calc(-1 * var(--screen-padding) - 8px)", borderRadius: 0 }}
         />

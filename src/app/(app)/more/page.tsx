@@ -14,6 +14,7 @@ import { useNavStore } from "@/stores/nav-store";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useConflicts } from "@/hooks/use-conflicts";
+import { useStuckSyncCount } from "@/hooks/use-stuck-sync-count";
 import { useOwnAccess } from "@/hooks/use-own-access";
 import { usePendingAccessRequestsCount } from "@/hooks/use-pending-access-requests";
 import { usePwaStore } from "@/stores/pwa-store";
@@ -48,6 +49,8 @@ export default function MorePage() {
   const { data: accounts } = useAccounts(household?.id);
   const isMultiCurrency = useMemo(() => new Set((accounts ?? []).map((a) => a.currencyCode)).size > 1, [accounts]);
   const { conflicts } = useConflicts(household?.id);
+  const stuckCount = useStuckSyncCount(household?.id) ?? 0;
+  const syncIssueCount = conflicts.length + stuckCount;
   const ownAccess = useOwnAccess();
   const pendingAccessRequests = usePendingAccessRequestsCount();
   const fourthTab = useNavStore((s) => s.fourthTab);
@@ -198,7 +201,13 @@ export default function MorePage() {
                 icon="refresh"
                 label={t("syncDiagnosticsPage.title")}
                 chevron
-                value={conflicts.length > 0 ? <StatusBadge status="critical">{t("conflictsPage.badgeCount", { count: conflicts.length })}</StatusBadge> : undefined}
+                value={
+                  syncIssueCount > 0 ? (
+                    <StatusBadge status="critical">
+                      {stuckCount > 0 ? t("conflictsPage.badgeCountStuck", { count: syncIssueCount }) : t("conflictsPage.badgeCount", { count: conflicts.length })}
+                    </StatusBadge>
+                  ) : undefined
+                }
                 onClick={() => router.push("/more/sync")}
               />
               <ListRow icon="edit" label={t("morePage.settings")} onClick={() => router.push("/more/settings")} />

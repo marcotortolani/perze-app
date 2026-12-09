@@ -1083,7 +1083,9 @@
   "resolved": "Conflicto resuelto.",
   "badgeCount": "{count, plural, one {# conflicto} other {# conflictos}}",
   "homeBanner": "{count, plural, one {Hay # movimiento con un conflicto de sincronización.} other {Hay # movimientos con un conflicto de sincronización.}}",
-  "homeBannerAction": "Revisar"
+  "homeBannerAction": "Revisar",
+  "homeBannerStuck": "{count, plural, one {# cambio no se pudo subir al servidor.} other {# cambios no se pudieron subir al servidor.}}",
+  "badgeCountStuck": "{count, plural, one {# sin subir} other {# sin subir}}"
  },
  "syncDiagnosticsPage": {
   "title": "Estado de sincronización",
