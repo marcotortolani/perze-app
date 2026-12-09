@@ -72,8 +72,9 @@ check() {
 }
 
 for fn in "${FUNCTIONS[@]}"; do
-  # Solo `delete-user` pasa por el gateway con una anon legacy válida: lo
-  # rechaza la RPC con 401 o 403.
+  # Solo `delete-user` mantiene `verify_jwt = true`, y el gateway deja pasar
+  # tanto la anon legacy como la publishable (verificado en TEST): las
+  # rechaza la RPC `admin_purge_user` con 401 o 403.
   anon_expected="401"
   [[ "$fn" == "delete-user" ]] && anon_expected="401 403"
 
@@ -81,7 +82,7 @@ for fn in "${FUNCTIONS[@]}"; do
   check "$fn" "JWT basura" "401" "Authorization: Bearer $JUNK_JWT"
   if [[ "$mode" == "test" ]]; then
     check "$fn" "publishable en apikey" "401" "apikey: $publishable"
-    check "$fn" "publishable en Bearer" "401" "Authorization: Bearer $publishable"
+    check "$fn" "publishable en Bearer" "$anon_expected" "Authorization: Bearer $publishable"
     if [[ -n "$anon" ]]; then
       check "$fn" "anon legacy en Bearer" "$anon_expected" "Authorization: Bearer $anon"
     fi
