@@ -17,6 +17,16 @@ Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
 - Con una sola moneda o sin jerarquía no hay subtítulos. Grupos con `role="group"` + `aria-labelledby`.
 - **Lógica pura:** `group-filter-options.ts` con tests unitarios. i18n es/en/pt (`noSubcategories`, `allOfGroup`).
 
+## [0.58.36] — 2026-12-09
+
+### Historial de Movimientos: colores del balance y valor al tocar una barra (#118)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Colores:** en la vista Balance los montos de la lista de períodos toman el matiz de su barra (aqua si es positivo, naranja si es negativo), siempre con signo; cero queda neutro. Egresos siguen neutros e Ingresos en aqua de polaridad. Los tokens de barra (`--diverge-*-2`) dan ~3,8:1 como texto en claro, así que el texto usa `--diverge-*-3` en claro y `--diverge-*-1` en oscuro (6,5:1 y 8,3:1; también AA sobre la fila seleccionada). Nuevo `HistoryRowValue`.
+- **Tooltip:** `BarChart` y `DivergingBar` suman la prop opt-in `tooltip` (más `tooltipLabel` y, en `DivergingBar`, `display` por dato). Hover con mouse, tap en táctil (offset vertical de 48 px), foco por teclado con `aria-label` por barra, Escape o tap afuera cierra; la caja se acota al área del gráfico, sin recorte en la última barra. Lógica compartida en `charts/bar-tooltip.tsx` (interno, no se exporta desde `index.ts`). Los demás consumidores no cambian.
+- **Tests:** color por signo y sin tokens del home; tooltip abre/cierra (hover, tap, foco, Escape, tap afuera) y `clampTooltipLeft`.
+
 ## [0.58.35] — 2026-12-09
 
 ### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
