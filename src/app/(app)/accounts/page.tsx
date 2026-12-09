@@ -59,6 +59,8 @@ export default function AccountsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
+  // Entre 1024 y 1279 el detalle es una ventana con título; en mobile la cabecera queda como estaba (#129).
+  const isWindow = useIsDesktop();
 
   const accountId = searchParams.get("account");
   // Misma query key que usa el detalle — sale del cache, no es un fetch extra.
@@ -73,7 +75,7 @@ export default function AccountsPage() {
     return (
       <>
         {list}
-        {detail ? <Modal contained>{detail}</Modal> : null}
+        {detail ? <Modal contained title={isWindow ? account?.name : undefined}>{detail}</Modal> : null}
       </>
     );
   }

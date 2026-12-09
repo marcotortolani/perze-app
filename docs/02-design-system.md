@@ -272,7 +272,7 @@ pregunta operativa es "¿puede esta lista, alguna vez, mezclar monedas?", no el 
 
 - Grid de 4px. Padding lateral de pantalla: **20px**. Separación entre bloques: 24px.
 - Radios: `card 20` · `sheet 28 (solo arriba)` · `chip 999` · `button 16` · `input 14` · `keypad-key 20`
-- **Sin sombras.** La jerarquía se construye con superficie + espaciado. Única excepción: sheets y el FAB llevan una sombra suave de 1 capa (`0 8px 32px rgba(0,0,0,.32)` en dark) para despegarse del contenido.
+- **Sin sombras.** La jerarquía se construye con superficie + espaciado. Única excepción: sheets, la ventana de `Modal` en desktop (#129) y el FAB llevan una sombra suave de 1 capa (`--shadow-sheet`, `0 8px 32px rgba(0,0,0,.32)` en dark) para despegarse del contenido.
 - **Bordes solo donde el espaciado no alcanza.** Un card sobre superficie 1 no necesita borde; un input sí.
 - Sin separadores entre filas de lista: alcanza con el espaciado y la alineación.
 - Tab bar 64px + safe area. FAB 64px, centrado, superpuesto.
@@ -344,6 +344,7 @@ Cualquier otra cosa por encima de 320 ms es un bug de diseño.
 | **Lista → detalle** | Shared element con `layoutId` (Motion) o `<ViewTransition>` de React 19.2. El monto y el ícono son los elementos compartidos. |
 | **Bottom sheet** | Vaul con drag-to-dismiss, descarte a 500 px/s, `spring.soft`, backdrop de 0 → 60% de opacidad (oscurecer, no blurear). |
 | **Sheet en desktop** | Desde `lg` (1024 px) el sheet es un diálogo centrado: ancho 100 % con tope de 560 px, radio `--radius-sheet` en las cuatro esquinas, alto máx. 85 dvh, sin agarradera. Entra con fundido + escala de 0.96 → 1 en 240 ms (la misma de la variant `dialog`; 0 ms con intensidad "mínima"). Un sheet a todo el ancho de un monitor estira inputs, filas y keypad: la auditoría de overlays desktop midió 31 de 42 así. Mobile sigue siendo bottom sheet. |
+| **Modal en desktop** | Desde `lg` (1024 px) `Modal` (rutas interceptadas y detalles que no caben en split) es una ventana centrada: ancho `min(560px, 100vw − 48px)`, fondo `--page`, radio `--radius-sheet`, `--shadow-sheet`, scrim, X arriba a la derecha, `z-index` 150 (debajo de `Overlay`). Alto `auto` (máx. 85 dvh) o `fixed` = `min(800px, 90dvh)` en captura y nueva cuenta; en la captura el keypad mide 440 px como máximo y queda fijo al pie junto al botón primario. Entra con escala 0.96 → 1 + fundido en 240 ms (reducida: solo fundido de 120 ms; mínima: 0). Los detalles son ventana solo entre 1024 y 1279 px; desde 1280 siguen en split. Mobile no cambia. |
 | **Keypad** | Dígitos entran desde abajo, stagger 12 ms. Al tocar, el dígito nuevo entra desde abajo del display y los anteriores se desplazan a la izquierda. |
 | **Guardar transacción** | Botón se contrae a círculo (240 ms) → check dibujado con `pathLength` (200 ms) → la card vuela a la lista → toast con Deshacer. Total ≤ 700 ms, interactivo desde el primer frame. |
 | **Anillos de progreso** | `pathLength` 0 → valor con `spring.soft`, delay de 100 ms. |

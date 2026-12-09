@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { Skeleton } from "@/design-system";
 import { Modal } from "@/components/modal";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
+import { useCurrentHousehold } from "@/hooks/use-current-household";
+import { useInstruments } from "@/hooks/use-investments";
 
 const OverviewContent = dynamic(() => import("./OverviewContent"), {
   loading: () => <Skeleton height={280} style={{ marginTop: 16 }} />,
@@ -38,6 +40,11 @@ export default function PortfolioOverviewPage({ params }: { params: Promise<{ po
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
   const positionId = searchParams.get("position");
+  // Título de la ventana de desktop (1024-1279); en mobile la cabecera queda como estaba (#129).
+  const isWindow = useIsDesktop();
+  const { data: household } = useCurrentHousehold();
+  const { data: instruments } = useInstruments(household?.id);
+  const instrument = positionId ? instruments?.find((i) => i.id === positionId) : undefined;
 
   if (isSplit) {
     return <OverviewContent portfolioId={portfolioId} initialExpandedInstrumentId={positionId} />;
@@ -47,7 +54,7 @@ export default function PortfolioOverviewPage({ params }: { params: Promise<{ po
     <>
       <OverviewContent portfolioId={portfolioId} />
       {positionId ? (
-        <Modal contained>
+        <Modal contained title={isWindow ? (instrument?.name || instrument?.symbol || undefined) : undefined}>
           <InstrumentDetailContent key={positionId} portfolioId={portfolioId} instrumentId={positionId} />
         </Modal>
       ) : null}
