@@ -2263,7 +2263,37 @@
    "liabilityCreditMeta": "In your favor",
    "liabilityOther": "{name}",
    "syncPending": "waiting to sync",
-   "syncAttention": "couldn’t sync"
+   "syncAttention": "couldn’t sync",
+   "search": {
+    "placeholder": "Search client, number or amount",
+    "clear": "Clear search",
+    "noResults": "No invoices match that. Try another number or client."
+   },
+   "sort": {
+    "pill": "Sort: {field} {arrow}",
+    "title": "Sort by",
+    "fields": {
+     "number": "Number",
+     "issuedOn": "Issue date",
+     "collectedAt": "Collection date",
+     "amount": "Amount",
+     "client": "Client"
+    },
+    "dirs": {
+     "numeric": {
+      "desc": "High to low",
+      "asc": "Low to high"
+     },
+     "date": {
+      "desc": "Newest first",
+      "asc": "Oldest first"
+     },
+     "text": {
+      "desc": "Z to A",
+      "asc": "A to Z"
+     }
+    }
+   }
   },
   "collectSheet": {
    "title": "Invoice {number} collected",

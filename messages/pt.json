@@ -2263,7 +2263,37 @@
    "liabilityCreditMeta": "A favor",
    "liabilityOther": "{name}",
    "syncPending": "falta sincronizar",
-   "syncAttention": "não foi possível sincronizar"
+   "syncAttention": "não foi possível sincronizar",
+   "search": {
+    "placeholder": "Buscar cliente, número ou valor",
+    "clear": "Limpar busca",
+    "noResults": "Não encontramos faturas com isso. Tente outro número ou cliente."
+   },
+   "sort": {
+    "pill": "Ordenar: {field} {arrow}",
+    "title": "Ordenar por",
+    "fields": {
+     "number": "Número",
+     "issuedOn": "Data de emissão",
+     "collectedAt": "Data de recebimento",
+     "amount": "Valor",
+     "client": "Cliente"
+    },
+    "dirs": {
+     "numeric": {
+      "desc": "Maior para menor",
+      "asc": "Menor para maior"
+     },
+     "date": {
+      "desc": "Mais recente primeiro",
+      "asc": "Mais antiga primeiro"
+     },
+     "text": {
+      "desc": "Z a A",
+      "asc": "A a Z"
+     }
+    }
+   }
   },
   "collectSheet": {
    "title": "Fatura {number} recebida",

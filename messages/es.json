@@ -2263,7 +2263,37 @@
    "liabilityCreditMeta": "A favor",
    "liabilityOther": "{name}",
    "syncPending": "falta sincronizar",
-   "syncAttention": "no se pudo sincronizar"
+   "syncAttention": "no se pudo sincronizar",
+   "search": {
+    "placeholder": "Buscar cliente, número o importe",
+    "clear": "Borrar búsqueda",
+    "noResults": "No encontramos facturas con eso. Probá con otro número o cliente."
+   },
+   "sort": {
+    "pill": "Ordenar: {field} {arrow}",
+    "title": "Ordenar por",
+    "fields": {
+     "number": "Número",
+     "issuedOn": "Fecha de emisión",
+     "collectedAt": "Fecha de cobro",
+     "amount": "Importe",
+     "client": "Cliente"
+    },
+    "dirs": {
+     "numeric": {
+      "desc": "Mayor a menor",
+      "asc": "Menor a mayor"
+     },
+     "date": {
+      "desc": "Más reciente primero",
+      "asc": "Más antigua primero"
+     },
+     "text": {
+      "desc": "Z a A",
+      "asc": "A a Z"
+     }
+    }
+   }
   },
   "collectSheet": {
    "title": "Se cobró la factura {number}",

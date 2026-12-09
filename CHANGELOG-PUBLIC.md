@@ -40,6 +40,16 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.27 — 9 de diciembre de 2026
+
+### Nuevo
+
+- En Facturación podés buscar por cliente, número, importe o nota, y ordenar la lista por número, fecha de emisión, fecha de cobro, importe o cliente. La búsqueda y el orden quedan al abrir una factura o recargar.
+
+### Mejorado
+
+- Las facturas ahora se ordenan por número, con la más nueva arriba.
+
 ## 0.58.26 — 9 de diciembre de 2026
 
 ### Mejorado

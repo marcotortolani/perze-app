@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.27] — 2026-12-09
+
+### Buscar y ordenar facturas: ?q= y ?sort= (#109)
+
+Sin cambios de esquema, RLS ni dependencias (`Intl.Collator` es nativo).
+
+- **`invoice-list.ts` (lógica pura, con tests):** `compareInvoices` / `groupInvoices(rows, sort, ctx)` reemplazan a `newestFirst`. Orden por defecto: número natural **descendente** (lo más nuevo arriba; `Intl.Collator` numérico, "A4" < "A35", sin número al final en ambas direcciones). Otros campos: emisión, cobro (cae a emisión), importe y cliente. El importe agrupa por moneda (la base primero) y nunca compara montos de monedas distintas (C18). Desempate por `createdAt`. Se aplica dentro de cada sección. `matchesInvoiceQuery`: texto con `normalize` (número, cliente, nota) e importe en `bigint` con `parseAmountString` (separador del ajuste de formato y precisión de la moneda de cada factura; exacto contra total o neto, o prefijo de la parte entera si no hay decimales tipeados).
+- **`use-invoice-list-params.ts`:** `q` (debounce 300 ms, `replace`) y `sort` (`<campo>-<dir>`, el default no se escribe) en la URL; abrir una factura los conserva. Copia de `use-admin-users-filters.ts`, pero lee los params vigentes por ref para que el debounce no pise un `?invoice=` abierto entre tanto, y no escribe la URL si `q` ya coincide.
+- **`InvoicesControlBar.tsx`:** composición de feature (píldora de búsqueda + pill de orden con `Sheet` y `SelectableRow`, como `AdminUsersControlBar`) en una sola fila de 44 px: en 375 px no empuja el héroe fuera del pliegue. No se extrajo `SearchField` (queda para Backlog).
+- **`InvoicesListContent.tsx`:** con búsqueda activa se ocultan el héroe y "A pagar", las secciones muestran solo lo que coincide, "Ver todas" de Cobradas y Anuladas se expanden solas; sin resultados, `EmptyState` que propone otro número o cliente.
+- **i18n:** `invoicing.list.search.*` y `invoicing.list.sort.*` en es/en/pt.
+- **Cambio de comportamiento:** el orden por defecto pasa de "fecha más reciente" a "número descendente" (decisión de Marco, 2026-12-09).
+
+---
+
 ## [0.58.26] — 2026-12-09
 
 ### "A pagar" en una Card propia, debajo del héroe (#108)

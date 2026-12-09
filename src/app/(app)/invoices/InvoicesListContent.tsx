@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useDeferredValue, useMemo, useState, type CSSProperties } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Amount, Banner, Button, Card, EmptyState, ErrorState, ListRow, SectionGroup, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
@@ -11,14 +11,16 @@ import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import { SPLIT_BREAKPOINT, useIsDesktop } from "@/hooks/use-is-desktop";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useTags } from "@/hooks/use-tags";
-import { formatNumericDate, type Locale } from "@/i18n/formatting";
+import { decimalSeparatorForLocale, formatNumericDate, type Locale } from "@/i18n/formatting";
 import { todayIso } from "@/lib/dates/today";
 import type { InvoiceRow } from "@/lib/db/schema";
 import { formatAmount } from "@/lib/money/format";
 import { money, type Money } from "@/lib/money/money";
 import { usePendingMutations } from "@/lib/offline";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
-import { daysSince, groupInvoices, liabilityRows, summarizePending } from "@/features/invoices/invoice-list";
+import { InvoicesControlBar } from "@/features/invoices/InvoicesControlBar";
+import { daysSince, groupInvoices, liabilityRows, matchesInvoiceQuery, summarizePending, type InvoiceListContext } from "@/features/invoices/invoice-list";
+import { useInvoiceListParams } from "@/features/invoices/use-invoice-list-params";
 import { missingForIssue } from "@/features/invoices/invoice-math";
 import { PayLiabilityButton } from "@/features/invoices/PayLiabilityButton";
 
@@ -36,7 +38,8 @@ export interface InvoicesListContentProps {
 /**
  * M1 — lista de Facturación. Héroe "pendiente de cobro" (C18: sin convertir monedas), el IVA de lo emitido
  * todavía sin cobrar, "A pagar" (solo con saldo) en una Card propia debajo del héroe, y las secciones Borradores · Pendientes · Cobradas · Anuladas.
- * Abrir una factura es `push` de `?invoice=<id>` conservando los demás params; la lista no se desmonta.
+ * Arriba van el buscador y el orden (`?q=`, `?sort=`, #109): con búsqueda activa se ocultan el héroe y "A pagar" y las secciones
+ * muestran solo lo que coincide. Abrir una factura es `push` de `?invoice=<id>` conservando los demás params; la lista no se desmonta.
  */
 export function InvoicesListContent({ activeId, headerEnabled = true }: InvoicesListContentProps) {
   const t = useTranslations();
@@ -60,8 +63,30 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
   const [showAllCollected, setShowAllCollected] = useState(false);
   const [showVoided, setShowVoided] = useState(false);
 
-  const groups = useMemo(() => groupInvoices(invoices ?? []), [invoices]);
-  const summary = useMemo(() => summarizePending(groups.pending, household?.baseCurrency ?? ""), [groups.pending, household?.baseCurrency]);
+  const { query, setQuery, sort, setSort } = useInvoiceListParams();
+  const deferredQuery = useDeferredValue(query);
+  const searching = deferredQuery.trim() !== "";
+  const baseCurrency = household?.baseCurrency ?? "";
+  // El importe tipeado se lee con el separador del ajuste de formato (no solo del idioma).
+  const decimalIsDot = decimalSeparatorForLocale(locale) === ".";
+  const listCtx = useMemo<InvoiceListContext>(() => {
+    const names = new Map(tags.map((tag) => [tag.id, tag.name]));
+    return {
+      collator: new Intl.Collator(locale, { numeric: true, sensitivity: "base" }),
+      clientName: (i) => (i.clientTagId ? (names.get(i.clientTagId) ?? null) : null),
+      baseCurrency,
+      numberLocale: decimalIsDot ? "en-US" : "es-UY",
+    };
+  }, [tags, locale, baseCurrency, decimalIsDot]);
+  const allGroups = useMemo(() => groupInvoices(invoices ?? [], sort, listCtx), [invoices, sort, listCtx]);
+  // Con búsqueda activa cada sección muestra solo lo que coincide (el orden elegido se conserva).
+  const groups = useMemo(() => {
+    if (!searching) return allGroups;
+    const keep = (rows: typeof allGroups.drafts) => rows.filter((i) => matchesInvoiceQuery(i, deferredQuery, listCtx));
+    return { drafts: keep(allGroups.drafts), pending: keep(allGroups.pending), collected: keep(allGroups.collected), voided: keep(allGroups.voided) };
+  }, [allGroups, searching, deferredQuery, listCtx]);
+  const noMatches = groups.drafts.length + groups.pending.length + groups.collected.length + groups.voided.length === 0;
+  const summary = useMemo(() => summarizePending(groups.pending, baseCurrency), [groups.pending, baseCurrency]);
   const liabilities = useMemo(() => (household ? liabilityRows(accounts, partners, household.id) : []), [accounts, partners, household]);
 
   if (!household || invoicesQuery.isLoading) {
@@ -127,7 +152,7 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
     return t("invoicing.list.pendingMeta", { client: clientName(i), date });
   };
 
-  const collectedShown = showAllCollected ? groups.collected : groups.collected.slice(0, COLLECTED_PREVIEW);
+  const collectedShown = showAllCollected || searching ? groups.collected : groups.collected.slice(0, COLLECTED_PREVIEW);
   const liabilityLabel = (r: (typeof liabilities)[number]) => (r.kind === "tax" ? t("invoicing.list.liabilityTax") : r.kind === "partner" ? t("invoicing.list.liabilityPartner", { name: r.partnerName ?? "" }) : t("invoicing.list.liabilityOther", { name: r.account.name }));
   const liabilityMeta = (r: (typeof liabilities)[number]) => (r.credit > 0n ? t("invoicing.list.liabilityCreditMeta") : r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
 
@@ -135,8 +160,12 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
     <div className="scroll-fade-bottom flex h-full min-h-0 flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px" } as CSSProperties}>
       {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
 
+      <InvoicesControlBar query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
+
       <div ref={scrollerRef} className="scroll-bleed-x scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
-        {summary ? (
+        {searching && noMatches ? <EmptyState message={t("invoicing.list.search.noResults")} actionLabel={t("invoicing.list.search.clear")} onAction={() => setQuery("")} /> : null}
+
+        {summary && !searching ? (
           <div className="flex shrink-0 flex-col items-center gap-1 text-center">
             <span className="t-label text-text-muted">{t("invoicing.list.pendingHero")}</span>
             <Amount value={summary.hero} size="hero" fit showSign={false} polarity="neutral" />
@@ -146,7 +175,7 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
           </div>
         ) : null}
 
-        {liabilities.length > 0 ? (
+        {liabilities.length > 0 && !searching ? (
           // #108 — lo que se debe es un bloque aparte de las facturas: Card de superficie, sin borde, justo debajo del héroe.
           <Card surface={2} padding={16} className="shrink-0">
             <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
@@ -172,15 +201,15 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
           <SectionGroup headerLevel="label"
             label={t("invoicing.list.sections.collected")}
             count={groups.collected.length}
-            {...(groups.collected.length > COLLECTED_PREVIEW && !showAllCollected ? { onSeeAll: () => setShowAllCollected(true), seeAllLabel: t("invoicing.list.seeAll") } : {})}
+            {...(groups.collected.length > COLLECTED_PREVIEW && !showAllCollected && !searching ? { onSeeAll: () => setShowAllCollected(true), seeAllLabel: t("invoicing.list.seeAll") } : {})}
           >
             {collectedShown.map((i) => row(i, t("invoicing.list.collectedMeta", { client: clientName(i), date: i.collectedAt ? instantLabel(i.collectedAt) : "" }), i.totalAmount))}
           </SectionGroup>
         ) : null}
 
         {groups.voided.length > 0 ? (
-          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
-            {showVoided ? groups.voided.map((i) => row(i, t("invoicing.list.voidedMeta", { client: clientName(i), date: i.issuedOn ? dayLabel(i.issuedOn) : "" }), i.totalAmount)) : null}
+          <SectionGroup headerLevel="label" label={t("invoicing.list.sections.voided")} count={groups.voided.length} {...(!showVoided && !searching ? { onSeeAll: () => setShowVoided(true), seeAllLabel: t("invoicing.list.expand") } : {})}>
+            {showVoided || searching ? groups.voided.map((i) => row(i, t("invoicing.list.voidedMeta", { client: clientName(i), date: i.issuedOn ? dayLabel(i.issuedOn) : "" }), i.totalAmount)) : null}
           </SectionGroup>
         ) : null}
       </div>
