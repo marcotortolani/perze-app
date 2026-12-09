@@ -105,7 +105,7 @@ export function InvoiceDetailContent({ id }: { id: string }) {
         return <StatusBadge status="neutral" icon="check">{collectedBy ? t("invoicing.detail.badgeCollectedBy", { date, name: collectedBy }) : t("invoicing.detail.badgeCollected", { date })}</StatusBadge>;
       }
       case "void":
-        return <StatusBadge status="neutral" icon="close">{t("invoicing.detail.badgeVoid", { date: invoice.issuedOn ? dayLabel(invoice.issuedOn) : "" })}</StatusBadge>;
+        return <StatusBadge status="neutral" icon="close">{t("invoicing.detail.badgeVoid")}</StatusBadge>;
     }
   })();
 
@@ -227,6 +227,8 @@ export function InvoiceDetailContent({ id }: { id: string }) {
     run(async () => {
       await invoicesRepo.softDelete(invoice.id);
       invalidate();
+      // Si venía de anular, el aviso "Factura X anulada" sigue en pantalla: el nuevo lo reemplaza, no se apila.
+      toast.dismiss();
       showUndoToast(
         invoice.status === "void" ? t("invoicing.detail.invoiceDeleted") : t("invoicing.detail.draftDeleted"),
         t("common.undo"),

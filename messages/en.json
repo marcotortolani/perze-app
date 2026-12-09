@@ -2319,7 +2319,7 @@
    "badgePending": "Pending",
    "badgePendingAge": "Pending · {days, plural, one {# day} other {# days}} uncollected",
    "badgeCollected": "Collected on {date}",
-   "badgeVoid": "Voided on {date}",
+   "badgeVoid": "Voided",
    "badgeDraft": "Draft · missing {fields}",
    "subtitleIssued": "{client} · issued on {date}",
    "subtitleClient": "{client}",

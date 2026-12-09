@@ -2319,7 +2319,7 @@
    "badgePending": "Pendente",
    "badgePendingAge": "Pendente · {days, plural, one {# dia} other {# dias}} sem receber",
    "badgeCollected": "Recebida em {date}",
-   "badgeVoid": "Anulada em {date}",
+   "badgeVoid": "Anulada",
    "badgeDraft": "Rascunho · falta {fields}",
    "subtitleIssued": "{client} · emitida em {date}",
    "subtitleClient": "{client}",

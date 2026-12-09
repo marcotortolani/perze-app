@@ -181,15 +181,16 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
             <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
               {liabilities.map((r) => (
                 // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
-                <div key={r.account.id} className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.credit > 0n ? r.credit : r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
-                  </div>
-                  <div className="shrink-0">
-                    <PayLiabilityButton account={r.account} variant="secondary" size="sm" fullWidth={false} />
-                  </div>
+                // En mobile el botón va debajo, en su propia fila, para que el título y el subtítulo usen todo el ancho.
+              <div key={r.account.id} className={isSplit ? "flex items-center gap-2" : "flex flex-col gap-1"}>
+                <div className="min-w-0 flex-1">
+                  <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.credit > 0n ? r.credit : r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
                 </div>
-              ))}
+                <div className="shrink-0">
+                  <PayLiabilityButton account={r.account} variant="secondary" size={isSplit ? "sm" : "md"} fullWidth={!isSplit} />
+                </div>
+              </div>
+            ))}
             </SectionGroup>
           </Card>
         ) : null}
