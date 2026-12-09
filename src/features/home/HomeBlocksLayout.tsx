@@ -60,8 +60,8 @@ export function HomeBlocksLayout() {
 
   usePageHeader({ title: t("nav.home"), right: headerRight });
 
-  const { showBirthdayBanner, pending, conflicts, showReminderBanner } = data;
-  const gridStyle = { gap: 28, marginTop: showBirthdayBanner || (pending && pending > 0) || conflicts.length > 0 || showReminderBanner ? 28 : 0 };
+  const { showBirthdayBanner, pending, conflictCount, stuckCount, showReminderBanner } = data;
+  const gridStyle = { gap: 28, marginTop: showBirthdayBanner || (pending && pending > 0) || conflictCount + stuckCount > 0 || showReminderBanner ? 28 : 0 };
 
   if (editing && isDesktop) {
     // Sin wrapper `grid-cols-2` acá afuera: `HomeLayoutEditor` ya arma su
