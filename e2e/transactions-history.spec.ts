@@ -198,12 +198,26 @@ test.describe("historial de movimientos (#116)", () => {
     const accounts = page.getByRole("button", { name: /^Cuentas/ });
     await expect(accounts).toContainText("Todas");
 
-    // El demo no trae subcategorías: el grupo con "Todas" es una moneda con 2+ cuentas (UYU).
+    // Cuentas: el grupo con "Todas" es una moneda con 2+ cuentas (UYU).
     await accounts.click();
     const all = page.getByRole("checkbox", { name: "Todas" }).first();
     await all.click();
     await expect(all).toHaveAttribute("aria-checked", "true");
     await page.getByRole("button", { name: "Listo" }).click();
     await expect(accounts).toContainText("· todas");
+  });
+
+  test("Filtros: Categorías agrupa por padre y 'Todas' resume '<Padre> · todas' (#126)", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    const categories = page.getByRole("button", { name: /^Categorías/ });
+    await categories.click();
+
+    // El demo trae Supermercado con subcategorías: su grupo tiene "Todas" (padre + hijas).
+    const all = page.getByRole("checkbox", { name: "Todas" }).first();
+    await all.click();
+    await expect(all).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Listo" }).click();
+    await expect(categories).toContainText("Supermercado · todas");
   });
 });

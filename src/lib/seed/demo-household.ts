@@ -8,7 +8,7 @@ import { nowIso } from "../repos/ids";
 import { payeesRepo } from "../repos/payees-repo";
 import { transactionsRepo } from "../repos/transactions-repo";
 import { DEMO_USER_ID as USER_ID } from "../demo-user";
-import { BASIC_CATEGORY_TEMPLATE as BASIC_TEMPLATE } from "../reference/category-templates";
+import { BASIC_CATEGORY_TEMPLATE as BASIC_TEMPLATE, COMPLETE_CATEGORY_TEMPLATE } from "../reference/category-templates";
 import { withoutOutbox } from "../offline/outbox";
 import type { CategoryRow, PayeeRow } from "../db/schema";
 
@@ -87,6 +87,37 @@ export async function seedDemoHousehold(): Promise<{ householdId: string }> {
         createdBy: USER_ID,
       }))
     );
+
+    // Subcategorías: el demo reusa las hijas de la plantilla "Completa" para
+    // los padres que ya existen en la básica (supermercado, transporte, salud),
+    // así comparten las claves `reference.category.*` ya traducidas es/en/pt y
+    // no hay una segunda lista que mantener. Segunda pasada porque las hijas
+    // necesitan el id real del padre.
+    const childInputs = COMPLETE_CATEGORY_TEMPLATE.flatMap((parentTemplate) => {
+      const parent = categories.find((c) => c.i18nKey === parentTemplate.i18nKey);
+      if (!parent) return [];
+      return (parentTemplate.children ?? []).map((c, i) => ({
+        householdId: household.id,
+        parentId: parent.id,
+        name: c.name,
+        i18nKey: c.i18nKey,
+        icon: c.icon,
+        color: c.color,
+        kind: c.kind,
+        nature: "variable" as const,
+        isSystem: true,
+        sortOrder: i,
+        visibility: "household" as const,
+        ownerId: null,
+        createdBy: USER_ID,
+      }));
+    });
+    const childCategories = await categoriesRepo.bulkCreate(childInputs);
+    const childrenByParentId = new Map<string, CategoryRow[]>();
+    for (const child of childCategories) {
+      if (child.parentId === null) continue;
+      childrenByParentId.set(child.parentId, [...(childrenByParentId.get(child.parentId) ?? []), child]);
+    }
     const categoryByName = new Map<string, CategoryRow>(categories.map((c) => [c.name, c]));
 
     const payeeByName = new Map<string, PayeeRow>();
@@ -236,8 +267,13 @@ export async function seedDemoHousehold(): Promise<{ householdId: string }> {
     // ~40 gastos verosímiles en los últimos 60 días
     for (let i = 0; i < 34; i++) {
       const account = pick(expenseAccounts);
-      const category = pick(expenseCategories);
-      const payee = PAYEES.find((p) => p.category === category.name) ?? pick(PAYEES);
+      const topLevel = pick(expenseCategories);
+      // Determinístico: el movimiento i va al padre o a una de sus hijas según
+      // `i`, así cada subcategoría con padre elegido recibe movimientos y el
+      // demo siempre muestra el padre con hijas en Categorías.
+      const options = [topLevel, ...(childrenByParentId.get(topLevel.id) ?? [])];
+      const category = options[i % options.length] ?? topLevel;
+      const payee = PAYEES.find((p) => p.category === topLevel.name) ?? pick(PAYEES);
       const amountUyu = BigInt(200 + Math.floor(Math.random() * 180)) * 100n; // 200-380 pesos en centavos
 
       await transactionsRepo.create({
