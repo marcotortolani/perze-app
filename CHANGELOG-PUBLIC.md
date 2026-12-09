@@ -46,6 +46,24 @@ inventes de memoria.
 
 - Si en tu hogar todo es compartido, ya no se muestra el selector Personal / Compartido / Todo del encabezado. Aparece solo cuando tenés alguna cuenta privada.
 
+## 0.58.38 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En el celular, la barra de arriba y la de abajo ahora se esconden con una animación más suave, y al esconderse el contenido ya no salta ni queda una franja abajo. Tampoco reaparecen solas al llegar al final de la pantalla.
+
+## 0.58.37 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En los filtros de Movimientos, las categorías ahora aparecen ordenadas bajo su categoría principal, con un botón "Todas" para elegir el grupo entero, y las cuentas se agrupan por moneda.
+
+## 0.58.36 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En Movimientos → Historial, los montos del balance de cada período se ven con el color de su barra (aqua si es positivo, naranja si es negativo). Al pasar el mouse por una barra, o tocarla en el celular, ves el período y su monto.
+
 ## 0.58.35 — 9 de diciembre de 2026
 
 ### Arreglado

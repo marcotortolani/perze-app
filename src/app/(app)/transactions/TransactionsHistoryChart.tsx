@@ -47,7 +47,7 @@ export function TransactionsHistoryChart({ view, windowEntries, tableEntries, cu
   const fmt = (value: bigint, showSign: boolean) => formatAmountCompact(money(value, currency), { showSign });
   const title = view === "balance" ? t("transactions.history.viewBalance") : view === "income" ? t("transactions.history.viewIncome") : t("transactions.history.viewExpense");
 
-  const data = windowEntries.map(({ period, bucket }) => ({ label: periodAxisLabel(locale, period), raw: seriesValue(bucket, view), bucket }));
+  const data = windowEntries.map(({ period, bucket }) => ({ label: periodAxisLabel(locale, period), fullLabel: periodLabel(locale, period, periodStartDay), raw: seriesValue(bucket, view), bucket }));
   // `BarChart` centra la etiqueta del máximo sobre su barra: en el último slot se sale del borde derecho del viewBox.
   // No se toca el componente del DS; en ese caso el valor queda en la tabla y en el resumen accesible.
   const maxValue = data.reduce((max, d) => (d.raw > max ? d.raw : max), data[0]?.raw ?? 0n);
@@ -89,13 +89,14 @@ export function TransactionsHistoryChart({ view, windowEntries, tableEntries, cu
       }
     >
       {view === "balance" ? (
-        <DivergingBar data={data.map((d) => ({ label: d.label, value: Number(d.raw) }))} ariaLabel={ariaLabel} />
+        <DivergingBar data={data.map((d) => ({ label: d.label, value: Number(d.raw), display: fmt(d.raw, true), tooltipLabel: d.fullLabel }))} ariaLabel={ariaLabel} tooltip />
       ) : (
         <BarChart
-          data={data.map((d) => ({ label: d.label, value: Number(d.raw), display: fmt(d.raw, false) }))}
+          data={data.map((d) => ({ label: d.label, value: Number(d.raw), display: fmt(d.raw, false), tooltipLabel: d.fullLabel }))}
           labelExtremes={maxIdx < data.length - 1}
           color={view === "income" ? "var(--money-positive)" : "var(--text-secondary)"}
           ariaLabel={ariaLabel}
+          tooltip
           height={140}
         />
       )}

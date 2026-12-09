@@ -5,10 +5,12 @@ import { Chip } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useScopedAccounts } from "@/hooks/use-scoped-transactions";
 import { useCategoryDirectory } from "@/hooks/use-category-directory";
+import { useCategories } from "@/hooks/use-categories";
 import { useTags } from "@/hooks/use-tags";
 import { useRecurringRules } from "@/hooks/use-recurring-rules";
 import { usePayees } from "@/hooks/use-payees";
 import type { MovementsFilters } from "@/features/movements/MovementsFiltersSheet";
+import { summarizeCategorySelection } from "@/features/movements/group-filter-options";
 
 export interface TransactionsHistoryFilterChipsProps {
   filters: MovementsFilters;
@@ -33,6 +35,7 @@ export function TransactionsHistoryFilterChips({ filters, onFiltersChange, payee
   const { data: household } = useCurrentHousehold();
   const { accounts } = useScopedAccounts(household?.id);
   const categoryLabel = useCategoryDirectory(household?.id);
+  const { data: categories = [] } = useCategories(household?.id);
   const { data: tags = [] } = useTags(household?.id);
   const { data: rules = [] } = useRecurringRules(household?.id);
   const { data: payees = [] } = usePayees(household?.id);
@@ -51,8 +54,16 @@ export function TransactionsHistoryFilterChips({ filters, onFiltersChange, payee
     const account = accounts.find((a) => a.id === id);
     chips.push({ key: `account:${id}`, label: account ? account.name : id, onRemove: () => onFiltersChange({ ...filters, accountIds: filters.accountIds.filter((x) => x !== id) }) });
   }
-  for (const id of filters.categoryIds) {
-    chips.push({ key: `category:${id}`, label: categoryLabel(id), onRemove: () => onFiltersChange({ ...filters, categoryIds: filters.categoryIds.filter((x) => x !== id) }) });
+  for (const item of summarizeCategorySelection(filters.categoryIds, categories)) {
+    if (item.type === "group") {
+      chips.push({
+        key: `category-group:${item.parentId}`,
+        label: t("movements.filters.groupAll", { name: categoryLabel(item.parentId) }),
+        onRemove: () => onFiltersChange({ ...filters, categoryIds: filters.categoryIds.filter((x) => !item.ids.includes(x)) }),
+      });
+    } else {
+      chips.push({ key: `category:${item.id}`, label: categoryLabel(item.id), onRemove: () => onFiltersChange({ ...filters, categoryIds: filters.categoryIds.filter((x) => x !== item.id) }) });
+    }
   }
   for (const id of filters.tagIds) {
     const tag = tags.find((x) => x.id === id);
