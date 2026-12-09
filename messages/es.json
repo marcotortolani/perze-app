@@ -483,6 +483,12 @@
    "tags": "Etiquetas",
    "noSubcategories": "Sin subcategorías",
    "groupAll": "{name} · todas",
+   "done": "Listo",
+   "summary": {
+    "all": "Todas",
+    "accountsCount": "{count, plural, one {# cuenta} other {# cuentas}}",
+    "categoriesCount": "{count, plural, one {# categoría} other {# categorías}}"
+   },
    "allOfGroup": "Todas",
    "recurring": "Recurrentes"
   },

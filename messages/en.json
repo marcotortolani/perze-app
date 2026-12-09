@@ -483,6 +483,12 @@
    "tags": "Tags",
    "noSubcategories": "No subcategories",
    "groupAll": "{name} · all",
+   "done": "Done",
+   "summary": {
+    "all": "All",
+    "accountsCount": "{count, plural, one {# account} other {# accounts}}",
+    "categoriesCount": "{count, plural, one {# category} other {# categories}}"
+   },
    "allOfGroup": "All",
    "recurring": "Recurring"
   },

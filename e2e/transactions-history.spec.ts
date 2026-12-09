@@ -190,4 +190,20 @@ test.describe("historial de movimientos (#116)", () => {
     await page.getByRole("button", { name: "Limpiar todo" }).dispatchEvent("click");
     await expect(page).not.toHaveURL(/from=|to=|range=/);
   });
+
+  test("Filtros: Categorías y Cuentas son filas con valor resumido que abren un selector (#124)", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await expect(page.getByRole("button", { name: /^Categorías/ })).toContainText("Todas");
+    const accounts = page.getByRole("button", { name: /^Cuentas/ });
+    await expect(accounts).toContainText("Todas");
+
+    // El demo no trae subcategorías: el grupo con "Todas" es una moneda con 2+ cuentas (UYU).
+    await accounts.click();
+    const all = page.getByRole("checkbox", { name: "Todas" }).first();
+    await all.click();
+    await expect(all).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Listo" }).click();
+    await expect(accounts).toContainText("· todas");
+  });
 });

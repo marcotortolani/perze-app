@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.42 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En los filtros de Movimientos, Categorías y Cuentas ahora son una fila que muestra lo elegido ("Comida · todas", "2 cuentas") y abre una lista con un grupo por categoría principal o por moneda, donde podés marcar varias a la vez. "Todas" ahora incluye también la categoría principal, y esa categoría ya no se elige sola: se elige con "Todas" o por sus subcategorías.
+
 ## 0.58.41 — 9 de diciembre de 2026
 
 ### Nuevo
