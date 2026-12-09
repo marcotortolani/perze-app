@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.25] — 2026-12-09
+
+### Eliminar facturas anuladas, con deshacer (#107)
+
+Sin cambios de esquema, RLS ni dependencias: el borrado ya era soft delete (`deleted_at`) por el outbox y `softDelete` ya aceptaba `void`.
+
+- **`InvoiceDetailContent.tsx`:** una anulada muestra "Eliminar factura" (ghost) debajo de "Deshacer anulación". `deleteDraft` pasa a `deleteInvoice`, con el texto del toast según el estado; toast con deshacer (`invoicesRepo.restore`) y `router.back()`, sin diálogo (reversible, no confirmable). En anuladas el botón exige `canWrite`; el de borradores queda como estaba.
+- **`invoice-list.ts`:** `canDeleteInvoice(status)`: solo borrador y anulada. Una emitida primero se anula (queda el rastro) y una cobrada primero deshace el cobro. Las patas de una anulada ya están soft-borradas por `undoCollect`, así que el guard del servidor tampoco se activa.
+- **i18n:** `invoicing.detail.deleteInvoice` e `invoiceDeleted` en es/en/pt.
+- Tests: `canDeleteInvoice` y dos casos en `invoices-repo.test.ts` (anulada: eliminar + restaurar; cobrar → deshacer → anular → eliminar sin patas vivas).
+
+---
+
 ## [0.58.24] — 2026-12-09
 
 ### El resalte de la fila seleccionada de Facturación tiene aire a los lados (#106)

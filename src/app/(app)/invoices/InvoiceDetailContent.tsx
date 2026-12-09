@@ -20,7 +20,7 @@ import { invoicesRepo, type InvoiceActor, type InvoiceLabels } from "@/lib/repos
 import { showUndoToast } from "@/lib/undo-toast";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import { bpsToPercentText } from "@/features/invoices/invoice-format";
-import { daysSince } from "@/features/invoices/invoice-list";
+import { canDeleteInvoice, daysSince } from "@/features/invoices/invoice-list";
 import { invoiceErrorKey } from "@/features/invoices/invoice-errors";
 import { missingForIssue } from "@/features/invoices/invoice-math";
 import { undoAccess } from "@/features/invoices/undo-access";
@@ -222,12 +222,13 @@ export function InvoiceDetailContent({ id }: { id: string }) {
       invalidate();
       toast(t("invoicing.detail.collectRedone"));
     });
-  const deleteDraft = () =>
+  // Borrador o anulada (`canDeleteInvoice`): soft delete con deshacer, sin diálogo de confirmación.
+  const deleteInvoice = () =>
     run(async () => {
       await invoicesRepo.softDelete(invoice.id);
       invalidate();
       showUndoToast(
-        t("invoicing.detail.draftDeleted"),
+        invoice.status === "void" ? t("invoicing.detail.invoiceDeleted") : t("invoicing.detail.draftDeleted"),
         t("common.undo"),
         async () => {
           await invoicesRepo.restore(invoice.id);
@@ -291,7 +292,6 @@ export function InvoiceDetailContent({ id }: { id: string }) {
         {invoice.status === "draft" ? (
           <>
             <Button size="lg" onClick={edit}>{t("invoicing.detail.complete")}</Button>
-            <Button variant="ghost" disabled={busy} onClick={() => void deleteDraft()}>{t("invoicing.detail.deleteDraft")}</Button>
           </>
         ) : null}
         {invoice.status === "issued" ? (
@@ -349,6 +349,9 @@ export function InvoiceDetailContent({ id }: { id: string }) {
           </>
         ) : null}
         {invoice.status === "void" ? <Button variant="secondary" disabled={busy} onClick={() => void unvoidInvoice()}>{t("invoicing.detail.unvoid")}</Button> : null}
+        {canDeleteInvoice(invoice.status) && (invoice.status === "draft" || canWrite) ? (
+          <Button variant="ghost" disabled={busy} onClick={() => void deleteInvoice()}>{invoice.status === "draft" ? t("invoicing.detail.deleteDraft") : t("invoicing.detail.deleteInvoice")}</Button>
+        ) : null}
       </div>
 
       {collectable && collectOpen ? (

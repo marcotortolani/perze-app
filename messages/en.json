@@ -2313,6 +2313,8 @@
    "voided": "Invoice {number} voided.",
    "unvoided": "Void undone.",
    "draftDeleted": "Draft deleted.",
+   "deleteInvoice": "Delete invoice",
+   "invoiceDeleted": "Invoice deleted.",
    "actionFailed": "We couldn't do that. Try again.",
    "collect": "Mark as collected",
    "collectedToast": "Invoice {number} collected: {account} gains {amount}.",

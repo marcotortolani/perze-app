@@ -2313,6 +2313,8 @@
    "voided": "Fatura {number} anulada.",
    "unvoided": "Anulação desfeita.",
    "draftDeleted": "Rascunho apagado.",
+   "deleteInvoice": "Excluir fatura",
+   "invoiceDeleted": "Fatura excluída.",
    "actionFailed": "Não conseguimos fazer isso. Tente de novo.",
    "collect": "Recebi",
    "collectedToast": "Fatura {number} recebida: {account} soma {amount}.",

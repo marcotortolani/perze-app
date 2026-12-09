@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.25 — 9 de diciembre de 2026
+
+### Nuevo
+
+- Ahora podés eliminar una factura anulada desde su detalle. Si te arrepentís, el aviso trae "Deshacer".
+
 ## 0.58.24 — 9 de diciembre de 2026
 
 ### Arreglado

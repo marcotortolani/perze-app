@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AccountRow, InvoicePartnerRow, InvoiceRow } from "@/lib/db/schema";
-import { daysSince, groupInvoices, liabilityRows, summarizePending } from "./invoice-list";
+import { canDeleteInvoice, daysSince, groupInvoices, liabilityRows, summarizePending } from "./invoice-list";
 import { partnerLiabilityId, taxLiabilityId } from "./liability-accounts";
 
 function inv(id: string, patch: Partial<InvoiceRow> = {}): InvoiceRow {
@@ -120,5 +120,14 @@ describe("daysSince", () => {
   });
   it("una fecha futura da 0, no negativo", () => {
     expect(daysSince("2026-12-10", "2026-12-03")).toBe(0);
+  });
+});
+
+describe("canDeleteInvoice", () => {
+  it("solo borradores y anuladas se eliminan; emitidas y cobradas no", () => {
+    expect(canDeleteInvoice("draft")).toBe(true);
+    expect(canDeleteInvoice("void")).toBe(true);
+    expect(canDeleteInvoice("issued")).toBe(false);
+    expect(canDeleteInvoice("collected")).toBe(false);
   });
 });

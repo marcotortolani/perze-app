@@ -158,6 +158,27 @@ describe("invoicesRepo", () => {
       expect(await invoicesRepo.list(HH)).toHaveLength(1);
     });
 
+    it("una anulada se elimina y se restaura con deshacer; desaparece de la lista y libera el número", async () => {
+      const { invoice } = await issued();
+      await invoicesRepo.markVoid(invoice.id);
+      await invoicesRepo.softDelete(invoice.id);
+      expect(await invoicesRepo.list(HH)).toHaveLength(0);
+      await invoicesRepo.restore(invoice.id);
+      const [restored] = await invoicesRepo.list(HH);
+      expect(restored?.status).toBe("void");
+    });
+
+    it("una que pasó por cobrar → deshacer cobro → anular se elimina sin patas vivas", async () => {
+      const { invoice } = await issued();
+      await invoicesRepo.collect(invoice.id, collectParams);
+      await invoicesRepo.undoCollect(invoice.id, { userId: USER, role: "member" });
+      await invoicesRepo.markVoid(invoice.id);
+      await invoicesRepo.softDelete(invoice.id);
+      expect(await invoicesRepo.list(HH)).toHaveLength(0);
+      const live = (await getDb().transactions.toArray()).filter((tx) => tx.invoiceId === invoice.id && tx.deletedAt === null);
+      expect(live).toHaveLength(0);
+    });
+
     it("hasInvoicesForAccount: pasar a privada una cuenta con facturas se bloquea desde #069", async () => {
       const { account, invoice } = await issued();
       expect(await invoicesRepo.hasInvoicesForAccount(account.id)).toBe(true);

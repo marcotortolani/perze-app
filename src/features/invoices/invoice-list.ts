@@ -20,6 +20,14 @@ function newestFirst(a: InvoiceRow, b: InvoiceRow): number {
   return ka === kb ? 0 : ka < kb ? 1 : -1;
 }
 
+/**
+ * Qué estados se pueden eliminar desde el detalle: borradores y anuladas. Una emitida primero se anula (queda el rastro) y
+ * una cobrada primero se deshace el cobro. Es la regla de la UI; `invoicesRepo.softDelete` solo bloquea las cobradas.
+ */
+export function canDeleteInvoice(status: InvoiceRow["status"]): boolean {
+  return status === "draft" || status === "void";
+}
+
 export function groupInvoices(rows: readonly InvoiceRow[]): InvoiceGroups {
   const live = rows.filter((i) => i.deletedAt === null).sort(newestFirst);
   return {
