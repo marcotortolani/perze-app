@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.32] — 2026-12-09
+
+### En una factura se elige la moneda, y la cuenta de cobro es de esa moneda (#114)
+
+Sin cambios de esquema, RLS, migraciones ni dependencias (`invoices.currency_code` ya existía; el trigger `invoices_currency_matches` ya exigía cuenta y factura en la misma moneda).
+
+- **Causa:** `InvoiceForm` derivaba la moneda de la cuenta elegida o de la base: no se podía facturar en otra moneda y la lista ofrecía cuentas de cualquier moneda.
+- **`invoice-form.ts`:** `InvoiceFormState.currencyCode` (`null` = sugerida). `resolveFormCurrency` (elegida → la de la cuenta elegida → la de la cuenta sugerida por `defaultCollectionAccountId` → base), `accountsInCurrency`, `accountMatchesCurrency`, `resolveAccountForCurrency` (descarta una cuenta de otra moneda y re-sugiere entre las que coinciden) y `withCurrency`. Cambiar la moneda reinterpreta el neto con los decimales de la nueva (`convertMinorUnits`, bigint half-even, sin float; USD 12,50 → JPY 13) y descarta el impuesto corregido, con el aviso existente. Se elimina `withAccount` (elegir cuenta ya no puede cambiar la moneda).
+- **`InvoiceForm.tsx`:** fila "Moneda" (Sheet + `SelectableRow`, chip de código, sin banderas) con las monedas de las cuentas del hogar; con una sola moneda la fila no se muestra (como `CurrencyPickerSheet`, no se ofrece lo que no se puede cambiar). La lista de cuentas se filtra por moneda; sin cuentas compartidas en esa moneda, mensaje con salida ("Crear cuenta en X" → `/accounts/new`). Cobrada: la moneda queda como solo lectura (#081).
+- **`invoices-repo.ts`:** `InvoiceInput.currencyCode` (opcional); con cuenta y moneda distintas lanza `currencyMismatch`. Sin cuenta se guarda la moneda elegida.
+- i18n es/en/pt: `invoicing.form.rows.currency*`, `noAccountsInCurrency`, `createAccountInCurrency`, `accountChangedDiscarded` reescrito.
+- **Tests:** `invoice-form.test.ts` (moneda por defecto, filtro, limpieza de cuenta, decimales, validación), `invoices-repo.test.ts` (`currencyMismatch`).
+
 ## [0.58.31] — 2026-12-09
 
 ### Un cobro de factura se ve como una sola fila por el total, con su desglose (#113)
