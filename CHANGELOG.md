@@ -6,6 +6,29 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.20] — 2026-12-09
+
+### El sync ya no deja filas congeladas ni cambios atascados sin avisar (#061)
+
+Sin cambios de esquema, RLS, migraciones ni dependencias. Dexie no sube de versión.
+
+- **Pull (`src/lib/offline/pull.ts`):**
+  - `outboxBlocks` reemplaza a `blockedEntityIds` y separa `active` (pending/syncing/failed) de `keepLocal` (insert terminal). Las entradas `dead` y `conflict` ya no congelan la fila: recibe la versión del servidor y la entrada queda en el outbox con su `payload`. Caso que lo motivó: una cuenta con un `update` terminal no se refrescaba nunca (nombre ni saldo) en el dispositivo donde se atascó.
+  - Un `insert` terminal es la única copia de la fila: la poda no la toca.
+  - `pullTransactions`: el put sigue bloqueado para cualquier entrada (TEC-05 asume que la fila local es la local), pero el watermark solo lo retienen las entradas activas. Antes un `update` terminal hacía que cada pull volviera a bajar todo lo editado desde esa fila.
+  - `cleanTerminalDeletes`: un `delete` terminal cuya fila ya no existe en el servidor (o llega con `deleted_at`) se limpia solo, con su espejo de `db.conflicts`. Solo para ids de la lista local del hogar que se refresca (el outbox es por usuario: un delete terminal de otro hogar no se toca). Los `update` e `insert` terminales nunca se borran solos.
+- **Push (`sync-worker.ts`, `outbox.ts`):**
+  - 42501 en el UPDATE y 23505/42501 en el fallback a insert pasan a `dead` al primer intento (`TerminalSyncError`), con el paso y el código.
+  - `insert` de `transactions` con 23503 sobre la cuenta (se detecta por los nombres exactos `transactions_account_id_fkey` / `transactions_counter_account_id_fkey`): espera con `outbox.markWaiting` (reprograma sin `attempts++`) si el `insert` de la cuenta sigue activo en la cola; si no, `dead` con "la cuenta X no existe en el servidor". Un 23503 de otra FK sigue con el reintento normal.
+  - `lastError` antepone el código (`[23505] …`). El 42501 transitorio de las patas de factura (rama de insert) no cambia.
+- **Aviso:**
+  - `useStuckSyncCount` cuenta `dead` de cualquier tabla y `conflict` de tablas que no son `transactions`. Filtra por `payload.householdId` cuando viene; sin él cuenta igual (en multi-hogar puede sumar entradas de otro hogar del mismo usuario).
+  - Inicio: un solo `Banner status="error"` con el total (copy nuevo solo si hay atascados; si no, el de conflictos de siempre). Más: el `StatusBadge` de "Estado de sincronización" suma los atascados. Sin badge en el `Sidebar`.
+  - Sync: una entrada terminal que no es `insert` y cuya fila ya no existe muestra "Ya no existe en el servidor" y solo ofrece Descartar (`isOrphanedEntry`, calculado al renderizar).
+- **Manifest:** `share_target.enctype` = `application/x-www-form-urlencoded`. Es GET con params en la query y `/add` los lee de ahí, sin archivos.
+- **Fuera de alcance:** `SyncDot` en `syncing` durante el pull, y el service worker (`/rest/v1/*`), quedan para tarjetas aparte.
+- **Tests:** pull con terminales (`pull.test.ts`), clasificación de errores (`sync-worker-terminal.test.ts`), hook (`use-stuck-sync-count.test.tsx`) y `orphan-entry.test.ts`. Tres tests existentes ajustados al prefijo `[código]` de `lastError`.
+
 ## [0.58.19] — 2026-12-09
 
 ### Migración a las API keys nuevas de Supabase (#093)

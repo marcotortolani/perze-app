@@ -40,6 +40,17 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.20 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Si hay cambios que no se pudieron subir, ahora te avisamos en Inicio y en Más → Estado de sincronización, en el celular y en la computadora.
+
+### Arreglado
+
+- Una cuenta que quedaba con datos viejos en un dispositivo porque un cambio se había trabado ahora se actualiza con lo último del servidor, y el cambio trabado queda en Sync para que decidas qué hacer.
+- Los errores de sincronización ahora dicen qué pasó y se marcan enseguida, en vez de reintentarse varias veces con un mensaje confuso.
+
 ## 0.58.13 — 8 de diciembre de 2026
 
 - Si confirmás el resumen de una tarjeta antes del día de cierre que tenías configurado, ahora se abre enseguida el ciclo siguiente y los consumos de esos días ya no quedan sin resumen.

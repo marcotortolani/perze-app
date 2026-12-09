@@ -23,6 +23,23 @@ class SyncConflictError extends Error {
 }
 
 /**
+ * #061 — el servidor rechazó la entrada por un motivo que reintentar no arregla (RLS sobre una fila
+ * que existe, FK a una cuenta que no está): pasa a `dead` en el primer intento, con el paso y el código.
+ */
+class TerminalSyncError extends Error {}
+
+/** #061 — el padre (la cuenta) todavía sube desde este mismo outbox: espera sin gastar intentos. */
+class WaitingForParentError extends Error {}
+
+/** `code` de un `PostgrestError` (objeto plano, no `Error`), si lo trae. */
+function errorCode(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "code" in error && typeof (error as { code: unknown }).code === "string") {
+    return (error as { code: string }).code;
+  }
+  return null;
+}
+
+/**
  * `error instanceof Error` daba falso para lo que de verdad se tira acá:
  * un `PostgrestError` de Supabase (`{ message, code, details, hint }`) es
  * un objeto plano, no una subclase de `Error` — caía siempre a
@@ -31,6 +48,13 @@ class SyncConflictError extends Error {
  * `lastError` y mostrado en Ajustes → Estado de sincronización.
  */
 function errorMessage(error: unknown): string {
+  const message = rawErrorMessage(error);
+  // #061: el código de Postgres va delante para que Sync muestre la causa real (23505, 42501…).
+  const code = errorCode(error);
+  return code && !message.includes(code) ? `[${code}] ${message}` : message;
+}
+
+function rawErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null && "message" in error && typeof (error as { message: unknown }).message === "string") {
     return (error as { message: string }).message;
@@ -106,8 +130,10 @@ async function doDrainOutbox(supabase: SupabaseClient): Promise<DrainResult> {
           conflictCount++;
           continue;
         }
-        if (error instanceof LiabilityAccountOwnershipError) {
-          // M2 — terminal: reintentar no cambia de quién es esa fila. Queda `dead` con el motivo, visible en Sync.
+        if (error instanceof WaitingForParentError) {
+          await outbox.markWaiting(entry.id!, errorMessage(error));
+        } else if (error instanceof LiabilityAccountOwnershipError || error instanceof TerminalSyncError) {
+          // M2 / #061 — terminal: reintentar no cambia de quién es esa fila ni crea la cuenta que falta. Queda `dead` con el motivo, visible en Sync.
           await outbox.markDead(entry.id!, errorMessage(error));
         } else {
           await outbox.markFailed(entry.id!, errorMessage(error));
@@ -375,6 +401,9 @@ async function syncOne(
       }
       return;
     }
+    if (error && error.code === "23503" && entry.table === "transactions") {
+      await classifyMissingAccount(entry, payload, error);
+    }
     if (error) throw error;
     return;
   }
@@ -394,6 +423,13 @@ async function syncOne(
   // ningún error visible, y el próximo pull pisaba el valor optimista
   // local con el que nunca cambió en el servidor.
   const { error, data } = await supabase.from(config.supabaseTable).update(row).eq("id", entry.entityId).select("id");
+  if (error && error.code === "42501") {
+    // #061 — Postgres exige que la fila RESULTANTE pase la policy de SELECT: un payload que la deja fuera de tu
+    // alcance (visibilidad u dueño) se rechaza siempre igual. Reintentar no lo arregla nunca.
+    throw new TerminalSyncError(
+      `El servidor rechazó el cambio en ${entry.table}/${entry.entityId}: puede que tu rol ya no permita editarlo, o que el cambio deje la fila fuera de tu alcance (visibilidad o dueño) (paso: update, código 42501).`
+    );
+  }
   if (error) throw error;
   if (!data || data.length === 0) {
     // 0 filas afectadas es ambiguo: o la fila no existe todavía en el
@@ -416,6 +452,38 @@ async function syncOne(
       );
     }
     const { error: insertError } = await supabase.from(config.supabaseTable).insert(row);
+    if (insertError && (insertError.code === "23505" || insertError.code === "42501")) {
+      // #061 — el update no afectó filas, el SELECT no la vio y el INSERT choca: la fila existe pero este
+      // usuario no la ve ni la puede editar. Antes se veía "duplicate key"/"RLS" tras 8 reintentos.
+      throw new TerminalSyncError(
+        `La fila ${entry.table}/${entry.entityId} existe en el servidor pero no tenés permiso para verla o editarla (paso: insert tras update vacío, código ${insertError.code}).`
+      );
+    }
     if (insertError) throw insertError;
   }
+}
+
+/**
+ * #061 — un `insert` de `transactions` con 23503 sobre la FK de la cuenta:
+ *  - la cuenta tiene su propio `insert` activo en el outbox → espera (sin gastar intentos);
+ *  - si no, la cuenta no está en el servidor ni en la cola → `dead` con mensaje claro.
+ * Un 23503 de otra FK (categoría, etc.) no se toca: sigue el reintento normal.
+ */
+async function classifyMissingAccount(entry: OutboxEntryRow, payload: Record<string, unknown>, insertError: unknown): Promise<void> {
+  const e = insertError as { message?: unknown; details?: unknown };
+  const text = `${String(e.message ?? "")} ${String(e.details ?? "")}`;
+  // Nombres exactos de las FK: un `includes("account")` también matchearía otras constraints.
+  const isCounter = text.includes("transactions_counter_account_id_fkey");
+  if (!isCounter && !text.includes("transactions_account_id_fkey")) return;
+  const accountId = isCounter ? payload.counterAccountId : payload.accountId;
+  if (typeof accountId !== "string") return;
+  const parent = await getDb()
+    .outbox.where("entityId")
+    .equals(accountId)
+    .filter((o) => o.table === "accounts" && o.op === "insert" && (o.status === "pending" || o.status === "syncing" || o.status === "failed"))
+    .first();
+  if (parent) {
+    throw new WaitingForParentError(`La cuenta ${accountId} todavía no subió: el movimiento espera a que se sincronice (código 23503).`);
+  }
+  throw new TerminalSyncError(`La cuenta ${accountId} no existe en el servidor (paso: insert del movimiento, código 23503).`);
 }

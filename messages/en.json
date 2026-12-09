@@ -1083,7 +1083,9 @@
   "resolved": "Conflict resolved.",
   "badgeCount": "{count, plural, one {# conflict} other {# conflicts}}",
   "homeBanner": "{count, plural, one {There is # transaction with a sync conflict.} other {There are # transactions with a sync conflict.}}",
-  "homeBannerAction": "Review"
+  "homeBannerAction": "Review",
+  "homeBannerStuck": "{count, plural, one {# change could not be uploaded to the server.} other {# changes could not be uploaded to the server.}}",
+  "badgeCountStuck": "{count, plural, one {# not uploaded} other {# not uploaded}}"
  },
  "syncDiagnosticsPage": {
   "title": "Sync status",
@@ -1110,7 +1112,8 @@
   "retriedAll": "{count} entries back in the queue",
   "discard": "Discard",
   "discarded": "Discarded.",
-  "discardBusy": "It's syncing right now — wait a moment and try again."
+  "discardBusy": "It's syncing right now — wait a moment and try again.",
+  "orphan": "It no longer exists on the server: it can only be discarded."
  },
  "notificationsPage": {
   "title": "Notifications",

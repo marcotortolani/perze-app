@@ -27,6 +27,7 @@ import { useBudgets } from "@/hooks/use-budgets";
 import { pickBudgetClosureCandidate } from "@/lib/analytics/budget-closure";
 import { budgetClosureKey, useBudgetClosureBannerStore } from "@/stores/budget-closure-banner-store";
 import { useConflicts } from "@/hooks/use-conflicts";
+import { useStuckSyncCount } from "@/hooks/use-stuck-sync-count";
 import { usePendingMutations } from "@/lib/offline";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import type { ErrorStateProps } from "@/design-system/feedback/ErrorState";
@@ -88,7 +89,9 @@ export interface HomeDataReady {
   dismissBirthdayBanner: (year: number) => void;
   now: Date;
   pending: number | undefined;
-  conflicts: ReturnType<typeof useConflicts>["conflicts"];
+  /** Conflictos de movimientos (`conflictCount`) + cambios muertos o en conflicto de otras tablas (`stuckCount`). */
+  conflictCount: number;
+  stuckCount: number;
   showReminderBanner: boolean;
   activeReminder: ReminderId | null;
   showRecurringDueBanner: boolean;
@@ -234,6 +237,8 @@ export function useHomeDataState(): HomeDataState {
   const isCardPayment = useIsCardPayment(household?.id);
   const pending = usePendingMutations();
   const { conflicts } = useConflicts(household?.id);
+  const stuckCount = useStuckSyncCount(household?.id) ?? 0;
+  const syncIssueCount = conflicts.length + stuckCount;
   const activeReminder = useActiveReminder({ hasExactBirthDate: !!profile?.birthDate && profile.birthDatePrecision === "exact", enabledModules: household?.enabledModules });
   const { data: recurringRules } = useRecurringRules(household?.id);
   const { data: recurringOccurrences } = useRecurringOccurrences(household?.id);
@@ -384,8 +389,8 @@ export function useHomeDataState(): HomeDataState {
   // cualquier otro aviso, nunca apilados. El de recurrentes vencidos pisa
   // al recordatorio informativo genérico (mismo motivo: es información
   // accionable de plata, no un tip de producto) pero nunca al revés.
-  const showRecurringDueBanner = !showBirthdayBanner && !(pending && pending > 0) && conflicts.length === 0 && dueManualRecurringCount > 0;
-  const showReminderBanner = !showBirthdayBanner && !(pending && pending > 0) && conflicts.length === 0 && !showRecurringDueBanner && !!activeReminder;
+  const showRecurringDueBanner = !showBirthdayBanner && !(pending && pending > 0) && syncIssueCount === 0 && dueManualRecurringCount > 0;
+  const showReminderBanner = !showBirthdayBanner && !(pending && pending > 0) && syncIssueCount === 0 && !showRecurringDueBanner && !!activeReminder;
 
   // Banner de cierre de período — la prioridad MÁS BAJA de la cadena: solo
   // aparece cuando ninguno de los cuatro banners de arriba (offline,
@@ -403,7 +408,7 @@ export function useHomeDataState(): HomeDataState {
   const showBudgetClosureBanner =
     !showBirthdayBanner &&
     !(pending && pending > 0) &&
-    conflicts.length === 0 &&
+    syncIssueCount === 0 &&
     !showRecurringDueBanner &&
     !showReminderBanner &&
     !!closureCandidate &&
@@ -420,7 +425,8 @@ export function useHomeDataState(): HomeDataState {
       dismissBirthdayBanner,
       now,
       pending,
-      conflicts,
+      conflictCount: conflicts.length,
+      stuckCount,
       showReminderBanner,
       activeReminder,
       showRecurringDueBanner,

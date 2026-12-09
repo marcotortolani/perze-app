@@ -53,6 +53,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     share_target: {
       action: "/add",
       method: "GET",
+      // #061: Chrome avisa si falta `enctype`. Con GET los params viajan en la query (sin archivos), así que
+      // urlencoded es el valor que corresponde y no cambia el comportamiento.
+      enctype: "application/x-www-form-urlencoded",
       params: { title: "title", text: "note", url: "url" },
     },
   };
