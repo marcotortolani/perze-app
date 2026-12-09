@@ -16,6 +16,7 @@ import { useTransactionTagsFor } from "@/hooks/use-transaction-tags";
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useOwnAccess } from "@/hooks/use-own-access";
 import { money } from "@/lib/money/money";
+import { collapseInvoiceCollections, collectionTitle } from "@/features/movements/invoice-collection-rows";
 import { formatAmountCompact } from "@/lib/money/format";
 import { moduleQuickActions } from "@/lib/search/quick-actions";
 import { normalize, scoreMatch, searchAll, type Searchable, type SearchResult } from "@/lib/search/rank";
@@ -114,7 +115,27 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     for (const tg of tags) {
       items.push({ id: tg.id, group: "tags", title: tg.name, href: `/transactions?tag=${tg.id}`, icon: "tag" });
     }
-    for (const tx of transactions) {
+    // #113 — "Factura 12" devuelve un resultado por cobro, no una por cada pata.
+    const collapsed = collapseInvoiceCollections(transactions, transactions);
+    for (const entry of collapsed) {
+      if (entry.type === "collection") {
+        const legTagNames = entry.legs.flatMap((leg) => (tagIdsByTx.get(leg.id) ?? []).map((tagId) => tagById.get(tagId)?.name).filter((name): name is string => !!name));
+        const ownLeg = entry.legs.find((leg) => leg.invoiceLeg === "own");
+        const clientName = ownLeg ? (tagIdsByTx.get(ownLeg.id) ?? []).map((tagId) => tagById.get(tagId)?.name).find((name): name is string => !!name) : undefined;
+        const collectionCategory = entry.categoryId ? categoryById.get(entry.categoryId) : undefined;
+        items.push({
+          id: entry.key,
+          group: "transactions",
+          title: collectionTitle(entry.anchor.note, clientName, t("transactions.collection.bare")),
+          meta: formatAmountCompact(money(entry.total, entry.currencyCode), { showSign: false }),
+          href: `/transactions?tx=${entry.anchor.id}`,
+          icon: (collectionCategory?.icon as string | undefined) ?? "cart",
+          sortKey: entry.anchor.occurredAt,
+          keywords: legTagNames.length > 0 ? [...new Set(legTagNames)] : undefined,
+        });
+        continue;
+      }
+      const tx = entry.tx;
       const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
       const title = category ? categoryLabel(category) : (tx.note ?? t("search.noNote"));
       const txTagNames = (tagIdsByTx.get(tx.id) ?? []).map((tagId) => tagById.get(tagId)?.name).filter((name): name is string => !!name);

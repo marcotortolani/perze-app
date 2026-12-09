@@ -656,6 +656,17 @@
    "notFound": "Não encontramos essa movimentação.",
    "back": "Voltar",
    "adjustmentNotEditable": "Um ajuste de conciliação não pode ser editado: apague e concilie a conta de novo."
+  },
+  "collection": {
+   "bare": "Fatura",
+   "breakdown": {
+    "title": "Recebimento de fatura",
+    "entered": "Entrou em {account}",
+    "own": "Sua parte · receita",
+    "tax": "Imposto · a pagar",
+    "partner": "{name} · a pagar",
+    "viewInvoice": "Ver fatura"
+   }
   }
  },
  "accountsPage": {

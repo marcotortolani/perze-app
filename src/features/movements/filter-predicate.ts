@@ -23,7 +23,14 @@ export function matchesNonDateFilters(
   payeeId: string | null
 ): boolean {
   if (filters.kind !== "all" && tx.kind !== filters.kind) return false;
-  if (filters.accountIds.length > 0 && !filters.accountIds.includes(tx.accountId)) return false;
+  if (filters.accountIds.length > 0 && !filters.accountIds.includes(tx.accountId)) {
+    // #113: las patas de impuesto y socio de un cobro de factura salen del pasivo (`accountId`) y entran en la
+    // cuenta de cobro (`counterAccountId`). Filtrando por la cuenta de cobro tienen que pasar también, para que
+    // la lista pueda mostrar el cobro completo como una sola fila por el total. Solo para cobros de factura: el
+    // resto de las transferencias sigue filtrando por el lado que descuenta.
+    const collectionAccountId = tx.invoiceId !== null && tx.kind === "transfer" ? tx.counterAccountId : null;
+    if (collectionAccountId === null || !filters.accountIds.includes(collectionAccountId)) return false;
+  }
   if (filters.categoryIds.length > 0 && (!tx.categoryId || !filters.categoryIds.includes(tx.categoryId))) return false;
   if (filters.recurringIds.length > 0 && (!tx.recurringId || !filters.recurringIds.includes(tx.recurringId))) return false;
   if (filters.tagIds.length > 0) {

@@ -28,7 +28,7 @@ const tx = {
 
 vi.mock("../../home-data", () => ({
   useHomeData: () => ({
-    recentTransactions: [tx],
+    recentTransactions: [{ type: "tx", tx }],
     accountById: new Map([["a1", { name: "Cuenta" }]]),
     categoryById: new Map(),
     tagNamesByTx: new Map(),

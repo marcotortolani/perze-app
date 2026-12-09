@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.31 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Cuando cobrás una factura, ahora se ve como un solo movimiento por el total en tu cuenta, en Movimientos, en el inicio y en la búsqueda. Al abrirlo ves el desglose: tu parte, el impuesto y lo del socio.
+
 ## 0.58.30 — 9 de diciembre de 2026
 
 ### Mejorado
