@@ -59,6 +59,7 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
   const pending = usePendingMutations();
   const { data: syncMap = {} } = useInvoiceSyncMap();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
+  const isDesktop = useIsDesktop();
   const errorState = useQueryErrorState(invoicesQuery, { what: t("invoicing.list.errorWhat"), next: t("invoicing.list.errorNext") });
   const [showAllCollected, setShowAllCollected] = useState(false);
   const [showVoided, setShowVoided] = useState(false);
@@ -156,13 +157,20 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
   const liabilityLabel = (r: (typeof liabilities)[number]) => (r.kind === "tax" ? t("invoicing.list.liabilityTax") : r.kind === "partner" ? t("invoicing.list.liabilityPartner", { name: r.partnerName ?? "" }) : t("invoicing.list.liabilityOther", { name: r.account.name }));
   const liabilityMeta = (r: (typeof liabilities)[number]) => (r.credit > 0n ? t("invoicing.list.liabilityCreditMeta") : r.kind === "tax" ? t("invoicing.list.liabilityTaxMeta") : r.kind === "partner" ? t("invoicing.list.liabilityPartnerMeta") : undefined);
 
+  const topControls = (
+    <>
+      {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
+      <InvoicesControlBar query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
+    </>
+  );
+
   return (
     <div className="scroll-fade-bottom flex h-full min-h-0 flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px" } as CSSProperties}>
-      {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
+      {isDesktop ? topControls : null}
 
-      <InvoicesControlBar query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort} />
-
-      <div ref={scrollerRef} className="scroll-bleed-x scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
+      {/* #120: el scroller llega hasta el borde (la lista pasa por detrás de las barras); en mobile el banner y el buscador van adentro. */}
+      <div ref={scrollerRef} className="scroll-bleed-x scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-[calc(var(--chrome-bottom)_+_7rem)] lg:pb-6" style={{ paddingTop: isDesktop ? 16 : "var(--chrome-top)" }}>
+        {!isDesktop ? topControls : null}
         {searching && noMatches ? <EmptyState message={t("invoicing.list.search.noResults")} actionLabel={t("invoicing.list.search.clear")} onAction={() => setQuery("")} /> : null}
 
         {summary && !searching ? (
@@ -215,9 +223,9 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
         ) : null}
       </div>
 
-      {/* #111 — `/invoices` es de `OWN_SCROLLER_ROUTES`: <main> no reserva la banda de despeje del FAB. El FAB del tab bar sube
+      {/* #111/#120 — mobile: el botón va absoluto al pie (el scroller llega al borde y pasa por detrás) y sube `--chrome-bottom` sobre el tab bar. <main> no reserva la banda de despeje del FAB. El FAB del tab bar sube
           18px sobre el borde (`translateY(-18px)`), así que en mobile el botón se separa 18px + 8px de aire y no más. */}
-      <div className="shrink-0 pb-[26px] pt-2 lg:pb-4">
+      <div className="chrome-follow-bottom absolute inset-x-0 bottom-0 pb-[26px] pt-2 lg:static lg:shrink-0 lg:pb-4">
         {/* Un solo violeta: en desktop, con el detalle abierto el primario es "Se cobró" y esta baja a secundaria. */}
         <Button size="lg" variant={isSplit && activeId ? "secondary" : "primary"} onClick={goNew}>
           {t("invoicing.list.newInvoice")}

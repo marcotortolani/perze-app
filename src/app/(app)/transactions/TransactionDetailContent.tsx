@@ -283,10 +283,14 @@ export function TransactionDetailContent({ id }: { id: string }) {
             dicen qué precio pagaste en el mercado donde compraste — y sin
             ellos no hay forma de auditar si la tasa aplicada fue la
             correcta. */}
-        {/* #113 — en un cobro de factura el héroe es el TOTAL que entró en la cuenta (igual que la fila de la lista);
-            la parte propia queda en el desglose. Las patas sueltas y el resto de los movimientos no cambian. */}
+        {/* #122 — en un cobro de factura el héroe es TU PARTE (igual que la fila de Movimientos, que es una vista
+            personal); el total que entró en la cuenta y las partes del socio/impuesto van en el desglose de abajo.
+            Sin pata propia (100% socio/impuesto) la parte es 0: neutro. Las patas sueltas no cambian. */}
         {breakdown ? (
-          <Amount value={money(breakdown.total, breakdown.currencyCode)} size="hero-xl" fit fitFloor={0.4} polarity="positive" mutedDecimals />
+          <>
+            <span className="t-label text-text-muted">{t("transactions.collection.breakdown.own")}</span>
+            <Amount value={money(breakdown.own, breakdown.currencyCode)} size="hero-xl" fit fitFloor={0.4} polarity={breakdown.own > 0n ? "positive" : "neutral"} mutedDecimals />
+          </>
         ) : (
           <TransactionHeroAmount transaction={transaction} polarity={polarity} />
         )}

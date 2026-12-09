@@ -699,6 +699,7 @@
    "adjustmentNotEditable": "Un ajuste de conciliación no se edita: borralo y volvé a conciliar la cuenta."
   },
   "collection": {
+   "ofTotal": "de {total}",
    "bare": "Factura",
    "breakdown": {
     "title": "Cobro de factura",

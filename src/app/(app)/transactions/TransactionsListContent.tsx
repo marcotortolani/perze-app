@@ -203,6 +203,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // El split de dos columnas solo existe de este breakpoint para arriba, y
   // eso cambia qué significa elegir un movimiento (ver `openTransaction`).
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
+  const isDesktop = useIsDesktop();
 
   /**
    * Abre el detalle de un movimiento como SELECCIÓN de esta misma pantalla
@@ -483,7 +484,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
 
   if (!household || accountsLoading || txLoading) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 16 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: "calc(var(--chrome-top) + 16px)" }}>
         <Skeleton width={220} height={16} style={{ marginBottom: 12 }} />
         <SkeletonRow />
         <SkeletonRow />
@@ -556,183 +557,191 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         return days?.from && days.to ? formatDayRange(locale, days, now.getFullYear(), { since: (d) => d, until: (d) => d }) : t("movements.filters.date.customGeneric");
       })();
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: 12 }}>
-      {pending && pending > 0 ? (
-        <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} />
-      ) : null}
-      {/* `flexWrap`: con el calendario abierto y un día elegido son tres
-          chips, y en un teléfono chico no entran en una línea. Que baje el
-          tercero es prolijo; lo que no se puede es que un chip se parta por
-          dentro y quede más alto que sus hermanos. `rowGap` para que las dos
-          filas respiren igual que las columnas. */}
-      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, rowGap: 8, paddingBottom: 12, flexShrink: 0 }}>
-        <button
-          type="button"
-          onClick={() => setFiltersOpen(true)}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--surface-2)", border: 0, borderRadius: "var(--radius-chip)", padding: "8px 14px", cursor: "pointer" }}
-        >
-          <Icon name="filter" size={16} color="var(--text-secondary)" />
-          <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{t("transactions.list.filters")}</span>
-          {activeFilterCount > 0 ? <StatusBadge status="good">{activeFilterCount}</StatusBadge> : null}
-        </button>
-        {/* Toggle de vista, no navegación. Antes esto empujaba a
-            `/transactions/calendar`, una pantalla propia que reimplementaba
-            esta misma lista; ahora el calendario es una vista de acá,
-            gobernada por `?view=calendar`, y elegir un día es un rango de
-            fecha sobre la lista que ya está.
+  // #120: en mobile el banner y la fila de filtros van DENTRO del scroller (la lista pasa por detrás del header y scrollean con ella);
+  // en desktop siguen fijos arriba.
+  const topControls = (
+    <>
+    {pending && pending > 0 ? (
+      <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} />
+    ) : null}
+    {/* `flexWrap`: con el calendario abierto y un día elegido son tres
+        chips, y en un teléfono chico no entran en una línea. Que baje el
+        tercero es prolijo; lo que no se puede es que un chip se parta por
+        dentro y quede más alto que sus hermanos. `rowGap` para que las dos
+        filas respiren igual que las columnas. */}
+    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12, rowGap: 8, paddingBottom: 12, flexShrink: 0 }}>
+      <button
+        type="button"
+        onClick={() => setFiltersOpen(true)}
+        style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--surface-2)", border: 0, borderRadius: "var(--radius-chip)", padding: "8px 14px", cursor: "pointer" }}
+      >
+        <Icon name="filter" size={16} color="var(--text-secondary)" />
+        <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{t("transactions.list.filters")}</span>
+        {activeFilterCount > 0 ? <StatusBadge status="good">{activeFilterCount}</StatusBadge> : null}
+      </button>
+      {/* Toggle de vista, no navegación. Antes esto empujaba a
+          `/transactions/calendar`, una pantalla propia que reimplementaba
+          esta misma lista; ahora el calendario es una vista de acá,
+          gobernada por `?view=calendar`, y elegir un día es un rango de
+          fecha sobre la lista que ya está.
 
-            El estado activo va por superficie de selección, nunca por
-            `--primary-fill`: en cada pantalla hay un solo violeta y es la
-            acción primaria (acá, el FAB). */}
+          El estado activo va por superficie de selección, nunca por
+          `--primary-fill`: en cada pantalla hay un solo violeta y es la
+          acción primaria (acá, el FAB). */}
+      <button
+        type="button"
+        aria-pressed={calendarOpen}
+        onClick={() => (calendarOpen ? calendar.closeCalendar() : calendar.openCalendar())}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          background: calendarOpen ? "var(--selection-surface)" : "var(--surface-2)",
+          boxShadow: calendarOpen ? "inset 0 0 0 1px var(--selection-ring)" : undefined,
+          border: 0,
+          borderRadius: "var(--radius-chip)",
+          padding: "8px 14px",
+          cursor: "pointer",
+        }}
+      >
+        <Icon name="calendar" size={16} color={calendarOpen ? "var(--text-primary)" : "var(--text-secondary)"} />
+        <span style={{ fontSize: 13, color: calendarOpen ? "var(--text-primary)" : "var(--text-secondary)" }}>{t("transactions.list.calendar")}</span>
+      </button>
+      {/* Acceso al historial completo — el default de acá arriba es "este
+          mes" (evita traer todo el historial en la apertura normal), así
+          que hace falta una salida explícita para ir más atrás sin pasar
+          por el sheet de filtros. Toggle de vista, igual que el calendario
+          de al lado: antes empujaba a `/transactions/history`, una
+          pantalla propia que reimplementaba esta misma lista; ahora el
+          historial es una vista de acá, gobernada por `?view=history`. */}
+      <button
+        type="button"
+        aria-pressed={historyOpen}
+        onClick={() => (historyOpen ? history.closeHistory() : history.openHistory())}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          background: historyOpen ? "var(--selection-surface)" : "var(--surface-2)",
+          boxShadow: historyOpen ? "inset 0 0 0 1px var(--selection-ring)" : undefined,
+          border: 0,
+          borderRadius: "var(--radius-chip)",
+          padding: "8px 14px",
+          cursor: "pointer",
+        }}
+      >
+        <Icon name="list" size={16} color={historyOpen ? "var(--text-primary)" : "var(--text-secondary)"} />
+        <span style={{ fontSize: 13, color: historyOpen ? "var(--text-primary)" : "var(--text-secondary)" }}>{t("transactions.list.history")}</span>
+      </button>
+      {/* El alcance del día vive acá y no en la franja de totales: en
+          escritorio la franja está en la otra columna, y el chip tiene que
+          quedar donde se lo ve mientras se recorre la lista. Es además la
+          traducción del viejo chip "todo el mes". */}
+      {calendar.scope.day && !customRange ? (
         <button
           type="button"
-          aria-pressed={calendarOpen}
-          onClick={() => (calendarOpen ? calendar.closeCalendar() : calendar.openCalendar())}
+          aria-label={t("transactions.calendar.wholeMonth")}
+          onClick={() => calendar.selectDay(null)}
           style={{
             display: "flex",
             alignItems: "center",
             gap: 6,
-            background: calendarOpen ? "var(--selection-surface)" : "var(--surface-2)",
-            boxShadow: calendarOpen ? "inset 0 0 0 1px var(--selection-ring)" : undefined,
+            background: "var(--surface-2)",
             border: 0,
             borderRadius: "var(--radius-chip)",
             padding: "8px 14px",
             cursor: "pointer",
+            color: "var(--text-secondary)",
+            fontSize: 13,
+            // Una sola línea, siempre. Con la fecha larga el chip se partía
+            // en dos renglones y quedaba más alto que los de al lado; en un
+            // iPhone SE directamente roto. `flexShrink: 0` para que la fila
+            // de chips no lo apriete cuando no hay ancho: si algo tiene que
+            // ceder, es el espacio libre de la derecha.
+            whiteSpace: "nowrap",
+            flexShrink: 0,
           }}
         >
-          <Icon name="calendar" size={16} color={calendarOpen ? "var(--text-primary)" : "var(--text-secondary)"} />
-          <span style={{ fontSize: 13, color: calendarOpen ? "var(--text-primary)" : "var(--text-secondary)" }}>{t("transactions.list.calendar")}</span>
+          {formatDateMedium(locale, noonUtc(calendar.scope.day))}
+          <Icon name="close" size={14} color="var(--text-secondary)" />
         </button>
-        {/* Acceso al historial completo — el default de acá arriba es "este
-            mes" (evita traer todo el historial en la apertura normal), así
-            que hace falta una salida explícita para ir más atrás sin pasar
-            por el sheet de filtros. Toggle de vista, igual que el calendario
-            de al lado: antes empujaba a `/transactions/history`, una
-            pantalla propia que reimplementaba esta misma lista; ahora el
-            historial es una vista de acá, gobernada por `?view=history`. */}
+      ) : null}
+      {/* Período aplicado desde el historial — separado del chip de día de
+          arriba a propósito: ese vive MIENTRAS el calendario gobierna el
+          rango y desaparece si se cambia de mes; este sobrevive a CERRAR
+          el panel de historial (decisión de producto: elegir un mes es una
+          acción, no un modo de exploración transitorio — ver
+          `useHistoryView`). Los dos nunca coexisten: `calendar.scope.day`
+          solo es no-nulo cuando el rango vino del calendario, y
+          `history.selectedPeriod` solo cuando vino del historial. */}
+      {!calendar.scope.day && !customRange && history.selectedPeriod ? (
         <button
           type="button"
-          aria-pressed={historyOpen}
-          onClick={() => (historyOpen ? history.closeHistory() : history.openHistory())}
+          aria-label={t("transactions.list.clearPeriod")}
+          onClick={() => {
+            const next = new URLSearchParams(searchParams);
+            next.delete("from");
+            next.delete("to");
+            const query = next.toString();
+            router.push(query ? `/transactions?${query}` : "/transactions", { scroll: false });
+          }}
           style={{
             display: "flex",
             alignItems: "center",
             gap: 6,
-            background: historyOpen ? "var(--selection-surface)" : "var(--surface-2)",
-            boxShadow: historyOpen ? "inset 0 0 0 1px var(--selection-ring)" : undefined,
+            background: "var(--surface-2)",
             border: 0,
             borderRadius: "var(--radius-chip)",
             padding: "8px 14px",
             cursor: "pointer",
+            color: "var(--text-secondary)",
+            fontSize: 13,
+            whiteSpace: "nowrap",
+            flexShrink: 0,
           }}
         >
-          <Icon name="list" size={16} color={historyOpen ? "var(--text-primary)" : "var(--text-secondary)"} />
-          <span style={{ fontSize: 13, color: historyOpen ? "var(--text-primary)" : "var(--text-secondary)" }}>{t("transactions.list.history")}</span>
+          {periodLabel(locale, history.selectedPeriod, history.periodStartDay)}
+          <Icon name="close" size={14} color="var(--text-secondary)" />
         </button>
-        {/* El alcance del día vive acá y no en la franja de totales: en
-            escritorio la franja está en la otra columna, y el chip tiene que
-            quedar donde se lo ve mientras se recorre la lista. Es además la
-            traducción del viejo chip "todo el mes". */}
-        {calendar.scope.day && !customRange ? (
-          <button
-            type="button"
-            aria-label={t("transactions.calendar.wholeMonth")}
-            onClick={() => calendar.selectDay(null)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              background: "var(--surface-2)",
-              border: 0,
-              borderRadius: "var(--radius-chip)",
-              padding: "8px 14px",
-              cursor: "pointer",
-              color: "var(--text-secondary)",
-              fontSize: 13,
-              // Una sola línea, siempre. Con la fecha larga el chip se partía
-              // en dos renglones y quedaba más alto que los de al lado; en un
-              // iPhone SE directamente roto. `flexShrink: 0` para que la fila
-              // de chips no lo apriete cuando no hay ancho: si algo tiene que
-              // ceder, es el espacio libre de la derecha.
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            {formatDateMedium(locale, noonUtc(calendar.scope.day))}
-            <Icon name="close" size={14} color="var(--text-secondary)" />
-          </button>
-        ) : null}
-        {/* Período aplicado desde el historial — separado del chip de día de
-            arriba a propósito: ese vive MIENTRAS el calendario gobierna el
-            rango y desaparece si se cambia de mes; este sobrevive a CERRAR
-            el panel de historial (decisión de producto: elegir un mes es una
-            acción, no un modo de exploración transitorio — ver
-            `useHistoryView`). Los dos nunca coexisten: `calendar.scope.day`
-            solo es no-nulo cuando el rango vino del calendario, y
-            `history.selectedPeriod` solo cuando vino del historial. */}
-        {!calendar.scope.day && !customRange && history.selectedPeriod ? (
-          <button
-            type="button"
-            aria-label={t("transactions.list.clearPeriod")}
-            onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete("from");
-              next.delete("to");
-              const query = next.toString();
-              router.push(query ? `/transactions?${query}` : "/transactions", { scroll: false });
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              background: "var(--surface-2)",
-              border: 0,
-              borderRadius: "var(--radius-chip)",
-              padding: "8px 14px",
-              cursor: "pointer",
-              color: "var(--text-secondary)",
-              fontSize: 13,
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            {periodLabel(locale, history.selectedPeriod, history.periodStartDay)}
-            <Icon name="close" size={14} color="var(--text-secondary)" />
-          </button>
-        ) : null}
-        {/* Rango personalizado: quitarlo borra `from`/`to` y la lista vuelve a mandar con su preset. */}
-        {customRange || foreignRange ? (
-          <button
-            type="button"
-            aria-label={t("transactions.list.clearPeriod")}
-            onClick={clearRange}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              background: "var(--surface-2)",
-              border: 0,
-              borderRadius: "var(--radius-chip)",
-              padding: "8px 14px",
-              cursor: "pointer",
-              color: "var(--text-secondary)",
-              fontSize: 13,
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            {rangeChipLabel}
-            <Icon name="close" size={14} color="var(--text-secondary)" />
-          </button>
-        ) : null}
-        <div style={{ flex: 1 }} />
-        {selection ? (
-          <button type="button" onClick={() => setSelection(null)} style={{ background: "none", border: 0, color: "var(--primary-ink)", fontSize: 13, cursor: "pointer" }}>
-            {t("transactions.list.cancel")}
-          </button>
-        ) : null}
-      </div>
+      ) : null}
+      {/* Rango personalizado: quitarlo borra `from`/`to`/`range` y la lista vuelve a mandar con su preset. */}
+      {customRange || foreignRange ? (
+        <button
+          type="button"
+          aria-label={t("transactions.list.clearPeriod")}
+          onClick={clearRange}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            background: "var(--surface-2)",
+            border: 0,
+            borderRadius: "var(--radius-chip)",
+            padding: "8px 14px",
+            cursor: "pointer",
+            color: "var(--text-secondary)",
+            fontSize: 13,
+            whiteSpace: "nowrap",
+            flexShrink: 0,
+          }}
+        >
+          {rangeChipLabel}
+          <Icon name="close" size={14} color="var(--text-secondary)" />
+        </button>
+      ) : null}
+      <div style={{ flex: 1 }} />
+      {selection ? (
+        <button type="button" onClick={() => setSelection(null)} style={{ background: "none", border: 0, color: "var(--primary-ink)", fontSize: 13, cursor: "pointer" }}>
+          {t("transactions.list.cancel")}
+        </button>
+      ) : null}
+    </div>
+    </>
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: isDesktop ? 12 : 0 }}>
+      {isDesktop ? topControls : null}
 
       {/* Wrapper propio para el fade: el scroller de abajo ya usa su
           `position:relative` para el virtualizador (anclar las filas
@@ -749,7 +758,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
             // `ref` de React solo acepta un valor, así que un callback ref
             // reparte — y tiene que ser `useCallback`, ver su definición.
             ref={scrollerRefCallback}
-            className="pb-[calc(var(--block-gap)_+_18px)] lg:pb-8"
+            className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8"
             // `paddingRight`: separa el texto/monto de la barra de scroll,
             // que si no queda pegada contra el borde del contenido en
             // desktop. `lg:pb-8` (32px, no 0): aire real al final de la
@@ -774,8 +783,10 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
               marginInline: -SELECTION_BLEED,
               paddingLeft: SELECTION_BLEED,
               paddingRight: SELECTION_BLEED + 8,
+              paddingTop: isDesktop ? 0 : "calc(var(--chrome-top) + 12px)",
             }}
           >
+            {!isDesktop ? topControls : null}
             {/* El calendario y el historial scrollean CON la lista: en un
                 teléfono chico no entran los dos a la vez, y fijarlo dejaba a
                 la lista con la altura sobrante, que a 568px de alto es cero.
@@ -797,7 +808,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                 filas por los costados. */}
             <div
               style={{
-                position: "sticky",
+                // #120: pegada solo en desktop; en mobile scrollea con la lista (una franja sticky tapaba las primeras filas).
+                position: isDesktop ? "sticky" : "static",
                 top: 0,
                 zIndex: 1,
                 background: "var(--page)",
@@ -908,6 +920,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                     >
                       <CollectionRow
                         collection={item.collection}
+                        amount="own"
                         clientName={collectionClientName(item.collection, tagNamesByTx)}
                         accountName={accountById.get(item.collection.accountId)?.name}
                         categoryLabel={categoryLabelOf(item.collection.categoryId)}
@@ -988,7 +1001,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         </div>
 
       {selection && selection.size > 0 ? (
-        <div style={{ position: "sticky", bottom: 0, display: "flex", gap: 12, padding: "12px 0", background: "var(--page)" }}>
+        <div className="chrome-follow-bottom" style={{ position: "sticky", bottom: 0, display: "flex", gap: 12, padding: "12px 0", background: "var(--page)" }}>
           <Button variant="danger" fullWidth={false} onClick={handleBulkDelete} style={{ flex: 1 }}>
             {t("transactions.list.deleteCount", { count: selection.size })}
           </Button>

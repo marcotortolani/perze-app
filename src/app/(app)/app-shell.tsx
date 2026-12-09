@@ -17,6 +17,7 @@ import {
 import { countUnsyncedChanges, signOut } from "@/lib/auth/sign-out";
 import { useNavStore } from "@/stores/nav-store";
 import { useScopeStore } from "@/stores/scope-store";
+import { scopeSwitchDiscriminates, scopeToResetWhenHidden } from "@/lib/scope/match-scope";
 import { usePendingMutations } from "@/lib/offline";
 import { usePullIndicator } from "@/lib/offline/use-pull-indicator";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -48,7 +49,11 @@ function tabForPathname(pathname: string): string {
   );
 }
 
-/** Pantallas con scroller propio (`height: "100%"` interno) — ver la nota junto a `<main>`. */
+/**
+ * Pantallas con scroller propio (`height: "100%"` interno) — ver la nota junto a `<main>`.
+ * #120: las barras van encima, así que cada una suma `--chrome-top`/`--chrome-bottom` al padding
+ * de SU scroller (no de `<main>`) y la lista pasa por detrás de ambas barras.
+ */
 const OWN_SCROLLER_ROUTES = new Set([
   "/",
   "/transactions",
@@ -60,6 +65,12 @@ const OWN_SCROLLER_ROUTES = new Set([
   // #111 — lista con botón fijo abajo: el despeje del FAB lo pone la propia pantalla, no una banda vacía de <main>.
   "/invoices",
 ]);
+
+/** Padding de `<main>` (mobile) en pantallas SIN scroller propio: las barras van encima, así que reserva su sitio (#120). */
+function mainPadding(pathname: string): string {
+  if (OWN_SCROLLER_ROUTES.has(pathname)) return "";
+  return "pt-[var(--chrome-top)] pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)]";
+}
 
 /** Las únicas 4 pantallas cuyos datos de verdad se filtran por `scope` (`match-scope.ts`) — ver el comentario junto a `showScope`. */
 const SCOPE_AWARE_ROUTES = new Set([
@@ -110,17 +121,16 @@ export function AppShell({
     setLastPathname(pathname);
     if (!pathname.startsWith("/more")) setPreviousNonMoreRoute(pathname);
   }
-  // #112 — el slot del tab bar se colapsa con el scroll (solo mobile). `resetKey`
-  // lo devuelve a visible al cambiar de ruta. #115 — el header usa ESE mismo
-  // estado (un solo detector): se ocultan y vuelven juntos.
+  // #112 — el tab bar se oculta con el scroll (solo mobile). `resetKey` lo devuelve
+  // a visible al cambiar de ruta. #115 — el header usa ESE mismo estado (un solo
+  // detector): se ocultan y vuelven juntos. #120 — van superpuestos al contenido.
   const columnRef = useRef<HTMLDivElement>(null);
   const tabBarInnerRef = useRef<HTMLDivElement>(null);
   const headerInnerRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
   const motionIntensity = useMotionIntensity();
-  // Alto que se libera al ocultar (tab bar + header): ocultar agranda el scroller
-  // en esa suma, y de ella dependen "contenido corto" y la zona de no-ocultar al
-  // final (ver `tabbar-scroll.ts`).
+  // Alto que ocupan las barras (tab bar + header): de él depende "contenido
+  // corto" (ver `tabbar-scroll.ts`).
   const measureTabBar = useCallback(
     () =>
       (tabBarInnerRef.current?.offsetHeight ?? 0) +
@@ -136,6 +146,7 @@ export function AppShell({
       measureTabBar,
     },
   );
+  const ownScroller = OWN_SCROLLER_ROUTES.has(pathname);
   const fourthTab = useNavStore((s) => s.fourthTab);
   const scope = useScopeStore((s) => s.scope);
   const setScope = useScopeStore((s) => s.setScope);
@@ -169,8 +180,21 @@ export function AppShell({
   // `/recurring`, `/more`, cualquier cuarto slot) con 2+ miembros, sin que
   // ninguna de esas leyera `scope` — aparecía, prometía filtrar, y no
   // hacía nada. Coincide con `SCOPE_AWARE_ROUTES` de abajo.
-  const showScope =
-    SCOPE_AWARE_ROUTES.has(pathname) && (householdMembers?.length ?? 0) > 1;
+  // #121 — además, solo si hay algo no-household que separar (ver
+  // `scopeSwitchDiscriminates`); en un hogar 100% compartido sobra.
+  const scopeDiscriminates = scopeSwitchDiscriminates(
+    householdMembers?.length ?? 0,
+    accounts?.map((a) => a.visibility),
+  );
+  const showScope = SCOPE_AWARE_ROUTES.has(pathname) && scopeDiscriminates;
+  // Oculto el switch → el scope guardado no puede seguir filtrando a ciegas.
+  // Solo se resetea con miembros y cuentas ya cargados (sin pisarlo por un
+  // dato parcial). Reactivo: crear una cuenta privada actualiza `accounts`.
+  const scopeSettled = householdMembers !== undefined && accounts !== undefined;
+  useEffect(() => {
+    const next = scopeToResetWhenHidden(scope, scopeSettled, scopeDiscriminates);
+    if (next) setScope(next);
+  }, [scope, scopeSettled, scopeDiscriminates, setScope]);
   const budgetAlerts = useBudgetAlerts();
   const pendingAccessRequests = usePendingAccessRequestsCount();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -412,7 +436,12 @@ export function AppShell({
         signOutLabel={t("morePage.signOut")}
         className="hidden lg:flex"
       />
-      <div className="app-shell-column" ref={columnRef}>
+      <div
+        className="app-shell-column"
+        ref={columnRef}
+        data-chrome={chromeHidden ? "hidden" : "visible"}
+        data-motion={motionIntensity}
+      >
         {/* Único header de toda la app: siempre presente, mismo `maxWidth`
             fijo que `<main>` de abajo, en cualquier ruta — el ancho de
             lectura de una página puntual es cosa de esa página (ver
@@ -420,9 +449,9 @@ export function AppShell({
             `backLabel`/`right` vienen de lo que la página activa haya
             registrado vía `usePageHeader`; el resto (scope, búsqueda,
             sync) lo resuelve el layout siempre. */}
-        {/* #115 — slot del header (ver `.header-slot` en `globals.css`): fondo sólido,
-            colapsa junto al tab bar. Sin `inert`: el foco del teclado dentro del
-            header lo vuelve a mostrar. */}
+        {/* #115/#120 — slot del header (ver `.header-slot` en `globals.css`): superpuesto al
+            contenido, con la franja de safe area sólida. Sin `inert`: el foco del teclado
+            dentro del header lo vuelve a mostrar. */}
         <div
           className="header-slot"
           data-header={chromeHidden ? "hidden" : "visible"}
@@ -430,31 +459,29 @@ export function AppShell({
           onFocus={revealChrome}
         >
           <div className="header-slot-safe" aria-hidden="true" />
-          <div className="header-slot-clip">
-            <div className="header-slot-inner" ref={headerInnerRef}>
-              <div className="mx-auto w-full" style={{ maxWidth }}>
-                <AppHeader
-                  title={pageHeader?.title}
-                  onBack={pageHeader?.onBack}
-                  backLabel={pageHeader?.backLabel}
-                  right={pageHeader?.right}
-                  showScope={showScope}
-                  scope={scopeLabel}
-                  onScopeChange={handleScopeChange}
-                  scopeOptions={scopeOptions}
-                  onSearch={() => setSearchOpen(true)}
-                  searchExpanded={searchOpen}
-                  searchLabel={t("ds.appHeader.search")}
-                  syncState={
-                    !online
-                      ? "offline"
-                      : (pending && pending > 0) || pulling
-                        ? "syncing"
-                        : "synced"
-                  }
-                  pending={pending ?? 0}
-                />
-              </div>
+          <div className="header-slot-inner" ref={headerInnerRef}>
+            <div className="mx-auto w-full" style={{ maxWidth }}>
+              <AppHeader
+                title={pageHeader?.title}
+                onBack={pageHeader?.onBack}
+                backLabel={pageHeader?.backLabel}
+                right={pageHeader?.right}
+                showScope={showScope}
+                scope={scopeLabel}
+                onScopeChange={handleScopeChange}
+                scopeOptions={scopeOptions}
+                onSearch={() => setSearchOpen(true)}
+                searchExpanded={searchOpen}
+                searchLabel={t("ds.appHeader.search")}
+                syncState={
+                  !online
+                    ? "offline"
+                    : (pending && pending > 0) || pulling
+                      ? "syncing"
+                      : "synced"
+                }
+                pending={pending ?? 0}
+              />
             </div>
           </div>
         </div>
@@ -466,7 +493,7 @@ export function AppShell({
             pantalla para que lo sume dentro de su propio scroller (ver
             `transactions/page.tsx` y `accounts/page.tsx`), en vez de vivir
             acá afuera donde no hay nada que lo atraviese. */}
-        <main className={`app-shell-main ${OWN_SCROLLER_ROUTES.has(pathname) ? "" : "pb-[calc(var(--block-gap)_+_18px)]"} lg:pb-6`}>
+        <main className={`app-shell-main ${ownScroller ? "" : "flex flex-col"} ${mainPadding(pathname)} lg:pb-6`}>
           {/* `height: 100%` — Movimientos (D1) usa `height: "100%"` en su
               virtualizador y necesita que este contenedor tenga una altura
               definida para resolverlo, no solo `flex: 1` en el ancestro.
@@ -474,7 +501,11 @@ export function AppShell({
               pantallas (filtros, FxEditor, etc.) ya se probaron cubriendo
               todo el viewport (`inset: 0` contra el initial containing
               block) — no lo cambiamos acá para no correr esa regresión. */}
-          <div className="mx-auto w-full" style={{ maxWidth, height: "100%" }}>
+          {/* #120: sin scroller propio, `<main>` es flex en columna y este wrapper crece (`flex: 1 0 auto`) en vez de fijar `height: 100%`:
+              con una pantalla más alta que el área visible, el contenido que desborda un wrapper de alto fijo NO suma el padding inferior
+              al recorrido del scroll y el final quedaba tapado por el tab bar superpuesto. Crecer lo cuenta, y los hijos con `height: 100%`
+              siguen resolviendo contra un alto definido. */}
+          <div className="mx-auto w-full" style={ownScroller ? { maxWidth, height: "100%" } : { maxWidth, flex: "1 0 auto" }}>
             <PageHeaderContext.Provider value={setPageHeader}>
               {children}
             </PageHeaderContext.Provider>

@@ -388,6 +388,7 @@ export function AccountDetailContent({ id }: { id: string }) {
                 <CollectionRow
                   key={row.key}
                   collection={row}
+                  amount="total"
                   clientName={collectionClientName(row, tagNamesByTx)}
                   meta={formatNumericDate(locale, new Date(row.anchor.occurredAt), dateFormat)}
                   icon={(collectionCategory?.icon as IconName | undefined) ?? "cart"}

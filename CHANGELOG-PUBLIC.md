@@ -52,6 +52,24 @@ inventes de memoria.
 
 - En los filtros de Movimientos podés elegir "Este año" y "Año pasado", o armar tu propio rango con Desde y Hasta. El rango queda aplicado aunque recargues y lo ves como una etiqueta que se quita con un toque.
 
+## 0.58.40 — 9 de diciembre de 2026
+
+### Arreglado
+
+- Un cobro de factura en Movimientos, el inicio y el buscador ahora muestra tu parte, que es la que suma al total del día, con el total cobrado debajo. Al abrirlo ves tu parte arriba y el desglose con el impuesto y el socio. En el historial de la cuenta seguís viendo el total que entró.
+
+## 0.58.39 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Si en tu hogar todo es compartido, ya no se muestra el selector Personal / Compartido / Todo del encabezado. Aparece solo cuando tenés alguna cuenta privada.
+
+## 0.58.38 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En el celular, la barra de arriba y la de abajo ahora se esconden con una animación más suave, y al esconderse el contenido ya no salta ni queda una franja abajo. Tampoco reaparecen solas al llegar al final de la pantalla.
+
 ## 0.58.37 — 9 de diciembre de 2026
 
 ### Mejorado
