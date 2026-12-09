@@ -11,6 +11,7 @@ import { formatAmountCompact } from "@/lib/money/format";
 import { usePrivacyStore } from "@/stores/privacy-store";
 import type { TransactionRow as TransactionRecord } from "@/lib/db/schema";
 import { transactionRowRate } from "@/lib/fx/row-rate";
+import { CollectionRow, collectionClientName } from "@/features/movements/CollectionRow";
 import { useHomeData } from "../home-data";
 
 export function RecentTransactionsBlock() {
@@ -23,7 +24,25 @@ export function RecentTransactionsBlock() {
   return (
     <SectionGroup label={t("home.recentTransactions")} onSeeAll={() => router.push("/transactions")} seeAllLabel={t("common.seeAll")}>
       <div>
-        {recentTransactions.map((tx: TransactionRecord) => {
+        {recentTransactions.map((item) => {
+          if (item.type === "collection") {
+            // #113 — un cobro de factura es una sola fila por el total; no se edita ni se borra desde acá.
+            const collectionCategory = item.categoryId ? categoryById.get(item.categoryId) : undefined;
+            return (
+              <CollectionRow
+                key={item.key}
+                collection={item}
+                clientName={collectionClientName(item, tagNamesByTx)}
+                accountName={accountById.get(item.accountId)?.name}
+                categoryLabel={collectionCategory ? categoryLabel(collectionCategory) : undefined}
+                icon={(collectionCategory?.icon as IconName | undefined) ?? "cart"}
+                baseCurrency={baseCurrency}
+                privacy={privacy}
+                onClick={() => router.push(`/transactions?tx=${item.anchor.id}`)}
+              />
+            );
+          }
+          const tx: TransactionRecord = item.tx;
           const account = accountById.get(tx.accountId);
           const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
           const cardPayment = isCardPayment(tx);

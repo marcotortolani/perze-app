@@ -656,6 +656,17 @@
    "notFound": "No encontramos ese movimiento.",
    "back": "Volver",
    "adjustmentNotEditable": "Un ajuste de conciliación no se edita: borralo y volvé a conciliar la cuenta."
+  },
+  "collection": {
+   "bare": "Factura",
+   "breakdown": {
+    "title": "Cobro de factura",
+    "entered": "Entró en {account}",
+    "own": "Tu parte · ingreso",
+    "tax": "Impuesto · a pagar",
+    "partner": "{name} · a pagar",
+    "viewInvoice": "Ver factura"
+   }
   }
  },
  "accountsPage": {

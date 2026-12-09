@@ -34,6 +34,10 @@ import { computeAccountEvolution } from "@/lib/analytics/account-evolution";
 import { fromMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { formatAmountCompact } from "@/lib/money/format";
 import { accountTransactionRowRate } from "@/lib/fx/row-rate";
+import { useTags } from "@/hooks/use-tags";
+import { useTransactionTagsFor } from "@/hooks/use-transaction-tags";
+import { collapseInvoiceCollections } from "@/features/movements/invoice-collection-rows";
+import { CollectionRow, collectionClientName } from "@/features/movements/CollectionRow";
 import { isPendingTransfer } from "@/lib/fx/missing-rate";
 import { transferCreditAmount } from "@/lib/repos/balance-effects";
 import { formatDateShort, formatNumericDate, numberLocaleForUiLocale } from "@/i18n/formatting";
@@ -104,6 +108,20 @@ export function AccountDetailContent({ id }: { id: string }) {
   const [moveApplying, setMoveApplying] = useState(false);
 
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  // #113 — el cliente de un cobro es el tag de su pata `own`; se piden solo los de esas patas.
+  const { data: tags = [] } = useTags(household?.id);
+  const ownLegIds = useMemo(() => transactions.filter((tx) => tx.invoiceLeg === "own").map((tx) => tx.id), [transactions]);
+  const { data: ownLegTagLinks } = useTransactionTagsFor(ownLegIds);
+  const tagNamesByTx = useMemo(() => {
+    const tagNameById = new Map(tags.map((tag) => [tag.id, tag.name]));
+    const map = new Map<string, string[]>();
+    for (const link of ownLegTagLinks ?? []) {
+      const name = tagNameById.get(link.tagId);
+      if (name) map.set(link.transactionId, [...(map.get(link.transactionId) ?? []), name]);
+    }
+    return map;
+  }, [tags, ownLegTagLinks]);
 
   const evolution = useMemo(() => {
     if (!account) return [];
@@ -362,7 +380,23 @@ export function AccountDetailContent({ id }: { id: string }) {
             {t("accountsPage.detail.noTransactions")}
           </p>
         ) : (
-          transactions.slice(0, 20).map((tx) => {
+          // #113 — un cobro de factura es UNA fila por el total que entró en esta cuenta; el saldo y los agregados siguen sobre las patas.
+          collapseInvoiceCollections(transactions, transactions).slice(0, 20).map((row) => {
+            if (row.type === "collection") {
+              const collectionCategory = row.categoryId ? categoryById.get(row.categoryId) : undefined;
+              return (
+                <CollectionRow
+                  key={row.key}
+                  collection={row}
+                  clientName={collectionClientName(row, tagNamesByTx)}
+                  meta={formatNumericDate(locale, new Date(row.anchor.occurredAt), dateFormat)}
+                  icon={(collectionCategory?.icon as IconName | undefined) ?? "cart"}
+                  baseCurrency={household.baseCurrency}
+                  onClick={() => router.push(`/transactions?tx=${row.anchor.id}`)}
+                />
+              );
+            }
+            const tx = row.tx;
             const category = tx.categoryId ? categoryById.get(tx.categoryId) : undefined;
             const cardPayment = isCardPayment(tx);
             const reconciliation = tx.kind === "adjustment";

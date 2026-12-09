@@ -14,7 +14,7 @@ import { useTags } from "@/hooks/use-tags";
 import { useTagIdsForTransaction } from "@/hooks/use-transaction-tags";
 import { useHouseholdMembers } from "@/hooks/use-household-members";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
-import { useInvalidateAfterTransactionWrite, useTransaction } from "@/hooks/use-transactions";
+import { useInvalidateAfterTransactionWrite, useTransaction, useTransactions } from "@/hooks/use-transactions";
 import { useCategoryLabel } from "@/hooks/use-category-label";
 import { useRecurringRule } from "@/hooks/use-recurring-rules";
 import { useTrade } from "@/hooks/use-investments";
@@ -34,6 +34,8 @@ import { TransactionHeroAmount } from "./TransactionHeroAmount";
 import { isEditableKind } from "@/features/movements/editable-kind";
 import { buildAdjustmentPatch, buildAdjustmentUndoPatch, canConvertToAdjustment, canMarkAsPayment } from "@/features/movements/convert-to-adjustment";
 import { useHasSplitChildren } from "@/features/movements/use-has-split-children";
+import { CollectionBreakdown } from "@/features/movements/CollectionBreakdown";
+import { collectionAccountOf, collectionBreakdown } from "@/features/movements/invoice-collection-rows";
 
 /**
  * "1 <moneda fuerte> = N <moneda débil>", que es como se lee un tipo de
@@ -92,6 +94,8 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const { data: transaction, isLoading } = useTransaction(id);
   const { data: recurringRule } = useRecurringRule(transaction?.recurringId ?? undefined);
   const { data: linkedTrade } = useTrade(transaction?.tradeId);
+  // #113 — las patas hermanas de un cobro de factura, para el desglose. Solo se pide la lista si este movimiento es una pata.
+  const { data: householdTransactions = [] } = useTransactions(transaction?.invoiceId != null ? household?.id : undefined);
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
   const deleteTransaction = useDeleteTransactionWithUndo(household?.id);
   const noticeIfGenerated = useGeneratedLockNotice();
@@ -127,6 +131,11 @@ export function TransactionDetailContent({ id }: { id: string }) {
     );
   }
 
+  const collectionLegs =
+    transaction.invoiceId !== null
+      ? householdTransactions.filter((tx) => tx.invoiceId === transaction.invoiceId && collectionAccountOf(tx) === collectionAccountOf(transaction))
+      : [];
+  const breakdown = collectionLegs.length > 1 ? collectionBreakdown(collectionLegs) : null;
   const account = accounts.find((a) => a.id === transaction.accountId);
   const counterAccount = transaction.counterAccountId ? accounts.find((a) => a.id === transaction.counterAccountId) : undefined;
   // Un `transfer` cuyo destino es una tarjeta de crédito ES un pago de
@@ -300,6 +309,8 @@ export function TransactionDetailContent({ id }: { id: string }) {
         ) : null}
       </div>
 
+      {breakdown ? <CollectionBreakdown breakdown={breakdown} accounts={accounts} /> : null}
+
       <div>
         <ListRow
           icon={(category?.icon as IconName) ?? (transaction.kind === "investing" ? "trend" : transaction.kind === "adjustment" ? "target" : cardPayment ? "credit-card" : "cart")}
@@ -348,6 +359,10 @@ export function TransactionDetailContent({ id }: { id: string }) {
         {tagNames.length > 0 ? <ListRow icon="tag" label={tagNames.join(", ")} meta={t("transactions.detail.tags")} variant="value" /> : null}
         {payee ? <ListRow icon="storefront" label={payee.name} meta={t("transactions.detail.payee")} variant="value" /> : null}
         {transaction.note ? <ListRow icon="edit" label={transaction.note} meta={t("transactions.detail.note")} variant="value" /> : null}
+        {/* #113 — solo con Facturación prendida: apagada la pantalla no existe. Es un link de navegación, no código del módulo. */}
+        {transaction.invoiceId !== null && household.enabledModules.includes("invoicing") ? (
+          <ListRow icon="receipt" label={t("transactions.collection.breakdown.viewInvoice")} onClick={() => router.push(`/invoices?invoice=${transaction.invoiceId}`)} />
+        ) : null}
         {cardPayment && counterAccount ? (
           <ListRow icon="credit-card" label={t("transactions.detail.cardStatement")} onClick={() => router.push(`/accounts/${counterAccount.id}/card`)} />
         ) : null}

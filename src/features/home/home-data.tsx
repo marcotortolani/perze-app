@@ -39,6 +39,7 @@ import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useActiveReminder } from "@/lib/reminders/use-active-reminder";
 import { useBirthdayBannerStore } from "@/stores/birthday-banner-store";
 import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-transaction";
+import { collapseInvoiceCollections, type CollapsedItem } from "@/features/movements/invoice-collection-rows";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { add, compare, money, subtract, toMajorUnitsUnsafe, zero } from "@/lib/money/money";
@@ -132,7 +133,8 @@ export interface HomeDataReady {
   topCategory: CategoryRow | undefined;
   /** Anomalía más reciente sin descartar dentro de `ANOMALY_RECENT_DAYS` — `null` si no hay ninguna. */
   recentAnomaly: AnomalyResult | null;
-  recentTransactions: TransactionRecord[];
+  /** Los últimos 5 renglones del home: un cobro de factura cuenta como uno solo (#113). */
+  recentTransactions: CollapsedItem<TransactionRecord>[];
   tagNamesByTx: Map<string, string[]>;
   isCardPayment: (tx: TransactionRecord) => boolean;
   deleteTransaction: (id: string) => void;
@@ -358,7 +360,7 @@ export function useHomeDataState(): HomeDataState {
     country: a.countryCode ?? undefined,
   }));
 
-  const recentTransactions = allTransactions.slice(0, 5);
+  const recentTransactions = collapseInvoiceCollections(allTransactions, allTransactions).slice(0, 5);
 
   const showBirthdayBanner = !!profile?.birthDate && isBirthdayToday(profile.birthDate, profile.birthDatePrecision ?? null, now) && dismissedYear !== now.getFullYear();
   const birthdayAge = profile?.birthDate ? ageFromBirthDate(profile.birthDate, now) : 0;
