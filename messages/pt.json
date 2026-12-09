@@ -2151,6 +2151,7 @@
    "editAmount": "Alterar o valor",
    "amountTitle": "Valor a pagar",
    "remaining": "Faltam {amount} para pagar",
+   "partialHint": "Toque no valor para pagar só uma parte.",
    "owes": "Você deve {amount}. Pode pagar menos.",
    "from": "Pagar de",
    "fromDefault": "Onde se acumulou · saldo {balance}",

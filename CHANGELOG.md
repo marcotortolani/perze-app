@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.28] — 2026-12-09
+
+### Pista para pagar solo una parte al socio o al impuesto (#110)
+
+Sin cambios de esquema, RLS ni dependencias. El pago ya se podía editar (el monto viene con todo lo que se debe y se cambia con el teclado); faltaba que se descubriera.
+
+- **`PayLiabilitySheet.tsx`:** debajo del monto, "Tocá el monto para pagar solo una parte." mientras el monto siga siendo el prellenado (`pristine && amount === owed`). Clave `invoicing.pay.partialHint` en es/en/pt.
+- Sin tests nuevos: es una línea condicional de UI sobre la lógica existente (`pay-liability.ts` ya está cubierta).
+
+---
+
 ## [0.58.27] — 2026-12-09
 
 ### Buscar y ordenar facturas: ?q= y ?sort= (#109)

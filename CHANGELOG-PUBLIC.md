@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.28 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Al pagar lo que debés al socio o el impuesto, ahora una pista te avisa que podés tocar el monto para pagar solo una parte.
+
 ## 0.58.27 — 9 de diciembre de 2026
 
 ### Nuevo

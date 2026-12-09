@@ -2151,6 +2151,7 @@
    "editAmount": "Cambiar el monto",
    "amountTitle": "Monto a pagar",
    "remaining": "Quedan {amount} por pagar",
+   "partialHint": "Tocá el monto para pagar solo una parte.",
    "owes": "Debés {amount}. Podés pagar menos.",
    "from": "Pagás desde",
    "fromDefault": "Ahí se acumuló · saldo {balance}",

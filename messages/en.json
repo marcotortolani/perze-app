@@ -2151,6 +2151,7 @@
    "editAmount": "Change the amount",
    "amountTitle": "Amount to pay",
    "remaining": "{amount} left to pay",
+   "partialHint": "Tap the amount to pay only part of it.",
    "owes": "You owe {amount}. You can pay less.",
    "from": "Pay from",
    "fromDefault": "Where it built up · balance {balance}",
