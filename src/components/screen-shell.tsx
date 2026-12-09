@@ -1,4 +1,5 @@
 import type { CSSProperties, MouseEventHandler, ReactNode } from "react";
+import { useModalWindow } from "@/components/modal";
 
 export interface ScreenShellProps {
   children: ReactNode;
@@ -21,6 +22,17 @@ export interface ScreenShellProps {
  * la app tiene puntos.
  */
 export function ScreenShell({ children, style, background = "var(--page)", onClick }: ScreenShellProps) {
+  // Dentro de la ventana de `Modal` en desktop (#129) la ventana ya pone el
+  // fondo, el ancho de 560 y el alto: acá solo hay que llenarla, sin el
+  // `min-height: 100svh` ni los puntos de `page-backdrop` de pantalla completa.
+  const inWindow = useModalWindow();
+  if (inWindow) {
+    return (
+      <div style={{ position: "relative", flex: "1 0 auto", display: "flex", flexDirection: "column", ...style }} onClick={onClick}>
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="page-backdrop" style={{ minHeight: "100svh", paddingTop: "var(--safe-top)", background, display: "flex", justifyContent: "center" }} onClick={onClick}>
       {/* `position: relative` — para que un `<Sheet>` (`position: absolute;

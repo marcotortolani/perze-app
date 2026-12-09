@@ -71,6 +71,10 @@
   "insightCard": {
    "dismiss": "Descartar"
   },
+  "modal": {
+   "close": "Fechar",
+   "dialog": "Janela"
+  },
   "appHeader": {
    "back": "Voltar",
    "search": "Buscar"
@@ -322,6 +326,7 @@
  },
  "capture": {
   "close": "Fechar",
+   "draftDiscarded": "Rascunho descartado",
   "back": "Voltar",
   "burstCount": "{count} lançados",
   "kind": {
@@ -639,6 +644,7 @@
    "loadErrorNext": "Seus movimentos continuam salvos neste dispositivo."
   },
   "detail": {
+   "windowTitle": "Movimentação",
    "selectPrompt": "Escolha um movimento da lista para ver o detalhe aqui.",
    "categoryRadarTitle": "Gastos por categoria · último período",
    "categoryRadarTitleCurrent": "Gastos por categoria · este período",
