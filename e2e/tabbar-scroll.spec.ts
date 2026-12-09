@@ -108,8 +108,9 @@ async function scrollScreenBy(page: Page, dy: number): Promise<number> {
 async function scrollDownUntilHidden(page: Page): Promise<void> {
   await expect
     .poll(async () => {
-      await scrollScreenBy(page, 30);
-      return tabBarState(page);
+      // En dev, justo después de `goto` el `<main>` o las filas demo pueden no estar pintados: se reintenta.
+      const ok = await scrollScreenBy(page, 30).then(() => true, () => false);
+      return ok ? tabBarState(page) : "pending";
     }, { intervals: [120], timeout: 10_000 })
     .toBe("hidden");
   await expect.poll(() => fabIsOffscreen(page), { timeout: 5_000 }).toBe(true);
@@ -197,8 +198,9 @@ test.describe("mobile", () => {
     // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja a ~300 px (el recorrido total es ~550 px
     // y cerca del final la barra no se oculta ni se mantiene oculta, por diseño): así "un poco" no cae ni en la zona
     // de arriba (64 px) ni en la del final.
-    await scrollScreenBy(page, 300 - (await scrollScreenBy(page, 0)));
-    expect(await scrollScreenBy(page, 0)).toBe(300);
+    // Con poll: mientras el header termina de colapsar / las filas terminan de pintar, el recorrido máximo es menor
+    // y el scroll se recorta (se vio 203 y 266 en corridas sueltas); se reintenta hasta llegar a 300.
+    await expect.poll(async () => scrollScreenBy(page, 300 - (await scrollScreenBy(page, 0))), { intervals: [200], timeout: 5_000 }).toBe(300);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
     // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms).
     await scrollUpUntilVisible(page, 20);
@@ -234,7 +236,9 @@ test.describe("mobile", () => {
     await page.getByRole("button", { name: "Buscar" }).blur();
     await page.waitForTimeout(450);
     await scrollDownUntilHidden(page);
-    await page.getByRole("link", { name: "Dashboard" }).click();
+    // `dispatchEvent`: en dev el indicador de Next (`nextjs-portal`, abajo a la izquierda) tapa el primer tab y
+    // `click()` real se queda reintentando; el evento llega igual al `<a>` y navega por el router.
+    await page.getByRole("link", { name: "Dashboard" }).dispatchEvent("click");
     await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
 
