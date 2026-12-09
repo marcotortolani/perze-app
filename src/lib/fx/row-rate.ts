@@ -67,3 +67,19 @@ export function dayNetSummary(txs: readonly (RowRateInput)[]): { total: bigint; 
   }
   return { total, onlyExcluded: included === 0 && excluded > 0 };
 }
+
+/**
+ * Valor firmado de una fila vista desde UNA cuenta ("Movimientos de esta
+ * cuenta"). Una transferencia que sale de `accountId` (incluido un pago de
+ * tarjeta) resta del saldo — igual que `computeTransactionEffects` y
+ * `recompute_account_balance` —, así que se muestra en negativo. El lado que
+ * la recibe lo resuelve quien llama (usa `counterAmount` en otra moneda).
+ */
+export function accountTransactionRowRate(
+  tx: RowRateInput & Pick<TransactionRow, "amount" | "currencyCode" | "accountId">,
+  accountId: string
+): RowRateDisplay {
+  const row = transactionRowRate(tx);
+  if (tx.kind !== "transfer" || tx.accountId !== accountId) return row;
+  return { ...row, value: money(-row.value.amount, row.value.currency) };
+}

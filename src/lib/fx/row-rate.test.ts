@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { money } from "@/lib/money/money";
 import { formatAmount } from "@/lib/money/format";
-import { dayNetSummary, rowRateDisplay, transactionRowRate, type RowRateInput } from "./row-rate";
+import { accountTransactionRowRate, dayNetSummary, rowRateDisplay, transactionRowRate, type RowRateInput } from "./row-rate";
 
 const base = {
   kind: "expense" as const,
@@ -81,5 +81,26 @@ describe("rowRateDisplay usa el predicado compartido (#053)", () => {
     const out = rowRateDisplay(tx, money(0n, "UYU"));
     expect(out.noRate).toBe(true);
     expect(out.value).toEqual(money(-18_000n, "ARS"));
+  });
+});
+
+describe("accountTransactionRowRate", () => {
+  const transfer = { ...base, kind: "transfer" as const, amount: 80_000_000n, currencyCode: "ARS", accountId: "origen", amountBase: 2_500_000n };
+
+  it("transferencia (o pago de tarjeta) desde esta cuenta: negativa", () => {
+    const out = accountTransactionRowRate(transfer, "origen");
+    expect(out.value.amount).toBe(-80_000_000n);
+    expect(out.value.currency).toBe("ARS");
+  });
+
+  it("la misma transferencia sin contexto de cuenta (lista general) no cambia", () => {
+    expect(accountTransactionRowRate(transfer, "otra").value.amount).toBe(80_000_000n);
+    expect(transactionRowRate(transfer).value.amount).toBe(80_000_000n);
+  });
+
+  it("gasto e ingreso conservan su signo", () => {
+    const expense = { ...base, amount: 1_000n, currencyCode: "ARS", accountId: "origen" };
+    expect(accountTransactionRowRate(expense, "origen").value.amount).toBe(-1_000n);
+    expect(accountTransactionRowRate({ ...expense, kind: "income" as const }, "origen").value.amount).toBe(1_000n);
   });
 });

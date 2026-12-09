@@ -33,7 +33,7 @@ import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { computeAccountEvolution } from "@/lib/analytics/account-evolution";
 import { fromMajorUnitsUnsafe, money } from "@/lib/money/money";
 import { formatAmountCompact } from "@/lib/money/format";
-import { transactionRowRate } from "@/lib/fx/row-rate";
+import { accountTransactionRowRate } from "@/lib/fx/row-rate";
 import { isPendingTransfer } from "@/lib/fx/missing-rate";
 import { transferCreditAmount } from "@/lib/repos/balance-effects";
 import { formatDateShort, formatNumericDate, numberLocaleForUiLocale } from "@/i18n/formatting";
@@ -373,7 +373,7 @@ export function AccountDetailContent({ id }: { id: string }) {
             // siquiera están en la moneda de esta cuenta. Lo que corresponde
             // mostrar es `counterAmount`/`counterCurrencyCode`.
             const viewingFromCounterSide = tx.accountId !== id && tx.counterAccountId === id;
-            const rowRate = transactionRowRate(tx);
+            const rowRate = accountTransactionRowRate(tx, id);
             const displayValue = viewingFromCounterSide
               ? money(transferCreditAmount(tx), tx.counterCurrencyCode ?? tx.currencyCode)
               : rowRate.value;
