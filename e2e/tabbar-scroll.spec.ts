@@ -142,6 +142,8 @@ async function scrollDownUntilHidden(page: Page): Promise<void> {
       { intervals: [200], timeout: 20_000 },
     )
     .toBeGreaterThan(200);
+  // Se parte siempre de arriba: desde cerca del final los pasos de 30 px topan con el tope y nunca acumulan los 48 px que ocultan.
+  await scrollScreenBy(page, -100_000);
   await expect
     .poll(async () => {
       // En dev, justo después de `goto` el `<main>` o las filas demo pueden no estar pintados: se reintenta.
@@ -161,6 +163,69 @@ async function scrollUpUntilVisible(page: Page, step: number): Promise<void> {
     }, { intervals: [450], timeout: 15_000 })
     .toBe("visible");
   await expect.poll(() => fabIsOnscreen(page), { timeout: 5_000 }).toBe(true);
+}
+
+/**
+ * Espera N frames de render (no tiempo fijo de pared): deja correr la animación de 320 ms, el rAF del hook y el bloqueo posterior
+ * a un cambio sin depender de la velocidad de la máquina. Antes: `waitForTimeout`.
+ */
+async function settle(page: Page, frames = 30): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n;
+        const tick = () => (--left <= 0 ? resolve() : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    frames,
+  );
+}
+
+/**
+ * Suma 40 clones de movimientos en el Dexie demo (local, sin outbox) para que `/transactions` tenga recorrido de sobra: con el seed
+ * solo, el alto total de la lista (virtualizada, estima 68 px por fila y luego mide) varía entre corridas y a veces queda por debajo
+ * de "contenido corto", donde las barras nunca se ocultan. Espera a que el seed haya escrito movimientos.
+ */
+async function inflateTransactions(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const open = indexedDB.open("perze");
+              open.onerror = () => resolve(0);
+              open.onsuccess = () => {
+                const count = open.result.transaction("transactions").objectStore("transactions").count();
+                count.onsuccess = () => resolve(count.result);
+                count.onerror = () => resolve(0);
+              };
+            }),
+        ),
+      { intervals: [200], timeout: 15_000 },
+    )
+    .toBeGreaterThan(4);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("perze");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("transactions", "readwrite");
+          const store = tx.objectStore("transactions");
+          const all = store.getAll();
+          all.onsuccess = () => {
+            const rows = all.result as Array<Record<string, unknown>>;
+            for (let i = 0; i < 40; i++) {
+              const base = rows[i % rows.length];
+              if (base) store.put({ ...base, id: crypto.randomUUID() });
+            }
+          };
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
 }
 
 /** Suma 30 clones de la factura 0001 en el Dexie demo (local, sin outbox) para que `/invoices` scrollee. */
@@ -228,6 +293,7 @@ test.describe("mobile", () => {
   test("Movimientos: baja oculta barra y +, subir un poco los trae, arriba de todo se ve", async ({ page }) => {
     const hits = await installGuard(page);
     await seedDemoHousehold(page);
+    await inflateTransactions(page);
     await page.goto("/transactions");
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     await expect(fab(page)).toBeVisible();
@@ -238,12 +304,11 @@ test.describe("mobile", () => {
     await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
     await expect.poll(() => headerIsCollapsed(page)).toBe(true);
 
-    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja hasta el final y se sube 12 px (menos que el umbral de 24): el recorrido real varía
-    // entre corridas (el virtualizador mide las filas y su alto total cambia), así que no se fija un número absoluto.
+    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja 40 px más y se suben 12 (menos que el umbral de 24),
+    // siempre relativo a la posición actual: no depende del recorrido total, que el virtualizador cambia al medir filas.
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
-    const max = await scrollScreenBy(page, 10_000);
+    await scrollScreenBy(page, 40);
     await scrollScreenBy(page, -12);
-    expect(max).toBeGreaterThan(64);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
     // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms): a los ~24 px acumulados vuelve.
     await scrollUpUntilVisible(page, 20);
@@ -254,7 +319,7 @@ test.describe("mobile", () => {
     // Se oculta de nuevo y, arriba de todo (zona de 64 px), siempre se ve.
     await scrollDownUntilHidden(page);
     // Se espera a que venza el bloqueo posterior al cambio (320 ms) y se salta arriba de todo.
-    await page.waitForTimeout(450);
+    await settle(page, 27);
     await scrollScreenBy(page, -2000);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     expect(await scrollScreenBy(page, 0)).toBe(0);
@@ -267,6 +332,7 @@ test.describe("mobile", () => {
   test("ocultar y mostrar las barras no mueve el contenido ni cambia el alto del scroller", async ({ page }) => {
     const hits = await installGuard(page);
     await seedDemoHousehold(page);
+    await inflateTransactions(page);
     await page.goto("/transactions");
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     await expect.poll(() => scrollScreenBy(page, 0).then(() => true, () => false)).toBe(true);
@@ -275,11 +341,11 @@ test.describe("mobile", () => {
     await scrollDownUntilHidden(page);
     await expect.poll(() => headerIsCollapsed(page)).toBe(true);
     // Terminada la animación (320 ms), el layout es idéntico: nada saltó.
-    await page.waitForTimeout(450);
+    await settle(page, 27);
     expect(await stableLayout(page)).toEqual(stable(before));
 
     await scrollUpUntilVisible(page, 20);
-    await page.waitForTimeout(450);
+    await settle(page, 27);
     expect(await stableLayout(page)).toEqual(stable(before));
 
     expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
@@ -288,13 +354,14 @@ test.describe("mobile", () => {
   test("bajar hasta el final deja las barras ocultas (no reaparecen)", async ({ page }) => {
     const hits = await installGuard(page);
     await seedDemoHousehold(page);
+    await inflateTransactions(page);
     await page.goto("/transactions");
     await scrollDownUntilHidden(page);
-    await page.waitForTimeout(450);
+    await settle(page, 27);
     await scrollScreenBy(page, 5000);
-    await page.waitForTimeout(600);
+    await settle(page, 36);
     await scrollScreenBy(page, 5000);
-    await page.waitForTimeout(600);
+    await settle(page, 36);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
     await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
     await expect.poll(() => fabIsOffscreen(page)).toBe(true);
@@ -305,6 +372,7 @@ test.describe("mobile", () => {
   test("el foco del teclado en el header lo muestra, y cambiar de ruta lo devuelve", async ({ page }) => {
     const hits = await installGuard(page);
     await seedDemoHousehold(page);
+    await inflateTransactions(page);
     await page.goto("/transactions");
     await scrollDownUntilHidden(page);
     await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
@@ -315,7 +383,7 @@ test.describe("mobile", () => {
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
 
     await page.getByRole("button", { name: "Buscar" }).blur();
-    await page.waitForTimeout(450);
+    await settle(page, 27);
     await scrollDownUntilHidden(page);
     // `dispatchEvent`: en dev el indicador de Next (`nextjs-portal`, abajo a la izquierda) tapa el primer tab y
     // `click()` real se queda reintentando; el evento llega igual al `<a>` y navega por el router.
@@ -361,7 +429,7 @@ test.describe("mobile", () => {
     await scrollScreenBy(page, 400);
     await scrollScreenBy(page, 200);
     // Margen para que un `hidden` mal disparado alcance a reflejarse (lock + rAF).
-    await page.waitForTimeout(600);
+    await settle(page, 36);
     await scrollScreenBy(page, 200);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     await expect.poll(() => fabIsOnscreen(page)).toBe(true);
@@ -373,7 +441,7 @@ test.describe("mobile", () => {
     // Oculta + foco: subir tampoco la trae.
     await page.getByRole("textbox", { name: "Buscar cliente, número o importe" }).focus();
     await scrollScreenBy(page, -60);
-    await page.waitForTimeout(600);
+    await settle(page, 36);
     await scrollScreenBy(page, -60);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
 
@@ -387,6 +455,7 @@ test.describe("mobile (salto único)", () => {
   test("subir hasta arriba de todo dentro del bloqueo de 320 ms deja la barra visible", async ({ page }) => {
     const hits = await installGuard(page);
     await seedDemoHousehold(page);
+    await inflateTransactions(page);
     await page.goto("/transactions");
     await scrollDownUntilHidden(page);
     await scrollScreenBy(page, -2000);
@@ -401,13 +470,14 @@ test.describe("desktop (1440)", () => {
   test("la barra no aplica: el slot no se oculta aunque se scrollee", async ({ page }) => {
     const hits = await installGuard(page);
     await seedDemoHousehold(page);
+    await inflateTransactions(page);
     await page.goto("/transactions");
     // En desktop el slot del tab bar no se muestra (`lg:hidden`) y el hook no escucha: nunca pasa a hidden.
     await expect(slot(page)).toHaveCount(1);
     await expect(slot(page)).toBeHidden();
     for (let i = 0; i < 6; i++) {
       await scrollScreenBy(page, 300).catch(() => undefined);
-      await page.waitForTimeout(100);
+      await settle(page, 6);
     }
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
     await expect(slot(page)).toBeHidden();

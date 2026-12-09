@@ -138,6 +138,21 @@ describe("createTabBarScrollController", () => {
     expect(at(454)).toBe("visible"); // -26 acumulados
   });
 
+  it("contenido que se achica: el recorte de scrollTop no cuenta como subir", () => {
+    const { c, at, wait } = setup();
+    at(500);
+    at(550);
+    expect(c.state).toBe("hidden");
+    wait(LOCK + 1);
+    at(1000);
+    // El alto total baja 200 px y el navegador recorta scrollTop 100 px: no es un gesto.
+    expect(at(900, { scrollHeight: 4800 })).toBeNull();
+    expect(at(880, { scrollHeight: 4800 })).toBeNull(); // -20 reales: aún bajo el umbral
+    expect(c.state).toBe("hidden");
+    // Un gesto real hacia arriba, con el alto estable, sí la muestra.
+    expect(at(850, { scrollHeight: 4800 })).toBe("visible");
+  });
+
   it("scroller horizontal (top 0 sin cambio) no revela la barra", () => {
     const { c, at, wait } = setup();
     const carousel = {};
