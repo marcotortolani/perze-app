@@ -32,6 +32,7 @@ import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-tr
 import { countActiveFilters, defaultMovementsFilters, MovementsFiltersSheet, type MovementsFilters } from "@/features/movements/MovementsFiltersSheet";
 import { dayKeyOf, noonUtc, periodStartFor } from "@/features/movements/calendar-scope";
 import { matchesNonDateFilters } from "@/features/movements/filter-predicate";
+import { CUSTOM_RANGE_PARAM, CUSTOM_RANGE_VALUE, dayRangeFromParams, dayRangeToParams, formatDayRange, type DayRange } from "@/features/movements/custom-range";
 import { formatDateMedium } from "@/i18n/formatting";
 import { periodLabel } from "./history-labels";
 import { periodBoundsAt } from "@/lib/analytics/history";
@@ -144,7 +145,15 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // tiene que coincidir con la fila en curso. `todayIso()` y mediodía local, no `new Date()` (D10).
   const periodStartDay = household?.periodStartDay || 1;
   const now = new Date(`${todayIso()}T12:00:00`);
-  const { from, to } = fromParam ? { from: fromParam, to: toParam ?? undefined } : periodStartFor(filters.datePreset, now, periodStartDay);
+  // `range=custom` (#123): el rango personalizado manda con extremos opcionales (solo `from`, solo `to`)
+  // y le gana al preset. Sin él, `from` presente es un rango ajeno (calendario, historial, home).
+  const customRangeParam = searchParams.get(CUSTOM_RANGE_PARAM) === CUSTOM_RANGE_VALUE;
+  const customRange = customRangeParam ? dayRangeFromParams(fromParam, toParam) : null;
+  const { from, to } = customRange
+    ? { from: fromParam ?? undefined, to: toParam ?? undefined }
+    : fromParam
+      ? { from: fromParam, to: toParam ?? undefined }
+      : periodStartFor(filters.datePreset, now, periodStartDay);
   // `exactOptionalPropertyTypes`: `{ from, to }` a secas asignaría
   // `undefined` explícito a una clave opcional, que el compilador rechaza
   // aunque el VALOR sea válido — se arma condicionalmente en vez de pasar
@@ -508,8 +517,45 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
           "this-month": periodLabel(locale, periodBoundsAt(periodStartDay, now, 0), periodStartDay),
           "last-month": periodLabel(locale, periodBoundsAt(periodStartDay, now, -1), periodStartDay),
         };
-  const dateOwnedByView = calendarOpen || (historyOpen && fromParam !== null);
-  const activeFilterCount = countActiveFilters(filters, dateOwnedByView);
+  const dateOwnedByView = calendarOpen || (historyOpen && fromParam !== null && !customRange);
+  // Un `from` que no es el día del calendario, un período del hogar ni un rango personalizado (deep link del home,
+  // URL a mano) igual filtra la lista: tiene su propio chip, aunque no sea de días completos, para poder quitarlo.
+  const foreignRange = !customRange && !calendarOpen && fromParam !== null && !calendar.scope.day && !history.selectedPeriod;
+  const urlRangeActive = !dateOwnedByView && (customRange !== null || foreignRange);
+  const activeFilterCount = countActiveFilters(filters, dateOwnedByView, urlRangeActive);
+  // Mantiene el resto de los params (`?kind=`, `?category=`…) igual que el calendario y el historial.
+  const pushParams = (mutate: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(searchParams);
+    mutate(next);
+    const query = next.toString();
+    router.push(query ? `/transactions?${query}` : "/transactions", { scroll: false });
+  };
+  const writeCustomRange = (range: DayRange) => {
+    const params = dayRangeToParams(range);
+    if (!params) return;
+    pushParams((next) => {
+      next.set(CUSTOM_RANGE_PARAM, CUSTOM_RANGE_VALUE);
+      next.delete("from");
+      next.delete("to");
+      if (params.from) next.set("from", params.from);
+      if (params.to) next.set("to", params.to);
+    });
+  };
+  // Siempre borra los tres params: un preset o "Limpiar todo" tienen que ganarle a cualquier rango, incluso uno roto.
+  const clearRange = () => {
+    if (!searchParams.has("from") && !searchParams.has("to") && !searchParams.has(CUSTOM_RANGE_PARAM)) return;
+    pushParams((next) => {
+      next.delete("from");
+      next.delete("to");
+      next.delete(CUSTOM_RANGE_PARAM);
+    });
+  };
+  const rangeChipLabel = customRange
+    ? formatDayRange(locale, customRange, now.getFullYear(), { since: (date) => t("movements.filters.date.since", { date }), until: (date) => t("movements.filters.date.until", { date }) })
+    : (() => {
+        const days = dayRangeFromParams(fromParam, toParam);
+        return days?.from && days.to ? formatDayRange(locale, days, now.getFullYear(), { since: (d) => d, until: (d) => d }) : t("movements.filters.date.customGeneric");
+      })();
 
   // #120: en mobile el banner y la fila de filtros van DENTRO del scroller (la lista pasa por detrás del header y scrollean con ella);
   // en desktop siguen fijos arriba.
@@ -591,7 +637,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
           escritorio la franja está en la otra columna, y el chip tiene que
           quedar donde se lo ve mientras se recorre la lista. Es además la
           traducción del viejo chip "todo el mes". */}
-      {calendar.scope.day ? (
+      {calendar.scope.day && !customRange ? (
         <button
           type="button"
           aria-label={t("transactions.calendar.wholeMonth")}
@@ -628,7 +674,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
           `useHistoryView`). Los dos nunca coexisten: `calendar.scope.day`
           solo es no-nulo cuando el rango vino del calendario, y
           `history.selectedPeriod` solo cuando vino del historial. */}
-      {!calendar.scope.day && history.selectedPeriod ? (
+      {!calendar.scope.day && !customRange && history.selectedPeriod ? (
         <button
           type="button"
           aria-label={t("transactions.list.clearPeriod")}
@@ -655,6 +701,31 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
           }}
         >
           {periodLabel(locale, history.selectedPeriod, history.periodStartDay)}
+          <Icon name="close" size={14} color="var(--text-secondary)" />
+        </button>
+      ) : null}
+      {/* Rango personalizado: quitarlo borra `from`/`to`/`range` y la lista vuelve a mandar con su preset. */}
+      {customRange || foreignRange ? (
+        <button
+          type="button"
+          aria-label={t("transactions.list.clearPeriod")}
+          onClick={clearRange}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            background: "var(--surface-2)",
+            border: 0,
+            borderRadius: "var(--radius-chip)",
+            padding: "8px 14px",
+            cursor: "pointer",
+            color: "var(--text-secondary)",
+            fontSize: 13,
+            whiteSpace: "nowrap",
+            flexShrink: 0,
+          }}
+        >
+          {rangeChipLabel}
           <Icon name="close" size={14} color="var(--text-secondary)" />
         </button>
       ) : null}
@@ -957,6 +1028,10 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         resultCount={filtered.length}
         baseCurrency={baseCurrency}
         dateOwnedByCalendar={dateOwnedByView}
+        customRange={customRange}
+        onCustomRange={writeCustomRange}
+        onClearRange={clearRange}
+        urlRangeActive={foreignRange}
         {...(datePresetLabels && { datePresetLabels })}
       />
     </div>

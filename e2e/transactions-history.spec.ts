@@ -115,4 +115,79 @@ test.describe("historial de movimientos (#116)", () => {
     await expect(page.getByRole("button", { name: "Este mes", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^\d{1,2} \S+ – \d{1,2} \S+$/ })).toHaveCount(2);
   });
+
+  test("Filtros → Período: ofrece Este año, Año pasado y Personalizado (#123)", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await page.getByRole("button", { name: "Este año", exact: true }).click();
+    // El preset no escribe en la URL (solo el rango personalizado lo hace).
+    await expect(page).not.toHaveURL(/from=/);
+    await expect(page.getByRole("button", { name: "Año pasado", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Personalizado", exact: true })).toBeVisible();
+  });
+
+  test("un rango personalizado en la URL se muestra como chip, sobrevive al recargar y se quita (#123)", async ({ page }) => {
+    // Medianoche local de 3 mar y de 21 jun (límite exclusivo) en UTC−3: el rango es "3 mar – 20 jun".
+    await page.goto("/transactions?range=custom&from=2026-03-03T03:00:00.000Z&to=2026-06-21T03:00:00.000Z");
+    const chip = page.getByRole("button", { name: "Quitar período aplicado" });
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("–");
+
+    await page.reload();
+    await expect(chip).toBeVisible();
+
+    // En Filtros, con el rango puesto aparecen sus dos filas Desde/Hasta.
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await expect(page.getByRole("button", { name: /^Desde/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Hasta/ })).toBeVisible();
+    await page.getByRole("button", { name: /^Ver \d+ resultado/ }).click();
+
+    await chip.click();
+    await expect(page).not.toHaveURL(/from=|range=/);
+  });
+
+  test("armar el rango desde la UI: Desde y después Hasta, sin perder el primero (#123)", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await page.getByRole("button", { name: "Personalizado", exact: true }).click();
+
+    // Desde: el día 1 del mes que muestra el calendario. El otro extremo queda abierto ("Hoy").
+    await page.getByRole("button", { name: /^Desde/ }).click();
+    await page.getByRole("button", { name: /^1$/ }).first().click();
+    await expect(page).toHaveURL(/range=custom/);
+    await expect(page).toHaveURL(/from=/);
+    await expect(page).not.toHaveURL(/to=/);
+    await expect(page.getByRole("button", { name: /^Desde/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Hasta.*Hoy/ })).toBeVisible();
+
+    // Hasta: el mismo día 1 → rango de un día que NO se lee como día del calendario ni desarma las filas.
+    await page.getByRole("button", { name: /^Hasta/ }).click();
+    await page.getByRole("button", { name: /^1$/ }).first().click();
+    await expect(page).toHaveURL(/from=.*to=|to=.*from=/);
+    await expect(page.getByRole("button", { name: /^Desde/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Hasta/ })).toBeVisible();
+  });
+
+  test("elegir un preset borra el rango personalizado de la URL, también uno ajeno o roto (#123)", async ({ page }) => {
+    await page.goto("/transactions?range=custom&from=2026-03-03T03:00:00.000Z&to=2026-06-21T03:00:00.000Z");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await page.getByRole("button", { name: "Año pasado", exact: true }).click();
+    await expect(page).not.toHaveURL(/from=|range=/);
+
+    // `to` a mitad de día (deep link roto): no es un rango de días completos, igual tiene chip y se borra.
+    await page.goto("/transactions?from=2026-03-03T10:00:00.000Z&to=2026-06-21T10:00:00.000Z");
+    await expect(page.getByRole("button", { name: "Quitar período aplicado" })).toBeVisible();
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    await page.getByRole("button", { name: "Este año", exact: true }).click();
+    await expect(page).not.toHaveURL(/from=/);
+  });
+
+  test("Limpiar todo borra el rango personalizado (#123)", async ({ page }) => {
+    await page.goto("/transactions?range=custom&from=2026-03-03T03:00:00.000Z&to=2026-06-21T03:00:00.000Z");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    // `dispatchEvent`: en dev el indicador de Next (`nextjs-portal`, abajo a la izquierda) tapa "Limpiar todo" y
+    // `click()` real se queda reintentando; el evento llega igual al botón (mismo recurso que `tabbar-scroll.spec.ts`).
+    await page.getByRole("button", { name: "Limpiar todo" }).dispatchEvent("click");
+    await expect(page).not.toHaveURL(/from=|to=|range=/);
+  });
 });

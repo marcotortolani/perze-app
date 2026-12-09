@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.41 — 9 de diciembre de 2026
+
+### Nuevo
+
+- En los filtros de Movimientos podés elegir "Este año" y "Año pasado", o armar tu propio rango con Desde y Hasta. El rango queda aplicado aunque recargues y lo ves como una etiqueta que se quita con un toque.
+
 ## 0.58.40 — 9 de diciembre de 2026
 
 ### Arreglado
