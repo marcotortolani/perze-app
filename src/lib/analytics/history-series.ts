@@ -55,7 +55,7 @@ export function periodKeyOf(start: Date): string {
 /**
  * Los `size` períodos del household que terminan `endOffset` períodos antes del actual
  * (`0` = termina en el período en curso), ordenados del más viejo al más nuevo. Usa
- * `periodBoundsAt` — no reimplementa el clamp del día de cierre — así que con
+ * `periodBoundsAt` — que clampa el día de cierre al último día de cada mes (cierre 29-31 en febrero) — así que con
  * `periodStartDay = 1` da exactamente `monthRange` de cada mes.
  */
 export function historyPeriods({ periodStartDay, now, endOffset = 0, size = HISTORY_WINDOW_SIZE }: { periodStartDay: number; now: Date; endOffset?: number; size?: number }): HistoryPeriod[] {

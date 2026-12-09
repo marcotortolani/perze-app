@@ -129,7 +129,9 @@ export const transactionsRepo = {
     // `.clone()`: una `Collection` de Dexie se consume al resolverse — hace
     // falta una instancia propia por cada lectura, si no la segunda ve la
     // colección ya recorrida.
-    const [first, last] = await Promise.all([range.first(), range.clone().last()]);
+    // Sin borrados (`deletedAt === null`): un movimiento borrado no cuenta para el mínimo de historial ni para los años a ofrecer.
+    const alive = (tx: TransactionRow) => tx.deletedAt === null;
+    const [first, last] = await Promise.all([range.clone().filter(alive).first(), range.clone().filter(alive).last()]);
     if (!first || !last) return null;
     // `firstOccurredAt` (#116): el panel de historial lo usa para el mínimo de 30 días y para saber si hay períodos más viejos.
     return { minYear: Number(first.occurredAt.slice(0, 4)), maxYear: Number(last.occurredAt.slice(0, 4)), firstOccurredAt: first.occurredAt };

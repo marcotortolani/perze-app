@@ -65,6 +65,23 @@ describe("historyPeriods", () => {
     for (let i = 1; i < periods.length; i++) expect(periods[i]?.start.getTime()).toBe(periods[i - 1]?.end.getTime());
   });
 
+  it("cierre 31: cada período arranca el último día de los meses cortos y son contiguos", () => {
+    const now = new Date(2026, 3, 5, 12); // 5 abr 2026: el período en curso arranca el 31 mar
+    const periods = historyPeriods({ periodStartDay: 31, now, size: 3 });
+    expect(periods.map((p) => p.key)).toEqual(["2026-01-31", "2026-02-28", "2026-03-31"]);
+    for (let i = 1; i < periods.length; i++) expect(periods[i]?.start.getTime()).toBe(periods[i - 1]?.end.getTime());
+  });
+
+  it("cierre 29 y 30 en febrero se clampean (año común y bisiesto)", () => {
+    const common = historyPeriods({ periodStartDay: 30, now: new Date(2026, 2, 15, 12), size: 2 });
+    expect(common.map((p) => p.key)).toEqual(["2026-01-30", "2026-02-28"]);
+    expect(common[1]?.end.toISOString()).toBe(localIso(2026, 3, 30));
+    const leap = historyPeriods({ periodStartDay: 29, now: new Date(2028, 2, 15, 12), size: 2 });
+    expect(leap.map((p) => p.key)).toEqual(["2028-01-29", "2028-02-29"]);
+    const nonLeap = historyPeriods({ periodStartDay: 29, now: new Date(2027, 2, 15, 12), size: 2 });
+    expect(nonLeap.map((p) => p.key)).toEqual(["2027-01-29", "2027-02-28"]);
+  });
+
   it("periodKeyOf usa el día local, no el UTC", () => {
     expect(periodKeyOf(new Date(2026, 0, 1))).toBe("2026-01-01");
   });

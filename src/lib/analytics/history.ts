@@ -75,9 +75,13 @@ export function daysUntilPeriodCloses(periodStartDay: number, now: Date): number
  */
 export function periodBoundsAt(periodStartDay: number, now: Date, offset: number): { start: Date; end: Date } {
   const currentStart = periodStart(now, periodStartDay);
-  const start = new Date(currentStart.getFullYear(), currentStart.getMonth() + offset, periodStartDay);
-  const end = new Date(start.getFullYear(), start.getMonth() + 1, periodStartDay);
-  return { start, end };
+  // Clamp al último día de cada mes de destino: con cierre 31, `new Date(y, 1, 31)` desbordaría a marzo.
+  const startOfMonth = (monthsFromCurrent: number) => {
+    const first = new Date(currentStart.getFullYear(), currentStart.getMonth() + monthsFromCurrent, 1);
+    const day = Math.min(Math.max(periodStartDay, 1), lastDayOfMonth(first.getFullYear(), first.getMonth()));
+    return new Date(first.getFullYear(), first.getMonth(), day);
+  };
+  return { start: startOfMonth(offset), end: startOfMonth(offset + 1) };
 }
 
 /** [inicio, fin) del ÚLTIMO período cerrado — el mes en curso miente para tasa de ahorro/cashflow. */
