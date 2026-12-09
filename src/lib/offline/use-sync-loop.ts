@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { outbox } from "./outbox";
 import { drainOutbox } from "./sync-worker";
 import { pullFromRemote } from "./pull";
+import { useSyncActivityStore } from "@/stores/sync-activity-store";
 import { invalidateAfterPull } from "./invalidate-after-pull";
 import { retryPendingPurgeFinish } from "@/lib/repos/purge-household-repo";
 import { processPendingCardLinks } from "@/features/cards/pending-card-links";
@@ -85,8 +86,15 @@ export function useSyncLoop(): void {
             // marcador pendiente esto no hace nada, así que en régimen
             // normal es un `meta.get()` de más, no una llamada de red.
             await retryPendingPurgeFinish(householdId).catch(() => {});
-            const result = await pullFromRemote(householdId);
-            if (!cancelled) invalidateAfterPull(queryClient, result);
+            // #104 — el header pulsa mientras baja datos; `finally` lo apaga
+            // también si el pull falla (si no, quedaría "sincronizando" para siempre).
+            useSyncActivityStore.getState().setPulling(true);
+            try {
+              const result = await pullFromRemote(householdId);
+              if (!cancelled) invalidateAfterPull(queryClient, result);
+            } finally {
+              useSyncActivityStore.getState().setPulling(false);
+            }
           }
         }
       } catch {
@@ -111,6 +119,7 @@ export function useSyncLoop(): void {
 
     return () => {
       cancelled = true;
+      useSyncActivityStore.getState().setPulling(false);
       if (timer) clearTimeout(timer);
       window.removeEventListener("online", onOnline);
     };
