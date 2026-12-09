@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.44] — 2026-12-09
+
+### Modo demo: trae subcategorías (#126)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. El modelo de categorías no cambia (`parentId` ya existía).
+
+- **Seed:** `seedDemoHousehold` crea las hijas de la plantilla "Completa" bajo los padres que ya tiene la básica: Supermercado (Almacén / Verdulería / Carnicería), Transporte (Nafta / Transporte público / Estacionamiento) y Salud (Farmacia / Consultas / Seguro médico). Reusa las claves `reference.category.*`, así que ya están en es/en/pt (sin mensajes nuevos).
+- **Movimientos:** los gastos sembrados se reparten entre el padre y sus hijas por índice (`i % opciones`) en vez de al azar; el proveedor sigue saliendo del padre.
+- e2e nuevo en `transactions-history.spec.ts`: Filtros → Categorías → "Todas" del primer grupo → resumen "Supermercado · todas" (sin correr). Se actualizó el comentario del caso de Cuentas (#124).
+
 ## [0.58.43] — 2026-12-09
 
 ### Fix: `formatAmountCompact` truncaba en vez de redondear half-up (#125)
