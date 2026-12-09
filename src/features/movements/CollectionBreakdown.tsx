@@ -34,7 +34,7 @@ function Line({ label, amount, currency, emphasis = false, href }: LineProps) {
 
 /**
  * Desglose de un cobro de factura (#113), en el detalle de cualquiera de sus patas: lo que entró en la cuenta
- * de cobro y de dónde sale (parte propia, impuesto y socio). Sale de las patas, no de la factura, así que
+ * de cobro y de dónde sale. La parte propia es el héroe del detalle (#122), así que acá solo quedan el total, el impuesto y el socio. Sale de las patas, no de la factura, así que
  * funciona con el módulo apagado. Omite las líneas en cero.
  */
 export function CollectionBreakdown({ breakdown, accounts }: { breakdown: Breakdown; accounts: readonly AccountRow[] }) {
@@ -45,7 +45,6 @@ export function CollectionBreakdown({ breakdown, accounts }: { breakdown: Breakd
     <section className="flex flex-col rounded-card bg-surface-1 px-4 py-3" aria-label={t("transactions.collection.breakdown.title")}>
       <span className="t-label text-text-muted">{t("transactions.collection.breakdown.title")}</span>
       <Line label={t("transactions.collection.breakdown.entered", { account: nameOf(breakdown.accountId) })} amount={breakdown.total} currency={currencyCode} emphasis />
-      {breakdown.own > 0n ? <Line label={t("transactions.collection.breakdown.own")} amount={breakdown.own} currency={currencyCode} /> : null}
       {breakdown.tax ? <Line label={t("transactions.collection.breakdown.tax")} amount={breakdown.tax.amount} currency={currencyCode} href={`/accounts?account=${breakdown.tax.accountId}`} /> : null}
       {breakdown.partner ? (
         <Line label={t("transactions.collection.breakdown.partner", { name: nameOf(breakdown.partner.accountId) })} amount={breakdown.partner.amount} currency={currencyCode} href={`/accounts?account=${breakdown.partner.accountId}`} />

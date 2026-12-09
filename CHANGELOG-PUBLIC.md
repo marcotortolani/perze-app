@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.40 — 9 de diciembre de 2026
+
+### Arreglado
+
+- Un cobro de factura en Movimientos, el inicio y el buscador ahora muestra tu parte, que es la que suma al total del día, con el total cobrado debajo. Al abrirlo ves tu parte arriba y el desglose con el impuesto y el socio. En el historial de la cuenta seguís viendo el total que entró.
+
 ## 0.58.35 — 9 de diciembre de 2026
 
 ### Arreglado

@@ -127,7 +127,8 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
           id: entry.key,
           group: "transactions",
           title: collectionTitle(entry.anchor.note, clientName, t("transactions.collection.bare")),
-          meta: formatAmountCompact(money(entry.total, entry.currencyCode), { showSign: false }),
+          // #122 — buscador = vista personal: la parte propia, con el total del cobro al lado.
+          meta: `${formatAmountCompact(money(entry.own, entry.currencyCode), { showSign: false })} · ${t("transactions.collection.ofTotal", { total: formatAmountCompact(money(entry.total, entry.currencyCode), { showSign: false }) })}`,
           href: `/transactions?tx=${entry.anchor.id}`,
           icon: (collectionCategory?.icon as string | undefined) ?? "cart",
           sortKey: entry.anchor.occurredAt,

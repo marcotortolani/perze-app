@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.40] — 2026-12-09
+
+### Cobro de factura: Movimientos, home y buscador muestran la parte propia (#122)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Las patas, los agregados y el total del día no se tocan.
+
+- `CollectionRow` recibe `amount: "own" | "total"` (obligatorio, sin default). `own` (Movimientos, home, buscador): monto = pata propia con polaridad de ingreso (neutro si vale 0) y subtexto "de {total}" (`transactions.collection.ofTotal`, es/en/pt). `total` (historial de cuenta): igual que antes.
+- `CollectionItem` suma `own`, `ownBase` y `ownNeedsFx`, calculados solo desde la pata `own` (`noRate` de la fila "own" no se contagia de una pata de impuesto/socio sin cotización).
+- Cobro sin pata propia (100% socio/impuesto): monto 0 en neutro + "de {total}".
+- Detalle: el héroe es "Tu parte · ingreso"; el desglose conserva total cobrado, socio e impuesto (se quitó la línea de parte propia, que duplicaba el héroe).
+- Test: la suma de las filas "own" de un día = `dayNetSummary` del día.
+
 ## [0.58.35] — 2026-12-09
 
 ### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
