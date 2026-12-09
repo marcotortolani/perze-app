@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.42] — 2026-12-09
+
+### Movimientos: Filtros usa un selector para Categorías y Cuentas en vez de chips agrupados (#124)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. La URL, `matchesNonDateFilters` y los chips de filtro activo del Historial no cambian.
+
+- **Selector:** `FilterPickerRow` = `ListRow` con el valor resumido que abre un `Sheet` (patrón de picker de Ajustes, sin `<select>` nativo) con un encabezado por grupo y `SelectableRow` múltiple. Categorías: el grupo es el padre, con "Todas" (padre + hijas) y sus subcategorías; el padre no tiene fila propia. Cuentas: el grupo es la moneda, con "Todas" (desde 2 cuentas). "Todas" queda marcada con el grupo completo.
+- **Resumen** (`filter-summary.ts`, reusa `summarizeCategorySelection` y `groupAccountsByCurrency` de #119): "Todas", "Comida · todas", "Super", "3 categorías"; igual en cuentas ("USD · todas", "2 cuentas").
+- Se sacaron del sheet las grillas de chips de categorías y cuentas. i18n es/en/pt; tests de los resúmenes; un e2e nuevo (sin correr).
+
 ## [0.58.41] — 2026-12-09
 
 ### Movimientos: Filtros → Período suma "Este año", "Año pasado" y rango personalizado (#123)
