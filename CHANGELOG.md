@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.38] — 2026-12-09
+
+### Barras mobile superpuestas, animación suave y sin reaparición al final (#120)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Desktop (≥ 1024 px) no cambia.
+
+- **Causa:** los slots del tab bar y del header colapsaban su alto EN EL FLUJO: todo el contenido saltaba ~64 px + safe area arriba y abajo en 240 ms `ease-out-expo` (animación "violenta"), se ocultaban tras 12 px y el slot oculto dejaba una franja sólida de `--safe-bottom`. La regla "al final reaparecen" existía solo para la oscilación que provocaba ese cambio de alto del scroller.
+- **Barras superpuestas (`globals.css`, `app-shell.tsx`):** `.tabbar-slot` y `.header-slot` tienen alto fijo, margen negativo y `pointer-events: none`; `<main>` reserva el sitio con `--chrome-top`/`--chrome-bottom` (tokens nuevos, 0 en desktop). Ocultar es solo `transform`: el tab bar sale entero con su safe area (sin franja) y el header sube por detrás de la franja `--page` de safe-top (#115). Se quitó `.header-slot-clip`.
+- **Pantallas con scroller propio:** home, Más, Ajustes, Categorías, Usuarios (admin) y Cuentas suman `--chrome-bottom` al padding de su scroller. `/transactions` y `/invoices` (`BOTTOM_BAND_ROUTES`) conservan banda inferior fija y su elemento apoyado (barra de selección, "Nueva factura") baja con la barra (`.chrome-follow-bottom`).
+- **Animación:** 320 ms (`--duration-slow`) con `--ease-standard` (token nuevo, `cubic-bezier(0.4, 0, 0.2, 1)`); Reducida 120 ms; Mínima, fundido de 100 ms. `ANIMATION_MS` pasa a 320/120/100.
+- **`tabbar-scroll.ts`:** `HIDE_AFTER_PX` 12 → 48, `SHOW_AFTER_PX` 8 → 24. Se eliminan la regla `atEnd`, `END_EPSILON_PX` y el "no ocultar cerca del final"; bajar hasta el final deja las barras ocultas. Se conservan zona superior, contenido corto, foco en input, cambio de ruta y recorte del rebote de iOS. El bloqueo tras un cambio queda en la duración de la animación (sin `LOCK_MARGIN_MS`: ya no hay ajuste de layout que esperar).
+- **Tests:** unitarios de la lógica y del hook actualizados a los nuevos umbrales; e2e (`tabbar-scroll.spec.ts`, no corrido): layout idéntico al ocultar/mostrar y "bajar hasta el final la deja oculta". Docs: `02-design-system.md` § 8.
+
 ## [0.58.35] — 2026-12-09
 
 ### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
