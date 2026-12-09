@@ -2476,6 +2476,8 @@
     "account": "Account",
     "accountSheetTitle": "Collection account",
     "accountHint": "Shared accounts only",
+    "currency": "Currency",
+    "currencySheetTitle": "Invoice currency",
     "accountChoose": "Choose",
     "note": "Note",
     "noteHint": "Optional",
@@ -2486,6 +2488,8 @@
    },
    "noSharedAccounts": "There are no shared accounts. Mark one as shared in Accounts to collect, or save as a draft.",
    "goToAccounts": "Go to Accounts",
+   "noAccountsInCurrency": "You have no shared accounts in {currency}. Create one in {currency} to collect this invoice, or pick another currency.",
+   "createAccountInCurrency": "Create an account in {currency}",
    "duplicate": "You already added invoice {number} for {client}. You can save it anyway.",
    "saveDraft": "Save draft",
    "saveInvoice": "Save invoice",
@@ -2519,7 +2523,7 @@
     "total": "Total to collect"
    },
    "titleEditing": "Edit invoice",
-   "accountChangedDiscarded": "That account uses different decimals, so we cleared the net amount and the corrected tax so their value does not change. Enter the net amount again."
+   "accountChangedDiscarded": "You switched to a currency with different decimals: we adjusted the net and cleared the corrected tax. Check the net."
   }
  },
  "debtPayment": {

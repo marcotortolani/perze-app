@@ -14,6 +14,7 @@ import { decimalSeparatorForLocale, formatDateShort, formatNumericDate, type Loc
 import type { HouseholdRow, InvoiceRow } from "@/lib/db/schema";
 import { formatAmount } from "@/lib/money/format";
 import { money } from "@/lib/money/money";
+import { currencyDisplayName } from "@/lib/reference/countries-currencies";
 import { InvoiceError, invoicesRepo } from "@/lib/repos/invoices-repo";
 import { tagsRepo } from "@/lib/repos/tags-repo";
 import { addDaysIso } from "@/lib/dates/capture-date";
@@ -32,12 +33,14 @@ import {
   findDuplicateInvoice,
   formAmounts,
   formStateFromInvoice,
-  resolveAccountId,
+  accountsInCurrency,
+  resolveAccountForCurrency,
+  resolveFormCurrency,
   submitPlan,
   summaryStatus,
   toInvoiceInput,
-  withAccount,
   withCalculatedTax,
+  withCurrency,
   withPartner,
   withShared,
   withTaxInputs,
@@ -55,7 +58,7 @@ export interface InvoiceFormProps {
   existing?: InvoiceRow | undefined;
 }
 
-type Sheetname = "net" | "number" | "client" | "date" | "account" | "note" | null;
+type Sheetname = "net" | "number" | "client" | "date" | "account" | "currency" | "note" | null;
 
 /**
  * M2 — alta y edición de una factura, en una sola pantalla completa (fuera de `(app)`). El neto es el héroe
@@ -80,9 +83,12 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
   const locked = existing?.status === "collected";
   const eligible = useMemo(() => eligibleCollectionAccounts(accounts, existing?.accountId ?? null), [accounts, existing?.accountId]);
   const [raw, setState] = useState<InvoiceFormState>(() => (existing ? formStateFromInvoice(existing) : emptyFormState({ issuedOn: todayIso(), accountId: null })));
-  // La cuenta sugerida se resuelve en el render, no al montar: las cuentas cargan después del formulario.
-  const accountId = existing ? raw.accountId : resolveAccountId(raw.accountId, eligible, household.baseCurrency);
-  const state = raw.accountId === accountId ? raw : { ...raw, accountId };
+  // Moneda y cuenta se resuelven en el render, no al montar: las cuentas cargan después del formulario.
+  // Una factura cobrada conserva su cuenta y su moneda tal cual (bloqueadas).
+  const currency = existing && locked ? (existing.currencyCode ?? household.baseCurrency) : resolveFormCurrency(raw, eligible, household.baseCurrency);
+  const eligibleInCurrency = useMemo(() => accountsInCurrency(eligible, currency), [eligible, currency]);
+  const accountId = locked ? raw.accountId : resolveAccountForCurrency(raw.accountId, eligible, currency, household.baseCurrency);
+  const state = raw.accountId === accountId && raw.currencyCode === currency ? raw : { ...raw, accountId, currencyCode: currency };
   const [sheet, setSheet] = useState<Sheetname>(null);
   const [netText, setNetText] = useState("");
   const [numberText, setNumberText] = useState("");
@@ -91,7 +97,12 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
   const [saving, setSaving] = useState(false);
 
   const account = accounts.find((a) => a.id === state.accountId);
-  const currency = account?.currencyCode ?? existing?.currencyCode ?? household.baseCurrency;
+  // Monedas en uso del hogar (las de sus cuentas vivas, sin pasivos) + la de la factura; con una sola no hay nada que elegir.
+  const currencyOptions = useMemo(() => {
+    const codes = new Set<string>([currency]);
+    for (const a of accounts) if (a.deletedAt === null && a.kind !== "payable") codes.add(a.currencyCode);
+    return [...codes].sort((a, b) => (a === household.baseCurrency ? -1 : b === household.baseCurrency ? 1 : a.localeCompare(b)));
+  }, [accounts, currency, household.baseCurrency]);
   const amounts = formAmounts(state);
   const plan = submitPlan(state, existing?.status === "issued");
   const status = summaryStatus(existing?.status, plan);
@@ -254,13 +265,17 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
               <>
                 <ListRow label={t("invoicing.form.rows.client")} value={client ? client.name : "—"} variant="value" />
                 <ListRow label={t("invoicing.form.rows.date")} value={dateLabel} variant="value" />
+                <ListRow label={t("invoicing.form.rows.currency")} value={currency} variant="value" />
                 <ListRow label={t("invoicing.form.rows.account")} value={account ? account.name : "—"} variant="value" />
               </>
             ) : (
               <>
                 <ListRow label={t("invoicing.form.rows.client")} value={client ? client.name : t("invoicing.form.rows.clientChoose")} variant="value" chevron onClick={() => setSheet("client")} />
                 <ListRow label={t("invoicing.form.rows.date")} value={dateLabel} variant="value" chevron onClick={() => setSheet("date")} />
-                {eligible.length > 0 ? (
+                {currencyOptions.length > 1 ? (
+                  <ListRow label={t("invoicing.form.rows.currency")} value={`${currency} · ${currencyDisplayName(currency, locale)}`} variant="value" chevron onClick={() => setSheet("currency")} />
+                ) : null}
+                {eligibleInCurrency.length > 0 ? (
                   <ListRow
                     label={t("invoicing.form.rows.account")}
                     meta={t("invoicing.form.rows.accountHint")}
@@ -300,6 +315,19 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
               </div>
               <Button variant="ghost" size="sm" fullWidth={false} onClick={() => router.push("/accounts")}>
                 {t("invoicing.form.goToAccounts")}
+              </Button>
+            </div>
+          ) : null}
+
+          {!locked && eligible.length > 0 && eligibleInCurrency.length === 0 ? (
+            <div className="flex flex-col items-start gap-2">
+              {label(t("invoicing.form.rows.account"))}
+              <div className="t-label flex items-start gap-2 text-text-secondary" role="status">
+                <Icon name="alert" size={16} />
+                <span>{t("invoicing.form.noAccountsInCurrency", { currency })}</span>
+              </div>
+              <Button variant="ghost" size="sm" fullWidth={false} onClick={() => router.push("/accounts/new")}>
+                {t("invoicing.form.createAccountInCurrency", { currency })}
               </Button>
             </div>
           ) : null}
@@ -386,18 +414,38 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
 
       <InvoiceDateSheet open={sheet === "date"} onClose={() => setSheet(null)} value={state.issuedOn ?? todayIso()} onSelect={(date) => setState((s) => ({ ...s, issuedOn: date }))} />
 
+      <Sheet open={sheet === "currency"} title={t("invoicing.form.rows.currencySheetTitle")} onClose={() => setSheet(null)} height="auto">
+        <div role="radiogroup" aria-label={t("invoicing.form.rows.currencySheetTitle")} className="flex flex-col gap-1">
+          {currencyOptions.map((code) => (
+            <SelectableRow
+              key={code}
+              label={currencyDisplayName(code, locale)}
+              meta={code}
+              selected={code === currency}
+              onChange={() => {
+                // El neto se reinterpreta con los decimales de la nueva moneda; si eso cambió el valor del impuesto corregido, se avisa.
+                const accountCurrency = account?.currencyCode;
+                const next = withCurrency(state, code, currency, accountCurrency);
+                setAccountDiscarded(state.netAmount !== null && next.netAmount !== null && next.netAmount !== state.netAmount);
+                setState(next);
+                setSheet(null);
+              }}
+            />
+          ))}
+        </div>
+      </Sheet>
+
       <Sheet open={sheet === "account"} title={t("invoicing.form.rows.accountSheetTitle")} onClose={() => setSheet(null)} height="auto">
         <div role="radiogroup" aria-label={t("invoicing.form.rows.accountSheetTitle")} className="flex flex-col gap-1">
-          {eligible.map((a) => (
+          {eligibleInCurrency.map((a) => (
             <SelectableRow
               key={a.id}
               label={a.name}
               meta={a.currencyCode}
               selected={a.id === state.accountId}
               onChange={() => {
-                const next = withAccount(state, a, currency);
-                setAccountDiscarded(state.netAmount !== null && next.netAmount === null);
-                setState(next);
+                setAccountDiscarded(false);
+                setState({ ...state, accountId: a.id });
                 setSheet(null);
               }}
             />

@@ -54,6 +54,8 @@ export interface InvoiceInput {
   clientTagId: string | null;
   issuedOn: string | null;
   accountId: string | null;
+  /** Moneda de la factura; con cuenta tiene que ser la de la cuenta. Sin indicar, sale de la cuenta. */
+  currencyCode?: string | null | undefined;
   netAmount: bigint | null;
   taxRateBps: number | null;
   /** Impuesto corregido a mano (>= 0), o `null` si rige el calculado. */
@@ -135,10 +137,12 @@ async function buildRow(base: InvoiceRow | null, householdId: string, createdBy:
   if (input.partnerShareBps !== null && !isValidShareBps(input.partnerShareBps)) throw new InvoiceError("invalidPartnerShare");
   if (!hasMinimumForDraft({ number, clientTagId: input.clientTagId, netAmount: input.netAmount })) throw new InvoiceError("draftEmpty");
 
-  let currencyCode: string | null = null;
+  let currencyCode: string | null = input.currencyCode ?? null;
   if (input.accountId !== null) {
     const account = await db.accounts.get(input.accountId);
     assertAccountUsable(account, householdId, input.accountId !== base?.accountId);
+    // La cuenta y la factura van en la misma moneda (trigger `invoices_currency_matches`).
+    if (currencyCode !== null && currencyCode !== account.currencyCode) throw new InvoiceError("currencyMismatch");
     currencyCode = account.currencyCode;
   }
   if (input.clientTagId !== null && input.clientTagId !== base?.clientTagId) {

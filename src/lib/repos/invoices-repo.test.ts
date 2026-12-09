@@ -136,6 +136,13 @@ describe("invoicesRepo", () => {
       expect((await invoicesRepo.create(HH, USER, input(usd.id))).currencyCode).toBe("USD");
     });
 
+    it("la moneda elegida tiene que ser la de la cuenta; sin cuenta se guarda tal cual", async () => {
+      const usd = await makeAccount({ currencyCode: "USD" });
+      await expect(invoicesRepo.create(HH, USER, input(usd.id, { currencyCode: "UYU" }))).rejects.toMatchObject({ code: "currencyMismatch" });
+      expect((await invoicesRepo.create(HH, USER, input(usd.id, { currencyCode: "USD" }))).currencyCode).toBe("USD");
+      expect((await invoicesRepo.create(HH, USER, input(usd.id, { accountId: null, currencyCode: "EUR" }))).currencyCode).toBe("EUR");
+    });
+
     it("socio y porcentaje van juntos", async () => {
       const account = await makeAccount();
       await expect(invoicesRepo.create(HH, USER, input(account.id, { partnerId: "p", partnerShareBps: null }))).rejects.toMatchObject({ code: "invalidPartnerShare" });
