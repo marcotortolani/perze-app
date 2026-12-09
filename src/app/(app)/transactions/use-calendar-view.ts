@@ -2,7 +2,10 @@
 
 import { useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { dayRange, monthFromParams, monthRange, scopeFromParams, type CalendarScope, type DateRange } from "@/features/movements/calendar-scope";
+import { dayRange, monthRange, periodKeyFromParams, scopeFromParams, type CalendarScope, type DateRange } from "@/features/movements/calendar-scope";
+import { useCurrentHousehold } from "@/hooks/use-current-household";
+import { periodBoundsAt } from "@/lib/analytics/history";
+import { parseHistoryView, type HistoryPeriod, type HistoryViewMode } from "@/lib/analytics/history-series";
 
 /**
  * La vista de calendario de `/transactions`, leída y escrita desde la URL.
@@ -145,15 +148,19 @@ export interface HistoryView {
   /** `true` si el panel de historial está activo. */
   open: boolean;
   /**
-   * El mes que `from`/`to` representan, SOLO si son exactamente el rango de
-   * un mes calendario completo (`monthFromParams`) — un día suelto o un
-   * período arbitrario (el deep link del home) no cuentan como "mes
-   * elegido" acá, aunque compartan el mismo par de params.
+   * El período del household (día de cierre) que `from`/`to` representan, SOLO si son
+   * exactamente sus límites — un día suelto o un rango arbitrario no cuentan. Con cierre 1
+   * es el mes calendario, como antes.
    */
-  selectedMonth: string | null;
+  selectedPeriod: HistoryPeriod | null;
+  /** Día de cierre del household, para nombrar los períodos. */
+  periodStartDay: number;
+  /** Vista del gráfico (`?hview=`, sin param = balance). No filtra la lista. */
+  view: HistoryViewMode;
+  setView: (view: HistoryViewMode) => void;
   openHistory: () => void;
   closeHistory: () => void;
-  selectMonth: (month: string) => void;
+  selectPeriod: (period: HistoryPeriod) => void;
 }
 
 export function useHistoryView(): HistoryView {
@@ -163,7 +170,15 @@ export function useHistoryView(): HistoryView {
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
   const open = searchParams.get("view") === "history";
-  const selectedMonth = useMemo(() => monthFromParams(fromParam, toParam), [fromParam, toParam]);
+  const { data: household } = useCurrentHousehold();
+  const periodStartDay = household?.periodStartDay || 1;
+  const view = parseHistoryView(searchParams.get("hview"));
+  const selectedPeriod = useMemo<HistoryPeriod | null>(() => {
+    const key = periodKeyFromParams(fromParam, toParam, periodStartDay);
+    if (key === null || !fromParam) return null;
+    const { start, end } = periodBoundsAt(periodStartDay, new Date(fromParam), 0);
+    return { key, start, end };
+  }, [fromParam, toParam, periodStartDay]);
 
   const push = useCallback(
     (mutate: (params: URLSearchParams) => void) => {
@@ -186,23 +201,35 @@ export function useHistoryView(): HistoryView {
     });
   }, [push]);
 
-  // Solo borra `view` — el período elegido (si lo hay) se queda aplicado a
-  // la lista. Ver la nota del tipo.
+  // Solo borra `view` y `hview` — el período elegido (si lo hay) se queda
+  // aplicado a la lista. Ver la nota del tipo.
   const closeHistory = useCallback(() => {
-    push((params) => params.delete("view"));
+    push((params) => {
+      params.delete("view");
+      params.delete("hview");
+    });
   }, [push]);
 
-  const selectMonth = useCallback(
-    (month: string) => {
+  const setView = useCallback(
+    (mode: HistoryViewMode) => {
       push((params) => {
-        params.set("view", "history");
-        const range = monthRange(month);
-        params.set("from", range.from);
-        params.set("to", range.to);
+        if (mode === "balance") params.delete("hview");
+        else params.set("hview", mode);
       });
     },
     [push]
   );
 
-  return { open, selectedMonth, openHistory, closeHistory, selectMonth };
+  const selectPeriod = useCallback(
+    (period: HistoryPeriod) => {
+      push((params) => {
+        params.set("view", "history");
+        params.set("from", period.start.toISOString());
+        params.set("to", period.end.toISOString());
+      });
+    },
+    [push]
+  );
+
+  return { open, selectedPeriod, periodStartDay, view, setView, openHistory, closeHistory, selectPeriod };
 }

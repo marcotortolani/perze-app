@@ -75,6 +75,16 @@ export function formatMonthYear(locale: Locale, date: Date): string {
   return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(date);
 }
 
+/** Mes abreviado ("dic") — para las etiquetas del eje de un gráfico por período (#116). */
+export function formatMonthShort(locale: Locale, date: Date): string {
+  return new Intl.DateTimeFormat(locale, { month: "short" }).format(date);
+}
+
+/** Mes abreviado + año ("dic 2026") — para el encabezado de la ventana del historial (#116). */
+export function formatMonthYearShort(locale: Locale, date: Date): string {
+  return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" }).format(date);
+}
+
 /**
  * Nombre de mes suelto, sin año — para selectores mes→mes que ya conocen el
  * año por otro lado (ej. un dropdown "Enero"…"Diciembre" dentro de un año ya

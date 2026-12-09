@@ -32,7 +32,8 @@ import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-tr
 import { countActiveFilters, defaultMovementsFilters, MovementsFiltersSheet, type MovementsFilters } from "@/features/movements/MovementsFiltersSheet";
 import { dayKeyOf, noonUtc, periodStartFor } from "@/features/movements/calendar-scope";
 import { matchesNonDateFilters } from "@/features/movements/filter-predicate";
-import { formatDateMedium, formatMonthYear } from "@/i18n/formatting";
+import { formatDateMedium } from "@/i18n/formatting";
+import { periodLabel } from "./history-labels";
 import { useCalendarView, useHistoryView } from "./use-calendar-view";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
@@ -489,11 +490,12 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
     return <EmptyState message={t("transactions.list.empty")} actionLabel={t("transactions.list.emptyAction")} onAction={() => router.push("/add")} />;
   }
 
-  // Con el calendario O el historial abiertos el eje de fecha lo manda la
-  // vista, no el preset del sheet — contar el preset ahí sería contar un
-  // filtro que no está haciendo nada (mismo argumento que ya justificaba
-  // `dateOwnedByCalendar` cuando solo existía el calendario).
-  const activeFilterCount = countActiveFilters(filters, calendarOpen || historyOpen);
+  // El calendario siempre manda el eje de fecha. El historial solo cuando ya hay un período
+  // elegido (`from`/`to` le ganan al preset): sin período elegido rige el preset, así que el
+  // sheet tiene que mostrarlo y contarlo — y con período elegido, mostrarlo sería ofrecer
+  // chips que no hacen nada (#116).
+  const dateOwnedByView = calendarOpen || (historyOpen && fromParam !== null);
+  const activeFilterCount = countActiveFilters(filters, dateOwnedByView);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: 12 }}>
@@ -609,8 +611,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
             acción, no un modo de exploración transitorio — ver
             `useHistoryView`). Los dos nunca coexisten: `calendar.scope.day`
             solo es no-nulo cuando el rango vino del calendario, y
-            `history.selectedMonth` solo cuando vino del historial. */}
-        {!calendar.scope.day && history.selectedMonth ? (
+            `history.selectedPeriod` solo cuando vino del historial. */}
+        {!calendar.scope.day && history.selectedPeriod ? (
           <button
             type="button"
             aria-label={t("transactions.list.clearPeriod")}
@@ -636,7 +638,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
               flexShrink: 0,
             }}
           >
-            {formatMonthYear(locale, noonUtc(`${history.selectedMonth}-01`))}
+            {periodLabel(locale, history.selectedPeriod, history.periodStartDay)}
             <Icon name="close" size={14} color="var(--text-secondary)" />
           </button>
         ) : null}
@@ -927,7 +929,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         tags={tags}
         rules={rules}
         resultCount={filtered.length}
-        dateOwnedByCalendar={calendarOpen}
+        dateOwnedByCalendar={dateOwnedByView}
       />
     </div>
   );
