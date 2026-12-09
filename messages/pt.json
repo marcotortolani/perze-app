@@ -608,7 +608,6 @@
    "structuralOnly": "Transferências e ajustes não entram em receitas nem despesas.",
    "tableMonth": "Mês",
    "tablePeriod": "Período",
-   "tableCount": "Movimentos",
    "periods": "Períodos",
    "emptyFiltered": "Com esses filtros não há movimentos nesses 12 períodos. Remova algum para ver mais.",
    "clearFilters": "Remover filtros",

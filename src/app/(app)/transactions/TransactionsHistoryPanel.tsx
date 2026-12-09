@@ -149,7 +149,8 @@ export function TransactionsHistoryPanel({ selectedPeriod, periodStartDay, view:
   const windowHasRows = windowEntries.some((e) => e.bucket.count > 0);
   const enoughHistory = daysOfHistory(firstIso, now) >= HISTORY_MIN_DAYS;
   const currentEntry = windowIndex === 0 ? windowEntries[windowEntries.length - 1] : undefined;
-  const currentLabel = currentEntry ? periodAxisLabel(locale, currentEntry.period) : null;
+  // Con cierre distinto de 1 el mes de inicio solo es ambiguo: se agrega el rango ("nov (25 nov – 24 dic)").
+  const currentLabel = currentEntry ? (periodStartDay === 1 ? periodAxisLabel(locale, currentEntry.period) : `${periodAxisLabel(locale, currentEntry.period)} (${periodLabel(locale, currentEntry.period, periodStartDay)})`) : null;
   const tableEntries = [...entries].filter((e) => e.bucket.count > 0).reverse();
   const windowRange = firstWindow && lastWindow ? t("transactions.history.windowLabel", { from: formatMonthYearShort(locale, firstWindow.start), to: formatMonthYearShort(locale, lastWindow.start) }) : "";
 

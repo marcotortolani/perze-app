@@ -608,7 +608,6 @@
    "structuralOnly": "Transfers and adjustments don't count as income or expenses.",
    "tableMonth": "Month",
    "tablePeriod": "Period",
-   "tableCount": "Transactions",
    "periods": "Periods",
    "emptyFiltered": "No transactions match these filters in these 12 periods. Remove one to see more.",
    "clearFilters": "Clear filters",

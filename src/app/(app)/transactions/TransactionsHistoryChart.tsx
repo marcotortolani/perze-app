@@ -48,15 +48,18 @@ export function TransactionsHistoryChart({ view, windowEntries, tableEntries, cu
   const title = view === "balance" ? t("transactions.history.viewBalance") : view === "income" ? t("transactions.history.viewIncome") : t("transactions.history.viewExpense");
 
   const data = windowEntries.map(({ period, bucket }) => ({ label: periodAxisLabel(locale, period), raw: seriesValue(bucket, view), bucket }));
+  // `BarChart` centra la etiqueta del máximo sobre su barra: en el último slot se sale del borde derecho del viewBox.
+  // No se toca el componente del DS; en ese caso el valor queda en la tabla y en el resumen accesible.
+  const maxValue = data.reduce((max, d) => (d.raw > max ? d.raw : max), data[0]?.raw ?? 0n);
+  const maxIdx = data.findIndex((d) => d.raw === maxValue);
   const ariaLabel = data.map((d) => `${d.label}: ${d.bucket.count === 0 ? t("transactions.history.noMovements") : fmt(d.raw, view === "balance")}`).join(", ");
 
   // Con Gasto o Ingreso fijado las otras columnas serían todo ceros: la tabla muestra solo la que importa.
   const single = view === "income" || view === "expense";
   const columns = single
     ? [
-        { key: "period", label: periodStartDay === 1 ? t("transactions.history.tableMonth") : t("transactions.history.tablePeriod"), width: 2 },
+        { key: "period", label: periodStartDay === 1 ? t("transactions.history.tableMonth") : t("transactions.history.tablePeriod") },
         { key: "value", label: title },
-        { key: "count", label: t("transactions.history.tableCount") },
       ]
     : [
         { key: "period", label: periodStartDay === 1 ? t("transactions.history.tableMonth") : t("transactions.history.tablePeriod"), width: 2 },
@@ -67,7 +70,7 @@ export function TransactionsHistoryChart({ view, windowEntries, tableEntries, cu
   const rows = tableEntries.map(({ period, bucket }) => {
     const label = periodLabel(locale, period, periodStartDay);
     return single
-      ? { period: label, value: fmt(seriesValue(bucket, view), false), count: String(bucket.count) }
+      ? { period: label, value: fmt(seriesValue(bucket, view), false) }
       : { period: label, inflow: fmt(bucket.inflow, false), outflow: fmt(bucket.outflow, false), net: fmt(bucket.net, true) };
   });
 
@@ -90,6 +93,7 @@ export function TransactionsHistoryChart({ view, windowEntries, tableEntries, cu
       ) : (
         <BarChart
           data={data.map((d) => ({ label: d.label, value: Number(d.raw), display: fmt(d.raw, false) }))}
+          labelExtremes={maxIdx < data.length - 1}
           color={view === "income" ? "var(--money-positive)" : "var(--text-secondary)"}
           ariaLabel={ariaLabel}
           height={140}

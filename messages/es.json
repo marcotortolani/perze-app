@@ -608,7 +608,6 @@
    "structuralOnly": "Las transferencias y ajustes no suman a ingresos ni egresos.",
    "tableMonth": "Mes",
    "tablePeriod": "Período",
-   "tableCount": "Movimientos",
    "periods": "Períodos",
    "emptyFiltered": "Con estos filtros no hay movimientos en estos 12 períodos. Quitá alguno para ver más.",
    "clearFilters": "Quitar filtros",
