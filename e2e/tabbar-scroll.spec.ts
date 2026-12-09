@@ -1,0 +1,287 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { enableModule, seedDemoHousehold } from "./helpers";
+
+/**
+ * #112 — el tab bar mobile se oculta al bajar y vuelve al subir, en modo demo, hermético.
+ *
+ * Mismo procedimiento que `invoicing.spec.ts` (URL ficticia, nunca la base real):
+ *
+ *   lsof -iTCP:3100 -sTCP:LISTEN   # vacío: si hay un `next dev` con el .env.local real, cortarlo antes
+ *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy PW_ONLY_DEV=1 \
+ *     pnpm e2e e2e/tabbar-scroll.spec.ts --project=mobile-chromium
+ *
+ * Cualquier pedido a Supabase o a `/api/(fx|prices|instruments)` se aborta y hace fallar el test.
+ * No hay proyecto desktop: el caso de 1440 px sobrescribe el viewport dentro de `mobile-chromium`.
+ */
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+
+function isSupabaseHost(hostname: string): boolean {
+  return hostname.endsWith(".supabase.co") || hostname === new URL(SUPABASE_URL).hostname;
+}
+
+test.beforeAll(() => {
+  if (!SUPABASE_URL) throw new Error("NEXT_PUBLIC_SUPABASE_URL tiene que estar definida (URL ficticia).");
+  if (new URL(SUPABASE_URL).hostname.endsWith(".supabase.co")) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL apunta a un Supabase real: este e2e solo corre con una URL ficticia.");
+  }
+});
+
+/** Aborta todo pedido a Supabase o a `/api/(fx|prices|instruments)` y devuelve los que se intentaron. */
+async function installGuard(page: Page): Promise<string[]> {
+  const hits: string[] = [];
+  const context = page.context();
+  await context.route(
+    (url) => isSupabaseHost(url.hostname) || /^\/api\/(fx|prices|instruments)(\/|$)/.test(url.pathname),
+    (route) => {
+      hits.push(`${route.request().method()} ${route.request().url()}`);
+      return route.abort();
+    },
+  );
+  await context.routeWebSocket(
+    (url) => isSupabaseHost(url.hostname),
+    (ws) => {
+      hits.push(`WS ${ws.url()}`);
+      return ws.close();
+    },
+  );
+  return hits;
+}
+
+const slot = (page: Page): Locator => page.locator("[data-tabbar]");
+const fab = (page: Page): Locator => page.getByRole("link", { name: "Agregar" });
+
+/** El estado que publica el shell. */
+const tabBarState = (page: Page) => slot(page).getAttribute("data-tabbar");
+
+/** Oculto de verdad: el "+" quedó fuera del viewport (el `nav` se desplaza con `transform`). */
+async function fabIsOffscreen(page: Page): Promise<boolean> {
+  const box = await fab(page).boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) return false;
+  return box.y >= viewport.height - 1;
+}
+
+async function fabIsOnscreen(page: Page): Promise<boolean> {
+  const box = await fab(page).boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) return false;
+  return box.y + box.height <= viewport.height + 1 && box.y < viewport.height - box.height / 2;
+}
+
+/**
+ * Scroll real del contenedor que scrollea la pantalla (el de mayor recorrido dentro de `<main>`): `scrollTop`
+ * dispara el mismo evento `scroll` que un gesto. Devuelve la posición resultante.
+ */
+async function scrollScreenBy(page: Page, dy: number): Promise<number> {
+  return page.evaluate((delta) => {
+    const main = document.querySelector("main");
+    if (!main) throw new Error("sin <main>");
+    const candidates = [main, ...Array.from(main.querySelectorAll<HTMLElement>("*"))].filter((el) => {
+      const overflowY = getComputedStyle(el).overflowY;
+      return (overflowY === "auto" || overflowY === "scroll") && el.scrollHeight - el.clientHeight > 80;
+    });
+    const scroller = candidates.sort((a, b) => b.scrollHeight - b.clientHeight - (a.scrollHeight - a.clientHeight))[0];
+    if (!scroller) throw new Error("ningún scroller con recorrido: faltan filas demo");
+    scroller.scrollTop += delta;
+    return scroller.scrollTop;
+  }, dy);
+}
+
+/** Baja en pasos hasta que la barra se oculta (los primeros pasos pueden caer en el bloqueo posterior a un cambio). */
+async function scrollDownUntilHidden(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      await scrollScreenBy(page, 30);
+      return tabBarState(page);
+    }, { intervals: [120], timeout: 10_000 })
+    .toBe("hidden");
+  await expect.poll(() => fabIsOffscreen(page), { timeout: 5_000 }).toBe(true);
+}
+
+/** Sube en pasos chicos hasta que la barra vuelve. */
+async function scrollUpUntilVisible(page: Page, step: number): Promise<void> {
+  await expect
+    .poll(async () => {
+      await scrollScreenBy(page, -step);
+      return tabBarState(page);
+    }, { intervals: [450], timeout: 15_000 })
+    .toBe("visible");
+  await expect.poll(() => fabIsOnscreen(page), { timeout: 5_000 }).toBe(true);
+}
+
+/** Suma 30 clones de la factura 0001 en el Dexie demo (local, sin outbox) para que `/invoices` scrollee. */
+async function inflateInvoices(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("perze");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("invoices", "readwrite");
+          const store = tx.objectStore("invoices");
+          const all = store.getAll();
+          all.onsuccess = () => {
+            const base = (all.result as Array<Record<string, unknown>>).find((r) => r.number === "0001");
+            if (!base) {
+              reject(new Error("falta la factura 0001"));
+              return;
+            }
+            for (let i = 0; i < 30; i++) {
+              store.put({ ...base, id: crypto.randomUUID(), number: String(100 + i).padStart(4, "0") });
+            }
+          };
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+}
+
+async function openSeededInvoices(page: Page): Promise<void> {
+  await enableModule(page, "Facturación");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const open = indexedDB.open("perze");
+            open.onerror = () => resolve(false);
+            open.onsuccess = () => {
+              // La marca y las facturas de ejemplo (borrador, 0001, 0002) en la misma lectura.
+              const tx = open.result.transaction(["meta", "invoices"]);
+              const marker = tx.objectStore("meta").get("demo:invoicing-seeded");
+              const rows = tx.objectStore("invoices").getAll();
+              tx.onerror = () => resolve(false);
+              tx.oncomplete = () => {
+                const numbers = (rows.result as Array<{ number: string | null }>).map((r) => r.number);
+                resolve(marker.result !== undefined && numbers.includes("0001") && numbers.includes("0002"));
+              };
+            };
+          }),
+      ),
+    )
+    .toBe(true);
+}
+
+test.describe("mobile", () => {
+  test("Movimientos: baja oculta barra y +, subir un poco los trae, arriba de todo se ve", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await page.goto("/transactions");
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
+    await expect(fab(page)).toBeVisible();
+    await expect.poll(() => fabIsOnscreen(page)).toBe(true);
+
+    await scrollDownUntilHidden(page);
+
+    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja a ~300 px (el recorrido total es ~550 px
+    // y cerca del final la barra no se oculta ni se mantiene oculta, por diseño): así "un poco" no cae ni en la zona
+    // de arriba (64 px) ni en la del final.
+    await scrollScreenBy(page, 300 - (await scrollScreenBy(page, 0)));
+    expect(await scrollScreenBy(page, 0)).toBe(300);
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
+    // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms).
+    await scrollUpUntilVisible(page, 20);
+    expect(await scrollScreenBy(page, 0)).toBeGreaterThan(200);
+
+    // Se oculta de nuevo y, arriba de todo (zona de 64 px), siempre se ve.
+    await scrollDownUntilHidden(page);
+    // Se espera a que venza el bloqueo posterior al cambio (320 ms) y se salta arriba de todo.
+    await page.waitForTimeout(450);
+    await scrollScreenBy(page, -2000);
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
+    expect(await scrollScreenBy(page, 0)).toBe(0);
+    await expect.poll(() => fabIsOnscreen(page)).toBe(true);
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+
+  test("Facturas: 'Nueva factura' baja al ocultarse la barra y sube al volver", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await openSeededInvoices(page);
+    await inflateInvoices(page);
+    await page.goto("/invoices");
+
+    const newInvoice = page.getByRole("button", { name: "Nueva factura" });
+    await expect(newInvoice).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Factura 0129/ })).toHaveCount(1);
+    const yVisible = (await newInvoice.boundingBox())!.y;
+
+    await scrollDownUntilHidden(page);
+    // El slot colapsa (animación de `height`): el botón, apoyado en el borde de <main>, baja.
+    await expect.poll(async () => (await newInvoice.boundingBox())!.y).toBeGreaterThan(yVisible + 20);
+
+    await scrollUpUntilVisible(page, 30);
+    await expect.poll(async () => Math.abs((await newInvoice.boundingBox())!.y - yVisible)).toBeLessThan(2);
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+
+  test("con un input enfocado la barra no cambia de estado", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await openSeededInvoices(page);
+    await inflateInvoices(page);
+    await page.goto("/invoices");
+    await expect(page.getByRole("button", { name: /^Factura 0129/ })).toHaveCount(1);
+
+    // Visible + foco en el buscador: bajar mucho no la oculta.
+    await page.getByRole("textbox", { name: "Buscar cliente, número o importe" }).focus();
+    await scrollScreenBy(page, 400);
+    await scrollScreenBy(page, 200);
+    // Margen para que un `hidden` mal disparado alcance a reflejarse (lock + rAF).
+    await page.waitForTimeout(600);
+    await scrollScreenBy(page, 200);
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
+    await expect.poll(() => fabIsOnscreen(page)).toBe(true);
+
+    // Sin foco, la misma acción sí la oculta: la inmovilidad de arriba es por el foco.
+    await page.getByRole("textbox", { name: "Buscar cliente, número o importe" }).blur();
+    await scrollDownUntilHidden(page);
+
+    // Oculta + foco: subir tampoco la trae.
+    await page.getByRole("textbox", { name: "Buscar cliente, número o importe" }).focus();
+    await scrollScreenBy(page, -60);
+    await page.waitForTimeout(600);
+    await scrollScreenBy(page, -60);
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+});
+
+test.describe("mobile (salto único)", () => {
+  // Si dentro del bloqueo posterior a ocultar (~320 ms) el scroll llega arriba de todo en un salto único (sin más
+  // eventos después), la barra tiene que volver igual: arriba de todo manda también durante el bloqueo.
+  test("subir hasta arriba de todo dentro del bloqueo de 320 ms deja la barra visible", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await page.goto("/transactions");
+    await scrollDownUntilHidden(page);
+    await scrollScreenBy(page, -2000);
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible", { timeout: 3_000 });
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+});
+
+test.describe("desktop (1440)", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("la barra no aplica: el slot no se oculta aunque se scrollee", async ({ page }) => {
+    const hits = await installGuard(page);
+    await seedDemoHousehold(page);
+    await page.goto("/transactions");
+    // En desktop el slot del tab bar no se muestra (`lg:hidden`) y el hook no escucha: nunca pasa a hidden.
+    await expect(slot(page)).toHaveCount(1);
+    await expect(slot(page)).toBeHidden();
+    for (let i = 0; i < 6; i++) {
+      await scrollScreenBy(page, 300).catch(() => undefined);
+      await page.waitForTimeout(100);
+    }
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "visible");
+    await expect(slot(page)).toBeHidden();
+
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
+  });
+});
