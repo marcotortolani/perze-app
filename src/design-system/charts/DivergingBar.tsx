@@ -35,7 +35,7 @@ export function DivergingBar({ data, height = 140, ariaLabel, tooltip = false, s
   const halfHeight = midY - 10;
   const summary = ariaLabel ?? data.map((d) => `${d.label}: ${d.value}`).join(", ");
 
-  const { activeIdx: activeBar, setWrapperEl, setTipEl, sizes, handlers } = useBarTooltip();
+  const { activeIdx: activeBar, setWrapperEl, setTipEl, sizes, handlers } = useBarTooltip(data.map((d) => `${d.label}:${d.value}`).join("|"));
   const active = tooltip && activeBar !== null ? data[activeBar] : undefined;
   const activeIdx = activeBar ?? 0;
   const activeH = active ? (Math.abs(active.value) / max) * halfHeight : 0;
@@ -86,10 +86,12 @@ export function DivergingBar({ data, height = 140, ariaLabel, tooltip = false, s
         <BarTooltip
           text={`${active.tooltipLabel ?? active.label} · ${active.display ?? active.value}`}
           centerX={activeIdx * slot + slot / 2}
+          barWidth={barW}
           anchorY={anchorY}
           viewWidth={w}
           containerWidth={sizes.container}
           tipWidth={sizes.tip}
+          tipHeight={sizes.tipHeight}
           setTipEl={setTipEl}
         />
       ) : null}
