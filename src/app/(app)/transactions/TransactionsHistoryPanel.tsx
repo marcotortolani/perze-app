@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Amount, EmptyState, ErrorState, IconButton, ListRow, NeedsFxBanner, SegmentedControl, Skeleton, SkeletonBlock } from "@/design-system";
+import { EmptyState, ErrorState, IconButton, ListRow, NeedsFxBanner, SegmentedControl, Skeleton, SkeletonBlock } from "@/design-system";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useTransactionYearRange } from "@/hooks/use-transactions";
 import { useScopedTransactions } from "@/hooks/use-scoped-transactions";
@@ -25,11 +25,11 @@ import {
   type HistoryPeriod,
   type HistoryViewMode,
 } from "@/lib/analytics/history-series";
-import { money } from "@/lib/money/money";
 import { todayIso } from "@/lib/dates/today";
 import { formatMonthYearShort, type Locale } from "@/i18n/formatting";
 import { periodAxisLabel, periodLabel } from "./history-labels";
 import { TransactionsHistoryChart, type HistoryEntry } from "./TransactionsHistoryChart";
+import { HistoryRowValue } from "./HistoryRowValue";
 import { TransactionsHistoryFilterChips } from "./TransactionsHistoryFilterChips";
 
 /** Techo compartido con `TransactionsMonthCalendar` — las dos vistas ocupan la misma columna. */
@@ -159,13 +159,7 @@ export function TransactionsHistoryPanel({ selectedPeriod, periodStartDay, view:
     if (payeeId) onClearPayee();
   };
 
-  const rowValue = (bucket: HistoryBucket) => {
-    if (view === null) return undefined;
-    const value = seriesValue(bucket, view);
-    if (view === "income") return <Amount value={money(value, baseCurrency)} size="body" polarity="positive" tabular />;
-    // Egresos y balance en tinta neutra con signo, como el strip: el color nunca porta el significado solo.
-    return <Amount value={money(view === "expense" ? -value : value, baseCurrency)} size="body" polarity="neutral" tabular />;
-  };
+  const rowValue = (bucket: HistoryBucket) => (view === null ? undefined : <HistoryRowValue view={view} value={seriesValue(bucket, view)} currency={baseCurrency} />);
 
   return (
     <div className="flex w-full flex-col gap-4" style={{ maxWidth: PANEL_MAX_WIDTH, marginInline: "auto" }}>
