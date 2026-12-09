@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.21] — 2026-12-09
+
+### El service worker ya no intercepta los pedidos a Supabase (#103)
+
+Sin cambios de esquema, RLS, migraciones ni dependencias. Interno, sin entrada en `CHANGELOG-PUBLIC`.
+
+- **Causa:** `SUPABASE_NETWORK_ONLY` seguía llamando `respondWith`, y el catch-all de `defaultCache` cubría lo que no matcheaba. Cualquier falla de red a `/rest/v1/*` salía como "FetchEvent … network error response" / "no-response" desde `sw.js`.
+- **Fix (`src/app/sw.ts`, `src/lib/pwa/supabase-bypass.ts`):** un listener de `fetch` registrado antes de `serwist.addEventListeners()` corta la propagación sin `respondWith` para Supabase y el navegador lo resuelve solo. Se reconoce por el origen de `NEXT_PUBLIC_SUPABASE_URL` (self-host con otro dominio), por `*.supabase.co` y por los paths `/rest|auth|realtime|storage|functions/v1/` en otro origen. Reemplaza a `SUPABASE_NETWORK_ONLY`; el resto de la estrategia de caché no cambia.
+- **Build (`scripts/build-sw.mjs`):** carga los `.env*` (el entorno real gana) e inyecta el origen con `define`. Sin la variable avisa y queda el reconocimiento por host y path.
+- **Tests:** `supabase-bypass.test.ts`.
+
+---
+
 ## [0.58.20] — 2026-12-09
 
 ### El sync ya no deja filas congeladas ni cambios atascados sin avisar (#061)

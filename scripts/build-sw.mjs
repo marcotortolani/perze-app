@@ -125,6 +125,20 @@ if (warnings.length > 0) {
   console.warn(`[sw] advertencias del manifest:\n  ${warnings.join("\n  ")}`);
 }
 
+/**
+ * El worker necesita el origen de Supabase para no interceptarlo (#103).
+ * `next build` ya leyó los `.env*`, pero este script corre aparte: se cargan
+ * acá con el mismo orden de prioridad (`loadEnvFile` no pisa lo ya definido,
+ * así que el entorno real —Vercel, CI— gana sobre los archivos).
+ */
+for (const file of [".env.production.local", ".env.local", ".env.production", ".env"]) {
+  if (fs.existsSync(file)) process.loadEnvFile(file);
+}
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+if (!supabaseUrl) {
+  console.warn("[sw] NEXT_PUBLIC_SUPABASE_URL no está definida: el worker solo reconoce *.supabase.co y los paths /rest|auth|realtime|storage|functions/v1/");
+}
+
 const result = await esbuild.build({
   entryPoints: [{ in: SW_SRC, out: "sw" }],
   outdir: path.dirname(SW_DEST),
@@ -136,7 +150,10 @@ const result = await esbuild.build({
   sourcemap: true,
   treeShaking: true,
   // El punto de inyección que `sw.ts` declara como `self.__SW_MANIFEST`.
-  define: { "self.__SW_MANIFEST": JSON.stringify(manifestEntries) },
+  define: {
+    "self.__SW_MANIFEST": JSON.stringify(manifestEntries),
+    "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(supabaseUrl ?? ""),
+  },
 });
 
 if (result.errors.length > 0) {
