@@ -6,6 +6,28 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.19] — 2026-12-09
+
+### Migración a las API keys nuevas de Supabase (#093)
+
+Sin cambios de esquema, RLS ni dependencias. Las keys legacy siguen funcionando: durante la transición se aceptan las dos familias. Revocar las legacy y el runbook de producción los aplica Marco.
+
+- **App:**
+  - Variable nueva `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`). Si falta, cae a `NEXT_PUBLIC_SUPABASE_ANON_KEY`, ahora deprecada y opcional.
+  - `src/env.ts` exige al menos una de las dos (`createFinalSchema`) y usa `emptyStringAsUndefined`, porque Docker Compose pasa `""` para las variables sin definir.
+  - `src/lib/supabase/keys.ts` es la única fuente de la key para `client.ts`, `server.ts` y `proxy.ts`. Tiene test de precedencia y fallback.
+  - `.env.example`, `Dockerfile` y `docker-compose.yml` con el nombre nuevo.
+- **Edge Functions:**
+  - Helper `supabase/functions/_shared/`: `auth-core.ts` (lógica pura, sin Deno) y `auth.ts` (wrapper Deno). Acepta cualquier valor de `SUPABASE_SECRET_KEYS`, la `service_role` legacy (salvo con `PERZE_DISABLE_LEGACY_KEYS=1`) y, en `send-push`, un JWT de usuario validado con `getUser`.
+  - Comparación en tiempo constante (SHA-256 de ambos lados) y una key vacía nunca matchea.
+  - Las 7 funciones de sistema pasan a `verify_jwt = false` y autorizan con `authorize()`. `daily-fx-sync`, `daily-price-sync` y `daily-inflation-sync` no tenían ningún chequeo en el código: antes las podía disparar cualquiera con la anon key (pública).
+  - `send-push` autentica antes de VAPID y del body. Las reglas de membresía y `is_app_admin` no cambian.
+  - `delete-user` queda con `verify_jwt = true` y solo cambia las keys que lee.
+- **Vault y crons:** sin migración SQL. `perze_service_role_key` conserva el nombre y pasa a guardar el `sb_secret_…`.
+- **Tests:** `vitest.config.mts` suma `supabase/functions/_shared/**/*.test.ts` (15 tests del helper puro). El wrapper Deno no se pudo chequear localmente (no hay `deno`): se verifica en el deploy a TEST.
+- **Script:** `scripts/db/check-functions-auth.sh` (`pnpm db:check-functions-auth`) hace las pruebas negativas de las 8 funciones. Solo lee las keys públicas de `.env.local`. Con `--prod` corre solo los casos sin credencial.
+- **Docs:** `docs/self-hosting.md` (Vault, por qué `verify_jwt = false`, `PERZE_DISABLE_LEGACY_KEYS`, deploy de `monthly-summary` y `delete-user`, guía de migración), `CLAUDE.md`, `docs/01-arquitectura-datos.md` y `docs/resumen-mensual-por-mail.md`.
+
 ## [0.58.18] — 2026-12-08
 
 ### Documentación de los dos entornos: producción y TEST (#097)

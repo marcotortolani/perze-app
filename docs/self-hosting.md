@@ -84,7 +84,7 @@ deploy de este repo Next.js.
 
    > `perze_service_role_key` es un nombre histórico: guarda la secret key (`sb_secret_…`), no
    > la `service_role` legacy. Se conserva para no recrear las 10 funciones SQL que lo leen.
-
+   >
    > **Por qué Vault y no una variable de entorno:** estas funciones SQL corren dentro de
    > Postgres (llamadas por `pg_cron`), no en la app ni en una Edge Function — no tienen
    > acceso a `.env`. Vault es el lugar donde Supabase guarda secretos que un `SECURITY
