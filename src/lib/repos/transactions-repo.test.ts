@@ -244,7 +244,7 @@ describe("transactionsRepo.yearRange — para /transactions/history", () => {
     const account = await accountsRepo.create(baseAccount());
     await transactionsRepo.create(baseTx({ accountId: account.id, occurredAt: "2026-03-10T12:00:00.000Z" }));
 
-    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2026, maxYear: 2026 });
+    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2026, maxYear: 2026, firstOccurredAt: "2026-03-10T12:00:00.000Z" });
   });
 
   it("varios años: min y max son el más viejo y el más nuevo, sin importar el orden de creación", async () => {
@@ -253,7 +253,7 @@ describe("transactionsRepo.yearRange — para /transactions/history", () => {
     await transactionsRepo.create(baseTx({ accountId: account.id, occurredAt: "2023-01-05T12:00:00.000Z" }));
     await transactionsRepo.create(baseTx({ accountId: account.id, occurredAt: "2025-11-30T12:00:00.000Z" }));
 
-    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2023, maxYear: 2026 });
+    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2023, maxYear: 2026, firstOccurredAt: "2023-01-05T12:00:00.000Z" });
   });
 
   it("no se confunde entre households distintos", async () => {
@@ -262,6 +262,6 @@ describe("transactionsRepo.yearRange — para /transactions/history", () => {
     const otherAccount = await accountsRepo.create(baseAccount({ householdId: "hh-2" }));
     await transactionsRepo.create(baseTx({ householdId: "hh-2", accountId: otherAccount.id, occurredAt: "2020-01-01T12:00:00.000Z" }));
 
-    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2026, maxYear: 2026 });
+    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2026, maxYear: 2026, firstOccurredAt: "2026-01-01T12:00:00.000Z" });
   });
 });

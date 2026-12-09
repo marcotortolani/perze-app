@@ -12,6 +12,7 @@ import {
   monthGrid,
   monthOfDay,
   monthRange,
+  periodKeyFromParams,
   periodStartFor,
   scopeFromParams,
   shiftMonth,
@@ -290,5 +291,24 @@ describe("expenseTotalsByDay", () => {
       tx("investing", 800n, localMidnightIso(2026, 7, 4)),
     ]);
     expect(totals.get("2026-08-04")).toBe(1000n);
+  });
+});
+
+describe("periodKeyFromParams", () => {
+  it("con cierre 1 reconoce un mes calendario completo", () => {
+    const range = monthRange("2026-08");
+    expect(periodKeyFromParams(range.from, range.to, 1)).toBe("2026-08-01");
+  });
+
+  it("con cierre 25 reconoce el período que cruza de mes", () => {
+    expect(periodKeyFromParams(localMidnightIso(2026, 10, 25), localMidnightIso(2026, 11, 25), 25)).toBe("2026-11-25");
+  });
+
+  it("devuelve null si el rango no es un período entero", () => {
+    const day = dayRange("2026-08-04");
+    expect(periodKeyFromParams(day.from, day.to, 1)).toBeNull();
+    const range = monthRange("2026-08");
+    expect(periodKeyFromParams(range.from, range.to, 25)).toBeNull();
+    expect(periodKeyFromParams(null, null, 1)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import type { TransactionRow as TransactionRecord } from "@/lib/db/schema";
 import { classifyConsumption } from "@/lib/analytics/cash-flow";
+import { periodBoundsAt } from "@/lib/analytics/history";
 import type { DatePreset } from "./MovementsFiltersSheet";
 
 /**
@@ -124,6 +125,20 @@ export function monthFromParams(from: string | null | undefined, to: string | nu
   const month = formatMonth(start.getFullYear(), start.getMonth());
   const range = monthRange(month);
   return from === range.from && to === range.to ? month : null;
+}
+
+/**
+ * Inversa de `periodBoundsAt` (#116): la clave `"YYYY-MM-DD"` del período del household
+ * (día de cierre `periodStartDay`) si `from`/`to` son EXACTAMENTE sus límites, `null` si no.
+ * Con día 1 coincide con `monthFromParams`. Un día suelto o un preset arbitrario no cuentan.
+ */
+export function periodKeyFromParams(from: string | null | undefined, to: string | null | undefined, periodStartDay: number): string | null {
+  if (!from || !to) return null;
+  const start = new Date(from);
+  if (Number.isNaN(start.getTime())) return null;
+  const bounds = periodBoundsAt(periodStartDay, start, 0);
+  if (bounds.start.toISOString() !== from || bounds.end.toISOString() !== to) return null;
+  return formatDay(bounds.start.getFullYear(), bounds.start.getMonth(), bounds.start.getDate());
 }
 
 /** Corre el mes `delta` meses. `Date` cruza el año sola. */
