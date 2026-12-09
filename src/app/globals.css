@@ -1039,6 +1039,52 @@ html[data-backdrop-intensity="vivid"] {
   padding-inline: var(--screen-padding);
 }
 
+/*
+ * Tab bar mobile que se oculta con el scroll (#112, `use-tabbar-scroll-hide.ts`).
+ * El slot sigue EN EL FLUJO de `.app-shell-column`: al colapsar su alto,
+ * `<main>` crece solo y todo lo que se apoya en su borde inferior (el botón
+ * "Nueva factura", la barra de selección de /transactions, el despeje del FAB)
+ * baja con la misma curva, sin tocar ninguna pantalla. Colapsa a `--safe-bottom`
+ * y no a 0 para que ningún botón quede bajo el indicador de inicio de iOS.
+ * El `<nav>` se desplaza con `transform` (el +18px cubre lo que el FAB sobresale)
+ * y queda recortado por el `overflow: hidden` de `.app-shell`.
+ * `--ease-out-expo` y no un spring: un overshoot en `height` haría temblar el
+ * contenido. El bloqueo anti-oscilación del hook (duración + 80 ms) depende de
+ * estas duraciones: si cambian acá, cambiar `ANIMATION_MS` en `tabbar-scroll.ts`.
+ * Reducida: 120 ms. Mínima: sin movimiento, solo un fundido de 100 ms (§ 5.4).
+ */
+@utility tabbar-slot {
+  height: var(--tabbar-total-height);
+  transition: height var(--duration-base) var(--ease-out-expo);
+  &[data-tabbar="hidden"] {
+    height: var(--safe-bottom);
+  }
+  &[data-motion="reduced"] {
+    transition-duration: var(--duration-micro);
+  }
+  &[data-motion="minimal"] {
+    transition: none;
+  }
+}
+@utility tabbar-slot-inner {
+  transition: transform var(--duration-base) var(--ease-out-expo);
+  [data-tabbar="hidden"] > & {
+    transform: translateY(calc(100% + 18px));
+  }
+  [data-motion="reduced"] > & {
+    transition-duration: var(--duration-micro);
+  }
+  [data-motion="minimal"] > & {
+    transition: opacity 100ms linear;
+  }
+  [data-motion="minimal"][data-tabbar="hidden"] > & {
+    transform: none;
+    opacity: 0;
+    /* Sin desplazamiento, la barra invisible taparía el final de la lista. */
+    pointer-events: none;
+  }
+}
+
 /* ZMark animada (loader): stagger de 120ms, ciclo de 1.4s. `prefers-reduced-motion`
    se respeta arriba (el componente no anima si `animated` es false). */
 @keyframes zpulse {
