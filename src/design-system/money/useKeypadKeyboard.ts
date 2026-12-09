@@ -75,7 +75,9 @@ export function useKeypadKeyboard({ containerRef, onKey, decimalSeparator, onSub
     }
 
     function onKeyDown(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      // IME en composición (`isComposing` o `key === "Process"`): la tecla pertenece al
+      // editor de entrada, no al keypad — sin esto un dígito a medio componer se colaba.
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key === "Process") return;
       if (isEditable(document.activeElement)) return;
       const { onKey: press, onSubmit: submit, decimalSeparator: sep, allowRepeat: repeatOk } = latest.current;
 

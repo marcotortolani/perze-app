@@ -72,6 +72,13 @@ describe("useKeypadKeyboard", () => {
     expect(onKey).not.toHaveBeenCalled();
   });
 
+  it("ignora teclas de un IME en composición", () => {
+    const { onKey } = setup(container);
+    press("1", { isComposing: true });
+    press("Process");
+    expect(onKey).not.toHaveBeenCalled();
+  });
+
   it("ignora teclas con el foco en input, textarea, select o contenteditable", () => {
     const { onKey } = setup(container);
     const input = document.createElement("input");
