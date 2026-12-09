@@ -128,31 +128,36 @@ export function AccountsListContent({ activeId, headerEnabled = true }: Accounts
 
   const newAccountCard = <NewAccountCard compact={!isDesktop} onClick={() => router.push("/accounts/new")} />;
 
+  // #120: en mobile el resumen va DENTRO del scroller (la lista pasa por detrás del header); en desktop sigue fijo arriba.
+  const summary = (
+    <div style={{ flexShrink: 0, textAlign: "center", paddingTop: 16 }}>
+      <span className="t-caption text-text-muted">{t("accountsPage.list.netWorth")}</span>
+      {netWorth.data ? (
+        <div className="mt-1">
+          <Amount value={netWorth.data.netWorth} size="hero" fit showSign={false} polarity="neutral" />
+        </div>
+      ) : (
+        <Skeleton width={140} height={32} style={{ margin: "4px auto 0" }} />
+      )}
+      <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} style={{ marginTop: 8 }} />
+      <div className="flex justify-center gap-5 mt-2 text-text-secondary" style={{ fontSize: 13 }}>
+        <span>
+          {t("accountsPage.list.assets")} <Amount value={assetsTotal} size="label" showSign={false} polarity="neutral" tabular />
+        </span>
+        <span>
+          {t("accountsPage.list.liabilities")} <Amount value={liabilitiesTotal} size="label" showSign={false} polarity="neutral" tabular />
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div
-      className="scroll-fade-bottom flex flex-col h-full pt-[var(--chrome-top)]"
+      className="scroll-fade-bottom flex flex-col h-full"
       data-scroll-overflow={overflowing}
       style={{ "--scroll-fade-inset-right": "8px", minHeight: 0 } as CSSProperties}
     >
-      <div style={{ flexShrink: 0, textAlign: "center", paddingTop: 16 }}>
-        <span className="t-caption text-text-muted">{t("accountsPage.list.netWorth")}</span>
-        {netWorth.data ? (
-          <div className="mt-1">
-            <Amount value={netWorth.data.netWorth} size="hero" fit showSign={false} polarity="neutral" />
-          </div>
-        ) : (
-          <Skeleton width={140} height={32} style={{ margin: "4px auto 0" }} />
-        )}
-        <NetWorthSourcesNotice sources={netWorth.data?.unavailableSources} style={{ marginTop: 8 }} />
-        <div className="flex justify-center gap-5 mt-2 text-text-secondary" style={{ fontSize: 13 }}>
-          <span>
-            {t("accountsPage.list.assets")} <Amount value={assetsTotal} size="label" showSign={false} polarity="neutral" tabular />
-          </span>
-          <span>
-            {t("accountsPage.list.liabilities")} <Amount value={liabilitiesTotal} size="label" showSign={false} polarity="neutral" tabular />
-          </span>
-        </div>
-      </div>
+      {isDesktop ? summary : null}
 
       <div
         ref={scrollerRef}
@@ -162,8 +167,9 @@ export function AccountsListContent({ activeId, headerEnabled = true }: Accounts
         // de la lista, consumido por el fade de `scroll-fade-bottom` de
         // arriba en vez de que el fade tape directamente el último ítem.
         className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right"
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: 24, paddingTop: 24 }}
+        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: 24, paddingTop: isDesktop ? 24 : "var(--chrome-top)" }}
       >
+        {!isDesktop ? summary : null}
         {!simple ? <ListRow icon="bank" label={t("accountsPage.list.currenciesAndRates")} onClick={() => router.push("/currencies")} /> : null}
         {pendingFxCount > 0 ? (
           <ListRow

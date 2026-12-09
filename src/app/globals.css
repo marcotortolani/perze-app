@@ -1110,9 +1110,27 @@ html[data-backdrop-intensity="vivid"] {
  * baja hasta `--safe-bottom` (sobre el indicador de inicio). Fondo sólido y por
  * encima del scroller, que pasa por detrás. `data-chrome` / `data-motion` los pone
  * el shell en `.app-shell-column`. Desktop: `--chrome-bottom` vale 0.
+ * Necesita `position` (sticky o absolute) puesta por quien lo usa.
  */
+/*
+ * Para un `position: sticky` dentro de un scroller con las barras superpuestas: se pega bajo el
+ * header mientras está visible y sube hasta la franja de safe area (`--safe-top`) cuando se oculta.
+ */
+@utility chrome-sticky-top {
+  top: var(--chrome-top);
+  transition: top var(--duration-slow) var(--ease-standard);
+  [data-chrome="hidden"] & {
+    top: var(--safe-top);
+  }
+  [data-motion="reduced"] & {
+    transition-duration: var(--duration-micro);
+  }
+  [data-motion="minimal"] & {
+    transition: none;
+  }
+}
+
 @utility chrome-follow-bottom {
-  position: relative;
   z-index: 1;
   background: var(--page);
   transform: translateY(calc(-1 * var(--chrome-bottom)));
