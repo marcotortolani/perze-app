@@ -22,4 +22,11 @@ describe("el pago de pasivos respeta el gate del módulo", () => {
     expect(source).toMatch(/dynamic\(\(\) => import\("@\/features\/invoices\/PayLiabilityButton"\)/);
     expect(source).toMatch(/enabledModules\.includes\("invoicing"\)/);
   });
+
+  // #113 — la agrupación de cobros en las listas y su desglose viven en movimientos y no arrastran código de facturación.
+  it("la agrupación de cobros y su desglose no importan de features/invoices", () => {
+    expect(staticInvoiceImport.test(read("src/features/movements/invoice-collection-rows.ts"))).toBe(false);
+    expect(staticInvoiceImport.test(read("src/features/movements/CollectionBreakdown.tsx"))).toBe(false);
+    expect(staticInvoiceImport.test(read("src/features/movements/CollectionRow.tsx"))).toBe(false);
+  });
 });
