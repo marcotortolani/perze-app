@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.24 — 9 de diciembre de 2026
+
+### Arreglado
+
+- En Facturación, en la computadora, la factura abierta se marca con un poco de aire a los lados y el texto ya no queda pegado al borde.
+
 ## 0.58.22 — 9 de diciembre de 2026
 
 ### Mejorado

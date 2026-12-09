@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.24] — 2026-12-09
+
+### El resalte de la fila seleccionada de Facturación tiene aire a los lados (#106)
+
+Sin cambios de esquema, RLS ni dependencias.
+
+- **`InvoicesListContent.tsx`:** la fila activa usaba `rounded-card bg-selection-surface` sobre un `ListRow` sin padding horizontal, así que el texto y el monto quedaban pegados al borde del resalte. Ahora usa `row-selected-bleed` (sangra 12 px y el contenido no se mueve), con anillo y `aria-current`; el scroller suma `scroll-bleed-x` para que `overflow-x: hidden` no recorte el sangrado.
+- **`globals.css`:** utilities nuevas `row-selected-bleed` y `scroll-bleed-x`. Movimientos e Historial no se migran (su resalte vive en un `style` absoluto del virtualizador): un cambio, una cosa.
+- **Regla de diseño** en `docs/02-design-system.md` y nota en `docs/contrato-componentes.md` § ListRow.
+- **Lint:** regla propia `perze-tokens/no-bare-row-selection` (`eslint-rules/no-bare-row-selection.mjs`, en `warn`) que marca `bg-selection-surface` sin `row-selected-bleed` y objetos `style` con el resalte sin inset horizontal. Test con `RuleTester` (`eslint-rules/no-bare-row-selection.test.ts`); `vitest.config.mts` incluye `eslint-rules/**/*.test.ts` y `eslint.config.mjs` comparte una sola instancia del plugin `perze-tokens`.
+
+---
+
 ## [0.58.23] — 2026-12-09
 
 ### La fila de sincronización de Más dice "Sincronización" (#105)
