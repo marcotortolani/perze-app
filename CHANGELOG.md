@@ -6,6 +6,25 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.31] — 2026-12-09
+
+### Un cobro de factura se ve como una sola fila por el total, con su desglose (#113)
+
+Opción A (solo presentación): sin cambios de esquema, RLS, migraciones, outbox ni dependencias. El modelo de patas (`own` / `tax` / `partner`) no cambia. (0.58.30 la toma #112.)
+
+- **Causa:** cobrar una factura escribe 3 movimientos (ingreso propio + una transferencia por pasivo). Las listas mostraban una fila por pata: en la cuenta de cobro entraban 3 filas, en el home ocupaban 3 de los 5 lugares y el buscador devolvía 3 resultados.
+- **`features/movements/invoice-collection-rows.ts` (nuevo, puro):** `collapseInvoiceCollections(visible, all)` agrupa por `invoiceId` + cuenta de cobro y colapsa solo si todas las patas vivas del cobro presentes en `all` están en `visible` y son al menos dos; si un filtro deja pasar solo parte, las patas salen sueltas (nunca un total que no corresponde). Total = efecto sobre la cuenta de cobro (`own.amount` + `transferCreditAmount`); `totalBase` es `null` (nunca 0) si alguna pata no tiene `amountBase`; `needsFx` usa `isMissingRate`; `syncState` = el peor de las patas; patas en monedas distintas no se agrupan. Sin imports de `features/invoices` (C16, cubierto en `payment-gate-imports.test.ts`).
+- **Pantallas:** historial de la cuenta (rama no `payable`), Movimientos (por día; el neto del día y los totales siguen sobre las patas crudas), home (el cobro ocupa una de las 5 posiciones) y búsqueda (un resultado por cobro). Fila compartida `CollectionRow` sobre `TransactionRow`; título "nota · cliente" (nota de las patas + tag de la `own`). Tocarla abre el detalle de la pata ancla. En Movimientos no se edita ni se borra: swipe izquierdo = aviso existente "Se cambia desde la factura", sin swipe derecho ni selección.
+- **Filtro por cuenta (`filter-predicate.ts`):** para transferencias con `invoiceId`, la cuenta de cobro (`counterAccountId`) también matchea, así filtrar por el banco trae el cobro completo. El resto de las transferencias no cambia; los agregados no cambian (las transferencias son estructurales en `classifyCashFlow`).
+- **Detalle:** `CollectionBreakdown` (nuevo) con lo que entró, tu parte, impuesto y socio a pagar (links a los pasivos), tomado de las patas hermanas: funciona con el módulo apagado. "Ver factura" solo con `invoicing` prendido.
+- **`InvoiceSummary`:** cobrada, "Tu parte" se muestra también sin socio.
+- **Pasivos:** su historial no cambia.
+- **Home:** `recentTransactions` pasa a `CollapsedItem[]`; se actualizó el mock del test del bloque.
+- i18n es/en/pt: `transactions.collection.*`. Docs: `01-arquitectura-datos.md` § 2.10.
+- **Tests:** `invoice-collection-rows.test.ts` (agrupación, pata faltante/duplicada, needs_fx, sync por pata, filtros parciales, orden, monedas), `filter-predicate.test.ts`, gate C16.
+
+---
+
 ## [0.58.29] — 2026-12-09
 
 ### En mobile, "Nueva factura" ya no deja un hueco ni corta la lista (#111)
