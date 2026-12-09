@@ -70,3 +70,24 @@ export function groupAccountsByCurrency<A extends Pick<AccountRow, "currencyCode
   });
   return groups.map(({ currency, accounts: list }) => ({ currency, accounts: list }));
 }
+
+export type CategoryFilterSummaryItem = { type: "group"; parentId: string; ids: string[] } | { type: "single"; id: string };
+
+/**
+ * Resume las categorías seleccionadas para los chips activos: un grupo completo
+ * (padre + todas sus hijas) se colapsa en un solo ítem; si está parcial, cada
+ * id va suelto. Conserva el orden de selección.
+ */
+export function summarizeCategorySelection<C extends Pick<CategoryRow, "id" | "parentId">>(selected: readonly string[], categories: readonly C[]): CategoryFilterSummaryItem[] {
+  const complete = new Map<string, string[]>();
+  for (const g of groupCategoriesByParent(categories)) {
+    if (!g.parent || g.children.length === 0) continue;
+    const ids = groupCategoryIds(g);
+    if (ids.every((id) => selected.includes(id))) complete.set(g.parent.id, ids);
+  }
+  const covered = new Set([...complete.values()].flat());
+  const items: CategoryFilterSummaryItem[] = [];
+  for (const [parentId, ids] of complete) items.push({ type: "group", parentId, ids });
+  for (const id of selected) if (!covered.has(id)) items.push({ type: "single", id });
+  return items;
+}

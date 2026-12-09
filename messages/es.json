@@ -470,6 +470,7 @@
    "kindAll": "Todo",
    "tags": "Etiquetas",
    "noSubcategories": "Sin subcategorías",
+   "groupAll": "{name} · todas",
    "allOfGroup": "Todas",
    "recurring": "Recurrentes"
   },

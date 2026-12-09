@@ -184,6 +184,7 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
             {categoryGroups.map((g) => {
               const headerId = g.parent ? `filter-cat-${g.parent.id}` : "filter-cat-loose";
               const ids = groupCategoryIds(g);
+              const parent = g.parent;
               const allSelected = ids.every((id) => filters.categoryIds.includes(id));
               return (
                 <div key={headerId} role={showCategoryHeaders ? "group" : undefined} aria-labelledby={showCategoryHeaders ? headerId : undefined}>
@@ -196,6 +197,11 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
                     {g.parent ? (
                       <Chip selected={allSelected} onClick={() => onChange({ ...filters, categoryIds: toggleAll(filters.categoryIds, ids) })}>
                         {t("movements.filters.allOfGroup")}
+                      </Chip>
+                    ) : null}
+                    {parent ? (
+                      <Chip selected={filters.categoryIds.includes(parent.id)} onClick={() => onChange({ ...filters, categoryIds: toggle(filters.categoryIds, parent.id) })}>
+                        {categoryLabel(parent)}
                       </Chip>
                     ) : null}
                     {g.children.map((c) => (

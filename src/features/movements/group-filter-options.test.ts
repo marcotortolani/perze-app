@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy, toggleAll } from "./group-filter-options";
+import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy, summarizeCategorySelection, toggleAll } from "./group-filter-options";
 
 const cat = (id: string, parentId: string | null = null) => ({ id, parentId });
 const acc = (id: string, currencyCode: string) => ({ id, currencyCode });
@@ -59,5 +59,24 @@ describe("groupAccountsByCurrency", () => {
   });
   it("una sola moneda da un único grupo", () => {
     expect(groupAccountsByCurrency([acc("1", "UYU"), acc("2", "UYU")])).toHaveLength(1);
+  });
+});
+
+describe("summarizeCategorySelection", () => {
+  const cats = [cat("food"), cat("rest", "food"), cat("market", "food"), cat("solo")];
+  it("colapsa un grupo completo en un ítem", () => {
+    expect(summarizeCategorySelection(["solo", "food", "rest", "market"], cats)).toEqual([
+      { type: "group", parentId: "food", ids: ["food", "rest", "market"] },
+      { type: "single", id: "solo" },
+    ]);
+  });
+  it("un grupo parcial queda en chips individuales", () => {
+    expect(summarizeCategorySelection(["food", "rest"], cats)).toEqual([
+      { type: "single", id: "food" },
+      { type: "single", id: "rest" },
+    ]);
+  });
+  it("un padre solo (p. ej. desde la URL) es un chip individual", () => {
+    expect(summarizeCategorySelection(["food"], cats)).toEqual([{ type: "single", id: "food" }]);
   });
 });
