@@ -284,8 +284,8 @@ test.describe("movimientos", () => {
   test("borrar un movimiento desde el detalle salta el detalle borrado al volver", async ({ page }) => {
     await seedDemoHousehold(page);
     await page.goto("/transactions");
-    // nth(2): las primeras dos son la barra de "Filtros"/"Calendario", no una fila.
-    await page.locator("main").getByRole("button").nth(2).click();
+    // Las filas son botones con el importe adentro (lleva dígitos); "Filtros", "Calendario" e "Historial" no.
+    await page.locator("main").getByRole("button").filter({ hasText: /\d/ }).first().click();
     await page.waitForURL(/\/transactions\?tx=.+/);
     const formUrl = page.url();
 
@@ -308,8 +308,8 @@ test.describe("movimientos", () => {
   test.skip("dividir un movimiento salta el reparto al volver", async ({ page }) => {
     await seedDemoHousehold(page);
     await page.goto("/transactions");
-    // nth(2): las primeras dos son la barra de "Filtros"/"Calendario", no una fila.
-    await page.locator("main").getByRole("button").nth(2).click();
+    // Las filas son botones con el importe adentro (lleva dígitos); "Filtros", "Calendario" e "Historial" no.
+    await page.locator("main").getByRole("button").filter({ hasText: /\d/ }).first().click();
     await page.waitForURL(/\/transactions\?tx=.+/);
     const txUrl = page.url();
 
@@ -329,8 +329,8 @@ test.describe("movimientos", () => {
   test("editar un movimiento desde el detalle salta el editor al volver", async ({ page }) => {
     await seedDemoHousehold(page);
     await page.goto("/transactions");
-    // nth(2): las primeras dos son la barra de "Filtros"/"Calendario", no una fila.
-    await page.locator("main").getByRole("button").nth(2).click();
+    // Las filas son botones con el importe adentro (lleva dígitos); "Filtros", "Calendario" e "Historial" no.
+    await page.locator("main").getByRole("button").filter({ hasText: /\d/ }).first().click();
     await page.waitForURL(/\/transactions\?tx=.+/);
     const detailUrl = page.url();
 
