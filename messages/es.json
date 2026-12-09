@@ -471,7 +471,11 @@
     "custom": "Personalizado",
     "from": "Desde",
     "to": "Hasta",
-    "pick": "Elegir fecha",
+    "openStart": "Sin inicio",
+    "openEnd": "Hoy",
+    "customGeneric": "Período personalizado",
+    "since": "Desde {date}",
+    "until": "Hasta {date}",
     "fromTitle": "Elegí la fecha de inicio",
     "toTitle": "Elegí la fecha de fin"
    },

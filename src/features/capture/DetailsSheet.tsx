@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { AccountCarousel, Banner, Chip, DateStrip, Icon, Input, ListRow, Sheet, Switch } from "@/design-system";
 import { MonthCalendar } from "@/design-system/charts";
 import { formatDateShort, formatMonthYearHeading, type Locale } from "@/i18n/formatting";
-import { canGoToMonth, isDateAllowed, isFutureDate, shiftMonth, stripDays, toNoonUtcIso } from "@/lib/dates/capture-date";
+import { isFutureDate, maxAllowedIso, shiftMonth, stripDays, toNoonUtcIso } from "@/lib/dates/capture-date";
 import { todayIso as todayIsoLocal } from "@/lib/dates/today";
 import { useWeekStartsOn } from "@/stores/format-preferences-store";
 import { isSpendableAccount } from "@/lib/analytics/balances";
@@ -44,11 +44,14 @@ function dayLabel(iso: string, todayIso: string, labels: { today: string; yester
 
 /**
  * "Otra fecha": calendario de mes en un `Sheet` propio, para fechas fuera de
- * la tira. Pasado sin límite; futuro hasta hoy + 31 (`capture-date`). Los
- * días no elegibles van `disabled` y la flecha de mes siguiente se apaga
- * al llegar al tope.
+ * la tira. Pasado sin límite; futuro hasta `maxIso` (en la captura, hoy + 31,
+ * `capture-date`). Los días no elegibles van `disabled` y la flecha de mes
+ * siguiente se apaga al llegar al tope.
+ *
+ * Se exporta para el filtro de rango de Movimientos (#123), que le pasa su
+ * propio título y un tope en hoy. Sin `title` conserva el de la captura.
  */
-function DatePickerSheet({ open, onClose, value, todayIso, onSelect }: { open: boolean; onClose: () => void; value: string; todayIso: string; onSelect: (date: string) => void }) {
+export function DatePickerSheet({ open, onClose, value, maxIso, title, onSelect }: { open: boolean; onClose: () => void; value: string; maxIso: string; title?: string; onSelect: (date: string) => void }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const weekStartsOn = useWeekStartsOn();
@@ -66,10 +69,12 @@ function DatePickerSheet({ open, onClose, value, todayIso, onSelect }: { open: b
   }, [open]);
   const [y, m] = month.split("-").map(Number);
   const nextMonth = shiftMonth(month, 1);
+  // Mismo criterio que `canGoToMonth`: el mes del tope todavía se puede visitar.
+  const canNext = nextMonth <= maxIso.slice(0, 7);
   const arrowStyle = { minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: 0, color: "var(--text-primary)" } as const;
 
   return (
-    <Sheet open={open} title={t("capture.details_sheet.otherDateTitle")} onClose={onClose} height={520}>
+    <Sheet open={open} title={title ?? t("capture.details_sheet.otherDateTitle")} onClose={onClose} height={520}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
         <button type="button" aria-label={t("capture.details_sheet.prevMonth")} onClick={() => setMonth(shiftMonth(month, -1))} style={{ ...arrowStyle, cursor: "pointer" }}>
           <Icon name="chevron-left" size={20} />
@@ -80,14 +85,14 @@ function DatePickerSheet({ open, onClose, value, todayIso, onSelect }: { open: b
         <button
           type="button"
           aria-label={t("capture.details_sheet.nextMonth")}
-          disabled={!canGoToMonth(nextMonth, todayIso)}
+          disabled={!canNext}
           onClick={() => setMonth(nextMonth)}
-          style={{ ...arrowStyle, cursor: canGoToMonth(nextMonth, todayIso) ? "pointer" : "not-allowed", opacity: canGoToMonth(nextMonth, todayIso) ? 1 : 0.35 }}
+          style={{ ...arrowStyle, cursor: canNext ? "pointer" : "not-allowed", opacity: canNext ? 1 : 0.35 }}
         >
           <Icon name="chevron" size={20} />
         </button>
       </div>
-      <MonthCalendar month={month} value={value} weekStartsOn={weekStartsOn} isDisabled={(date) => !isDateAllowed(date, todayIso)} onSelect={onSelect} />
+      <MonthCalendar month={month} value={value} weekStartsOn={weekStartsOn} isDisabled={(date) => date > maxIso} onSelect={onSelect} />
     </Sheet>
   );
 }
@@ -329,7 +334,7 @@ export function DetailsSheet({ open, onClose, draft, accounts, onSetField, onSel
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         value={dateValue}
-        todayIso={todayIso}
+        maxIso={maxAllowedIso(todayIso)}
         onSelect={(date) => {
           onSetField("occurredAt", toNoonUtcIso(date));
           setPickerOpen(false);

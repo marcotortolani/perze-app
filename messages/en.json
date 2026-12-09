@@ -471,7 +471,11 @@
     "custom": "Custom",
     "from": "From",
     "to": "To",
-    "pick": "Pick a date",
+    "openStart": "No start",
+    "openEnd": "Today",
+    "customGeneric": "Custom period",
+    "since": "From {date}",
+    "until": "Until {date}",
     "fromTitle": "Pick the start date",
     "toTitle": "Pick the end date"
    },

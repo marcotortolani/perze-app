@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CUSTOM_RANGE_PARAM } from "@/features/movements/custom-range";
 import { dayRange, monthRange, periodKeyFromParams, scopeFromParams, type CalendarScope, type DateRange } from "@/features/movements/calendar-scope";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { periodBoundsAt } from "@/lib/analytics/history";
@@ -60,7 +61,9 @@ export function useCalendarView(): CalendarView {
     [router, searchParams]
   );
 
+  // Elegir un día/mes del calendario reemplaza el rango personalizado (#123): sin borrar `range`, el rango viejo seguiría mandando.
   const applyRange = (params: URLSearchParams, range: DateRange) => {
+    params.delete(CUSTOM_RANGE_PARAM);
     params.set("from", range.from);
     params.set("to", range.to);
   };
@@ -108,6 +111,7 @@ export function useCalendarView(): CalendarView {
       params.delete("view");
       params.delete("from");
       params.delete("to");
+      params.delete(CUSTOM_RANGE_PARAM);
     });
   }, [push]);
 
@@ -224,6 +228,7 @@ export function useHistoryView(): HistoryView {
     (period: HistoryPeriod) => {
       push((params) => {
         params.set("view", "history");
+        params.delete(CUSTOM_RANGE_PARAM);
         params.set("from", period.start.toISOString());
         params.set("to", period.end.toISOString());
       });
