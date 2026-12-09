@@ -942,6 +942,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         tags={tags}
         rules={rules}
         resultCount={filtered.length}
+        baseCurrency={baseCurrency}
         dateOwnedByCalendar={dateOwnedByView}
         {...(datePresetLabels && { datePresetLabels })}
       />
