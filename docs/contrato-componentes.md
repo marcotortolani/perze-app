@@ -380,7 +380,7 @@ y no requieren ningún cambio — esta sección es la ficha que faltaba, no una 
 
 ### BarChart
 - **Existe para:** el gráfico de barras del sistema — extremos redondeados de 4px anclados a la baseline, grilla recesiva, sin fondo de gráfico.
-- **Props:** `data: { label: string; value: number; color?: string; display?: string }[]` · `height?: number` (default 130) · `color?: string` (default `--data-1`) · `gridLines?: number` (default 3) · `labelExtremes?: boolean` (default `true`, dibuja el valor solo sobre la barra máxima — nunca un número sobre cada barra).
+- **Props:** `data: { label: string; value: number; color?: string; display?: string }[]` · `height?: number` (default 130) · `color?: string` (default `--data-1`) · `gridLines?: number` (default 3) · `labelExtremes?: boolean` (default `true`, dibuja el valor solo sobre la barra máxima — nunca un número sobre cada barra) · `tooltip?: boolean` (opt-in, #118: período y `display` al hover/tap/foco; datos con `tooltipLabel?`).
 - **Estados:** único — sin interacción propia; el toggle "ver como tabla" (regla del sistema para todo gráfico) vive en el `ChartCard` que lo envuelve, no acá.
 - **Tokens:** `--data-1 --gridline --border --text-muted --text-secondary --bar-radius --font-mono --font-sans`.
 - **A11y:** SVG puro sin `role`; el valor accesible en texto vive en el `display` de la barra máxima y en el `SeriesLegend`/tabla que lo acompaña — este componente por sí solo no es la fuente accesible de los datos.
@@ -672,7 +672,7 @@ ficha de ese componente en § 2/§ 2.5, no acá dos veces.
 ### StackedBar / DivergingBar (LIB-18)
 - **Existen para:** H3/H6/H7 — composición apilada y variación divergente, dos componentes con la misma familia de reglas visuales.
 - **`StackedBar` props:** `groups: { label, values: number[] }[]` · `series: { label, color? }[]` (mismo orden que `values`) · `height?: number` · `inProgressIndex?: number` (el grupo en curso se pinta en `--text-muted`, nunca en color de serie).
-- **`DivergingBar` props:** `data: { label, value }[]` · `baseline?: 'zero'|'center'` · `height?: number`.
+- **`DivergingBar` props:** `data: { label, value, display?, tooltipLabel? }[]` · `baseline?: 'zero'|'center'` · `height?: number` · `tooltip?: boolean` (opt-in, #118: tooltip con offset 48 px, acotado al gráfico, barras focusables con `aria-label`, Escape o tap afuera cierra).
 - **Estados:** `StackedBar` — segmento normal · período en curso (gris) · separador de 2px entre segmentos. `DivergingBar` — positivo (`--diverge-aqua-2`) · negativo (`--diverge-orange-2`), nunca eje dual.
 - **Tokens:** `--data-1..5 --data-other --diverge-aqua-2 --diverge-orange-2 --border --bar-radius`.
 - **Bloques:** H3, H6, H7.

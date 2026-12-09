@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.36 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En Movimientos → Historial, los montos del balance de cada período se ven con el color de su barra (aqua si es positivo, naranja si es negativo). Al pasar el mouse por una barra, o tocarla en el celular, ves el período y su monto.
+
 ## 0.58.35 — 9 de diciembre de 2026
 
 ### Arreglado
