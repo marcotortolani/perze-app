@@ -32,9 +32,13 @@ describe("scopeSwitchDiscriminates", () => {
     expect(scopeSwitchDiscriminates(2, ["household", "household"])).toBe(false);
     expect(scopeSwitchDiscriminates(2, [])).toBe(false);
   });
-  it("visible con 2+ miembros y alguna cuenta private o custom", () => {
+  it("visible con 2+ miembros y alguna cuenta private", () => {
     expect(scopeSwitchDiscriminates(2, ["household", "private"])).toBe(true);
-    expect(scopeSwitchDiscriminates(3, ["custom"])).toBe(true);
+    expect(scopeSwitchDiscriminates(3, ["custom", "private"])).toBe(true);
+  });
+  it("oculto con solo household + custom: custom cae en Compartido y Personal queda vacío", () => {
+    expect(scopeSwitchDiscriminates(3, ["custom"])).toBe(false);
+    expect(scopeSwitchDiscriminates(2, ["household", "custom"])).toBe(false);
   });
 });
 

@@ -20,12 +20,14 @@ export function accountMatchesScope(visibility: "private" | "household" | "custo
  * ("Personal" = `private`, ver arriba) los tres segmentos muestran lo mismo:
  * el control solo ocupa espacio. Los movimientos se filtran por la
  * visibilidad de su cuenta (`useScopedTransactions`), así que alcanza con
- * mirar las cuentas: sin cuenta privada ni `custom` no hay movimiento que
- * cambie de grupo. `undefined` = todavía cargando → no discrimina (oculto).
+ * mirar las cuentas. Solo `private` discrimina: `custom` cae en "Compartido"
+ * igual que `household` (ver `accountMatchesScope`), así que con cuentas
+ * `household` + `custom` y ninguna privada "Personal" queda vacío y
+ * "Compartido" = "Todo". `undefined` = todavía cargando → no discrimina (oculto).
  */
 export function scopeSwitchDiscriminates(memberCount: number, accountVisibilities: readonly ("private" | "household" | "custom")[] | undefined): boolean {
   if (memberCount < 2 || accountVisibilities === undefined) return false;
-  return accountVisibilities.some((v) => v !== "household");
+  return accountVisibilities.some((v) => v === "private");
 }
 
 /**
