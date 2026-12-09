@@ -2,8 +2,14 @@
 
 import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-/** Offset vertical del tooltip sobre la barra: el dedo no lo tapa (regla de gráficos, `docs/02-design-system.md`). */
-export const TOOLTIP_OFFSET = 48;
+/**
+ * Franja fija sobre el área de barras donde vive la caja del tooltip. Queda por encima de cualquier barra y
+ * etiqueta (nunca las toca) y, en táctil, por encima del dedo. Se reserva siempre: abrir no mueve el layout.
+ */
+export const TOOLTIP_STRIP = 36;
+
+/** Con una barra activa, las demás se atenúan: se entiende a cuál pertenece el tooltip. */
+export const DIMMED_OPACITY = 0.4;
 
 /**
  * Centro del tooltip en px, acotado para que su caja quede entera dentro del gráfico (la última
@@ -16,29 +22,9 @@ export function clampTooltipLeft(center: number, tipWidth: number, containerWidt
   return Math.min(Math.max(center, half), containerWidth - half);
 }
 
-const SIDE_GAP = 6;
-
-export interface TooltipPlacementInput {
-  /** Centro y ancho de la barra, tope de la barra: todo en px CSS reales (ya multiplicado por la escala del viewBox). */
-  barCenter: number;
-  barWidth: number;
-  barTop: number;
-  tipWidth: number;
-  tipHeight: number;
-  containerWidth: number;
-}
-
-/**
- * Caja del tooltip en px CSS: `TOOLTIP_OFFSET` (48) reales entre su borde inferior y el tope de la barra. Si arriba no
- * entra (barra alta), va al costado —izquierda y, si no cabe, derecha— sin tapar la barra.
- */
-export function placeTooltip({ barCenter, barWidth, barTop, tipWidth, tipHeight, containerWidth }: TooltipPlacementInput): { left: number; top: number } {
-  // 48 px entre el borde INFERIOR de la caja y el tope de la barra: el dedo y la barra vecina quedan libres.
-  const lift = TOOLTIP_OFFSET + tipHeight;
-  if (barTop - lift >= 0) return { left: clampTooltipLeft(barCenter, tipWidth, containerWidth) - tipWidth / 2, top: barTop - lift };
-  const leftSide = barCenter - barWidth / 2 - SIDE_GAP - tipWidth;
-  if (leftSide >= 0) return { left: leftSide, top: barTop };
-  return { left: Math.min(barCenter + barWidth / 2 + SIDE_GAP, Math.max(0, containerWidth - tipWidth)), top: barTop };
+/** Esquina izquierda de la caja en la franja: alineada en X con la barra activa y acotada a los bordes. */
+export function placeTooltip(barCenter: number, tipWidth: number, containerWidth: number): { left: number; top: number } {
+  return { left: clampTooltipLeft(barCenter, tipWidth, containerWidth) - tipWidth / 2, top: 0 };
 }
 
 /**
@@ -54,7 +40,7 @@ export function useBarTooltip(resetKey: string) {
     setSeenKey(resetKey);
     setActiveIdx(null);
   }
-  const [sizes, setSizes] = useState({ container: 0, tip: 0, tipHeight: 0 });
+  const [sizes, setSizes] = useState({ container: 0, tip: 0 });
   // Refs de callback a estado (no `useRef`): se pasan al render y se miden en el layout effect.
   const [wrapperEl, setWrapperEl] = useState<HTMLDivElement | null>(null);
   const [tipEl, setTipEl] = useState<HTMLDivElement | null>(null);
@@ -79,7 +65,7 @@ export function useBarTooltip(resetKey: string) {
   // ResizeObserver mide en su callback (no setState en el cuerpo del effect) y dispara al empezar a observar.
   useEffect(() => {
     if (!wrapperEl || !tipEl || typeof ResizeObserver === "undefined") return;
-    const measure = () => setSizes({ container: wrapperEl.clientWidth, tip: tipEl.offsetWidth, tipHeight: tipEl.offsetHeight });
+    const measure = () => setSizes({ container: wrapperEl.clientWidth, tip: tipEl.offsetWidth });
     const observer = new ResizeObserver(measure);
     observer.observe(wrapperEl);
     observer.observe(tipEl);
@@ -104,23 +90,19 @@ export function useBarTooltip(resetKey: string) {
 
 export interface BarTooltipProps {
   text: string;
-  /** Centro y ancho de la barra, y su tope, en unidades del viewBox. */
+  /** Centro de la barra activa en unidades del viewBox. */
   centerX: number;
-  barWidth: number;
-  anchorY: number;
   viewWidth: number;
   containerWidth: number;
   tipWidth: number;
-  tipHeight: number;
   setTipEl: (el: HTMLDivElement | null) => void;
 }
 
-/** Misma cajita que `LineChart` y `CategoryRadarChart`, posicionada en px reales dentro del área del gráfico. */
-export function BarTooltip({ text, centerX, barWidth, anchorY, viewWidth, containerWidth, tipWidth, tipHeight, setTipEl }: BarTooltipProps) {
+/** Misma cajita que `LineChart` y `CategoryRadarChart`, en la franja fija sobre el gráfico (px reales). */
+export function BarTooltip({ text, centerX, viewWidth, containerWidth, tipWidth, setTipEl }: BarTooltipProps) {
   // El SVG escala con su contenedor: las unidades del viewBox no son px CSS (a 375 la escala es < 1).
   const scale = containerWidth > 0 ? containerWidth / viewWidth : 0;
-  const measured = scale > 0 && tipWidth > 0;
-  const pos = measured ? placeTooltip({ barCenter: centerX * scale, barWidth: barWidth * scale, barTop: anchorY * scale, tipWidth, tipHeight, containerWidth }) : null;
+  const pos = scale > 0 && tipWidth > 0 ? placeTooltip(centerX * scale, tipWidth, containerWidth) : null;
   return (
     <div
       ref={setTipEl}
@@ -129,8 +111,8 @@ export function BarTooltip({ text, centerX, barWidth, anchorY, viewWidth, contai
       data-bar-tooltip=""
       style={{
         position: "absolute",
-        // Primer render (sin medidas): centrado sobre la barra; el ResizeObserver lo reubica enseguida.
-        ...(pos ? { left: pos.left, top: pos.top } : { left: `${(centerX / viewWidth) * 100}%`, top: Math.max(0, anchorY - TOOLTIP_OFFSET), transform: "translateX(-50%)", visibility: "hidden" as const }),
+        // Primer render (sin medidas): oculto en el centro de la barra; el ResizeObserver lo ubica enseguida.
+        ...(pos ? { left: pos.left, top: pos.top } : { left: `${(centerX / viewWidth) * 100}%`, top: 0, transform: "translateX(-50%)", visibility: "hidden" as const }),
         background: "var(--surface-3)",
         color: "var(--text-primary)",
         borderRadius: "var(--radius-input)",

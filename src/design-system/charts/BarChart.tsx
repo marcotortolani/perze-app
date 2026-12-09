@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { BarTooltip, useBarTooltip } from "./bar-tooltip";
+import { BarTooltip, DIMMED_OPACITY, TOOLTIP_STRIP, useBarTooltip } from "./bar-tooltip";
 
 export interface BarDatum {
   label: string;
@@ -44,7 +44,6 @@ export function BarChart({ data = [], height = 130, color = "var(--data-1)", gri
   const { activeIdx: activeBar, setWrapperEl, setTipEl, sizes, handlers } = useBarTooltip(data.map((d) => `${d.label}:${d.value}`).join("|"));
   const active = tooltip && activeBar !== null ? data[activeBar] : undefined;
   const activeIdx = activeBar ?? 0;
-  const anchorY = active ? base - (active.value / max) * (base - 20) : 0;
 
   const svg = (
     <svg role={tooltip ? "group" : "img"} aria-label={summary} viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto", display: "block", ...style }}>
@@ -58,7 +57,7 @@ export function BarChart({ data = [], height = 130, color = "var(--data-1)", gri
         // corto (dos cargas el mismo día calendario, p. ej.) — una key
         // repetida le hace perder a React la identidad de una de las dos
         // barras ("Encountered two children with the same key").
-        return <rect key={i} x={i * slot + (slot - barW) / 2} y={base - bh} width={barW} height={bh} rx="var(--bar-radius)" fill={d.color ?? color} />;
+        return <rect key={i} x={i * slot + (slot - barW) / 2} y={base - bh} width={barW} height={bh} rx="var(--bar-radius)" fill={d.color ?? color} opacity={active && activeIdx !== i ? DIMMED_OPACITY : 1} />;
       })}
       <line x1="0" y1={base} x2={w} y2={base} stroke="var(--border)" strokeWidth="1" />
       {data.map((d, i) => (
@@ -94,18 +93,15 @@ export function BarChart({ data = [], height = 130, color = "var(--data-1)", gri
 
   if (!tooltip) return svg;
   return (
-    <div ref={setWrapperEl} style={{ position: "relative" }}>
+    <div ref={setWrapperEl} style={{ position: "relative", paddingTop: TOOLTIP_STRIP }}>
       {svg}
       {active ? (
         <BarTooltip
           text={`${active.tooltipLabel ?? active.label} · ${active.display ?? active.value}`}
           centerX={activeIdx * slot + slot / 2}
-          barWidth={barW}
-          anchorY={anchorY}
           viewWidth={w}
           containerWidth={sizes.container}
           tipWidth={sizes.tip}
-          tipHeight={sizes.tipHeight}
           setTipEl={setTipEl}
         />
       ) : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { BarTooltip, useBarTooltip } from "./bar-tooltip";
+import { BarTooltip, DIMMED_OPACITY, TOOLTIP_STRIP, useBarTooltip } from "./bar-tooltip";
 
 export interface DivergingBarDatum {
   label: string;
@@ -38,9 +38,6 @@ export function DivergingBar({ data, height = 140, ariaLabel, tooltip = false, s
   const { activeIdx: activeBar, setWrapperEl, setTipEl, sizes, handlers } = useBarTooltip(data.map((d) => `${d.label}:${d.value}`).join("|"));
   const active = tooltip && activeBar !== null ? data[activeBar] : undefined;
   const activeIdx = activeBar ?? 0;
-  const activeH = active ? (Math.abs(active.value) / max) * halfHeight : 0;
-  // Los negativos cuelgan de la baseline: el tooltip va arriba de ella, no encima de la barra.
-  const anchorY = active && active.value >= 0 ? midY - activeH : midY;
 
   const svg = (
     <svg role={tooltip ? "group" : "img"} aria-label={summary} viewBox={`0 0 ${w} ${height}`} style={{ width: "100%", height: "auto", display: "block", ...style }}>
@@ -50,7 +47,7 @@ export function DivergingBar({ data, height = 140, ariaLabel, tooltip = false, s
         const positive = d.value >= 0;
         const y = positive ? midY - h : midY;
         const color = positive ? "var(--diverge-aqua-2)" : "var(--diverge-orange-2)";
-        return <rect key={d.label} x={i * slot + (slot - barW) / 2} y={y} width={barW} height={Math.max(h, 0)} rx="var(--bar-radius)" fill={color} />;
+        return <rect key={d.label} x={i * slot + (slot - barW) / 2} y={y} width={barW} height={Math.max(h, 0)} rx="var(--bar-radius)" fill={color} opacity={active && activeIdx !== i ? DIMMED_OPACITY : 1} />;
       })}
       {data.map((d, i) => (
         <text key={`label-${d.label}`} x={i * slot + slot / 2} y={height - 2} fontSize="9" fill="var(--text-muted)" textAnchor="middle" fontFamily="var(--font-sans)">
@@ -80,18 +77,15 @@ export function DivergingBar({ data, height = 140, ariaLabel, tooltip = false, s
 
   if (!tooltip) return svg;
   return (
-    <div ref={setWrapperEl} style={{ position: "relative" }}>
+    <div ref={setWrapperEl} style={{ position: "relative", paddingTop: TOOLTIP_STRIP }}>
       {svg}
       {active ? (
         <BarTooltip
           text={`${active.tooltipLabel ?? active.label} · ${active.display ?? active.value}`}
           centerX={activeIdx * slot + slot / 2}
-          barWidth={barW}
-          anchorY={anchorY}
           viewWidth={w}
           containerWidth={sizes.container}
           tipWidth={sizes.tip}
-          tipHeight={sizes.tipHeight}
           setTipEl={setTipEl}
         />
       ) : null}

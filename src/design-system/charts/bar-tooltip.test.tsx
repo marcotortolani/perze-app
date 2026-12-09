@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BarChart } from "./BarChart";
 import { DivergingBar } from "./DivergingBar";
-import { clampTooltipLeft, placeTooltip } from "./bar-tooltip";
+import { clampTooltipLeft, placeTooltip, DIMMED_OPACITY } from "./bar-tooltip";
 
 afterEach(cleanup);
 
@@ -22,35 +22,19 @@ describe("clampTooltipLeft", () => {
   it("tooltip más ancho que el gráfico: centrado", () => expect(clampTooltipLeft(10, 500, 400)).toBe(200));
 });
 
-describe("placeTooltip (px CSS reales, escala del viewBox != 1)", () => {
-  // 375 px de ancho: 343 de gráfico sobre un viewBox de 320 → escala ~1,07; con padding menor, 0,9.
-  const scale = 0.9;
-  const base = { barWidth: 22 * scale, tipWidth: 120, tipHeight: 28, containerWidth: 320 * scale };
-
-  it("arriba entra: 48 px reales entre el borde inferior de la caja y el tope", () => {
-    const barTop = 100 * scale;
-    const r = placeTooltip({ ...base, tipHeight: 36, barCenter: 150, barTop });
-    expect(barTop - (r.top + 36)).toBe(48);
+describe("placeTooltip (franja fija, px CSS reales)", () => {
+  it("siempre en la franja (top 0), alineada en X con la barra", () => {
+    expect(placeTooltip(150, 100, 288)).toEqual({ left: 100, top: 0 });
   });
 
-  it("arriba no entra con 48 px + alto de caja: al costado", () => {
-    // barTop 80: 80 - (48 + 36) < 0 aunque 80 - 48 >= 0.
-    const r = placeTooltip({ ...base, tipHeight: 36, barCenter: 280, barTop: 80 });
-    expect(r.top).toBe(80);
-    expect(r.left + 120).toBeLessThanOrEqual(280 - base.barWidth / 2);
+  it("última barra (escala 0,9): acotada al borde derecho", () => {
+    const r = placeTooltip(320 * 0.9 - 12, 120, 320 * 0.9);
+    expect(r.top).toBe(0);
+    expect(r.left + 120).toBe(320 * 0.9);
   });
 
-  it("barra alta sin lugar arriba: al costado izquierdo, fuera del ancho de la barra", () => {
-    const barCenter = 280;
-    const r = placeTooltip({ ...base, barCenter, barTop: 20 * scale });
-    expect(r.left + 120).toBeLessThanOrEqual(barCenter - base.barWidth / 2);
-    expect(r.left).toBeGreaterThanOrEqual(0);
-  });
-
-  it("sin lugar a la izquierda: al costado derecho", () => {
-    const barCenter = 40;
-    const r = placeTooltip({ ...base, barCenter, barTop: 20 * scale });
-    expect(r.left).toBeGreaterThanOrEqual(barCenter + base.barWidth / 2);
+  it("primera barra: acotada al borde izquierdo", () => {
+    expect(placeTooltip(10, 120, 288).left).toBe(0);
   });
 });
 
@@ -99,6 +83,13 @@ describe.each([
     expect(tipBox()!.getAttribute("aria-hidden")).toBe("true");
     rerender(withData(ui, [{ label: "dic", value: 3 }]));
     expect(tipBox()).toBeNull();
+  });
+
+  it("con una barra activa las demás se atenúan", () => {
+    const { container } = render(ui(true));
+    fireEvent.focus(screen.getByRole("img", { name: "Octubre 2026: +$ 10" }));
+    const opacities = Array.from(container.querySelectorAll("rect[rx='var(--bar-radius)']")).map((r) => r.getAttribute("opacity"));
+    expect(opacities).toEqual(["1", String(DIMMED_OPACITY)]);
   });
 
   it("Escape cierra", () => {
