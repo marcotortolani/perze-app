@@ -111,7 +111,7 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
     ) : null;
   };
   const row = (i: InvoiceRow, meta: string, value: bigint | null) => (
-    <div key={i.id} className={i.id === activeId ? "rounded-card bg-selection-surface" : undefined}>
+    <div key={i.id} className={i.id === activeId ? "row-selected-bleed" : undefined} {...(i.id === activeId ? { "aria-current": true as const } : {})}>
       <ListRow label={title(i)} meta={withSync(i, meta)} value={amountOf(i, value)} variant="value" chevron onClick={() => open(i.id)} />
       {ageBadge(i)}
     </div>
@@ -135,7 +135,7 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
     <div className="scroll-fade-bottom flex h-full min-h-0 flex-col" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px" } as CSSProperties}>
       {pending && pending > 0 ? <Banner status="offline" pending={pending} style={{ margin: "0 calc(-1 * var(--screen-padding)) 12px", borderRadius: 0, flexShrink: 0 }} /> : null}
 
-      <div ref={scrollerRef} className="scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
+      <div ref={scrollerRef} className="scroll-bleed-x scroll-gutter-right flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-4">
         {summary ? (
           <div className="flex shrink-0 flex-col items-center gap-1 text-center">
             <span className="t-label text-text-muted">{t("invoicing.list.pendingHero")}</span>

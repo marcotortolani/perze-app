@@ -875,6 +875,30 @@ html[data-backdrop-intensity="vivid"] {
 }
 
 /*
+ * Fila seleccionada de una lista master-detail (docs/02-design-system.md § "Fila seleccionada").
+ * Una fila sin padding horizontal propio (`ListRow`, `TransactionRow`) con un `bg-selection-surface`
+ * suelto deja el texto pegado al borde del resalte (Movimientos v0.19, Historial v0.30.17, Facturación
+ * v0.58). Acá el resalte sangra 12px hacia cada lado y el padding compensa: el contenido no se mueve.
+ * Sale de los 20px de `--screen-padding`. La verifica `perze-tokens/no-bare-row-selection`.
+ */
+@utility row-selected-bleed {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  background: var(--selection-surface);
+  box-shadow: inset 0 0 0 1px var(--selection-ring);
+  border-radius: var(--radius-card);
+}
+
+/*
+ * Scroller de una lista con `row-selected-bleed`: lo ensancha 12px a la izquierda para que su
+ * `overflow-x: hidden` no recorte el sangrado. La derecha la cubre `scroll-gutter-right`.
+ */
+@utility scroll-bleed-x {
+  margin-left: -12px;
+  padding-left: 12px;
+}
+
+/*
  * Base de `AccountCarousel` — `display`/`overflow-x` viven acá, NUNCA en
  * el `style` inline del componente: un inline style de React gana siempre
  * sobre cualquier clase, media query o no, así que el override de abajo
