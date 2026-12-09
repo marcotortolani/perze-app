@@ -942,3 +942,129 @@ describe("TEC-05: saldo con entradas terminales ya pisadas por el pull", () => {
     expect(await balance()).toBe(90_000n);
   });
 });
+
+describe("#061: las entradas terminales no congelan filas", () => {
+  async function addTerminal(entry: { table: string; op: "insert" | "update" | "delete"; entityId: string; payload?: unknown }, status: "dead" | "conflict") {
+    const id = await outbox.enqueue({ table: entry.table, op: entry.op, entityId: entry.entityId, payload: entry.payload ?? {}, clientRev: 2 });
+    await getDb().outbox.update(id, { status, lastError: "boom" });
+    return id;
+  }
+
+  function rawAccountRow(name: string, balance: string): Record<string, unknown> {
+    return {
+      id: "acc-1", household_id: HOUSEHOLD_ID, owner_id: "u1", name, kind: "cash", institution_id: null,
+      country_code: "UY", currency_code: "UYU", opening_balance: "0", opening_date: "2026-01-01",
+      current_balance: balance, credit_limit: null, statement_day: null, due_day: null,
+      interest_rate: null, term_months: null, include_in_net_worth: true, visibility: "household",
+      color: null, icon: null, sort_order: 0, archived_at: null, created_by: "u1",
+      created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-02-01T00:00:00.000Z", deleted_at: null, client_rev: 3,
+    };
+  }
+
+  beforeEach(() => {
+    resetDbForTests(`perze-test-061-${crypto.randomUUID()}`);
+  });
+
+  afterEach(async () => {
+    await getDb().delete();
+  });
+
+  it.each(["dead", "conflict"] as const)("accounts con update %s: se aplica el servidor (nombre y saldo) y la entrada sigue en el outbox", async (status) => {
+    await getDb().accounts.add(localAccount({ name: "Nombre local", currentBalance: 1n }));
+    await addTerminal({ table: "accounts", op: "update", entityId: "acc-1", payload: { name: "Nombre local" } }, status);
+
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, accounts: [rawAccountRow("Nombre del servidor", "50000")] });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    const acc = await getDb().accounts.get("acc-1");
+    expect(acc?.name).toBe("Nombre del servidor");
+    expect(acc?.currentBalance).toBe(50_000n);
+    const entries = await outbox.listAll();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.status).toBe(status);
+  });
+
+  it("una entrada activa sigue bloqueando la fila (no cambia lo existente)", async () => {
+    await getDb().accounts.add(localAccount({ name: "Nombre local" }));
+    await outbox.enqueue({ table: "accounts", op: "update", entityId: "acc-1", payload: {}, clientRev: 2 });
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, accounts: [rawAccountRow("Nombre del servidor", "1")] });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect((await getDb().accounts.get("acc-1"))?.name).toBe("Nombre local");
+  });
+
+  it("un insert terminal ausente en el servidor no se poda (única copia) y su entrada sigue", async () => {
+    await getDb().categories.add(localCategory("cat-1", "Solo local", { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    await addTerminal({ table: "categories", op: "insert", entityId: "cat-1" }, "dead");
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect(await getDb().categories.get("cat-1")).toBeDefined();
+    expect(await outbox.listAll()).toHaveLength(1);
+  });
+
+  it("un update terminal ausente en el servidor se poda y la entrada queda", async () => {
+    await getDb().categories.add(localCategory("cat-1", "Ya no existe", { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    await addTerminal({ table: "categories", op: "update", entityId: "cat-1" }, "dead");
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect(await getDb().categories.get("cat-1")).toBeUndefined();
+    expect(await outbox.listAll()).toHaveLength(1);
+  });
+
+  it("un delete terminal cuya fila ya no existe en el servidor se limpia solo (con su conflicto)", async () => {
+    await addTerminal({ table: "categories", op: "delete", entityId: "cat-gone" }, "dead");
+    await addTerminal({ table: "categories", op: "update", entityId: "cat-otro" }, "dead");
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
+    await pullFromRemote(HOUSEHOLD_ID);
+    const left = await outbox.listAll();
+    expect(left.map((e) => e.entityId)).toEqual(["cat-otro"]); // los update nunca se borran solos
+  });
+
+  it("un delete terminal cuya fila viene con deleted_at también se limpia", async () => {
+    await getDb().categories.add(localCategory("cat-1", "x", { createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }));
+    await addTerminal({ table: "categories", op: "delete", entityId: "cat-1" }, "conflict");
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, categories: [{ ...rawCategory("cat-1", "x", "2026-02-01T00:00:00.000Z"), deleted_at: "2026-02-01T00:00:00.000Z" }] });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect(await outbox.listAll()).toHaveLength(0);
+  });
+
+  it("transactions con entrada dead: la fila local no se pisa pero el watermark avanza", async () => {
+    await getDb().transactions.add(localTx("tx-1", "2026-07-01T12:00:00.000Z", "local"));
+    await addTerminal({ table: "transactions", op: "update", entityId: "tx-1", payload: { accountId: "acc-1" } }, "dead");
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z", note: "servidor" })] });
+    await pullFromRemote(HOUSEHOLD_ID);
+
+    expect((await getDb().transactions.get("tx-1"))?.note).toBe("local");
+    const watermark = (await getDb().meta.get(`pullWatermark:${HOUSEHOLD_ID}`))?.value as string;
+    expect(new Date(watermark).getTime()).toBe(new Date("2026-07-01T12:00:00.000Z").getTime() - 5_000);
+  });
+
+  it("transactions: un delete dead de una fila que llegó con deleted_at se limpia y la fila se aplica", async () => {
+    await getDb().transactions.add(localTx("tx-1", "2026-07-01T12:00:00.000Z", "local"));
+    await addTerminal({ table: "transactions", op: "delete", entityId: "tx-1" }, "dead");
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-02T12:00:00.000Z", deleted_at: "2026-07-02T12:00:00.000Z" })],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect(await outbox.listAll()).toHaveLength(0);
+    expect((await getDb().transactions.get("tx-1"))?.deletedAt).toBe("2026-07-02T12:00:00.000Z");
+  });
+
+  it("trades y miembros con entrada terminal reciben la versión del servidor", async () => {
+    await getDb().trades.add(localTrade("trade-1", "local"));
+    await addTerminal({ table: "trades", op: "update", entityId: "trade-1" }, "dead");
+    const base = { householdId: HOUSEHOLD_ID, role: "owner", status: "active" } as unknown as HouseholdMemberRow;
+    await getDb().householdMembers.add({ ...base, profileId: "p1" });
+    await addTerminal({ table: "household_members", op: "update", entityId: `${HOUSEHOLD_ID}:p1` }, "conflict");
+
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      portfolios: [{ id: "pf-1", household_id: HOUSEHOLD_ID, deleted_at: null }],
+      trades: [rawTrade("trade-1", "servidor")],
+      household_members: [{ household_id: HOUSEHOLD_ID, profile_id: "p1", role: "member", status: "active" }],
+    });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect((await getDb().trades.get("trade-1"))?.note).toBe("servidor");
+    expect((await getDb().householdMembers.get([HOUSEHOLD_ID, "p1"]))?.role).toBe("member");
+  });
+});

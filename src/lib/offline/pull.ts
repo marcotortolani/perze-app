@@ -77,11 +77,18 @@ import type {
  * multi-dispositivo simultáneo. Corre en el mismo tick que `drainOutbox()`
  * (`use-sync-loop.ts`), siempre DESPUÉS del push.
  *
- * Reglas de la § 5 del plan, en una sola función para no repetirlas en cada
- * tabla: si el `entityId` tiene CUALQUIER fila en el outbox (pending,
- * failed, dead o conflict), la versión local no se pisa — está en camino al
- * servidor, o esperando resolución explícita, y de cualquier forma no hay
- * una versión del servidor que sea "más nueva" en un sentido útil todavía.
+ * Reglas de la § 5 del plan, en una sola función (`outboxBlocks`) para no
+ * repetirlas en cada tabla: si el `entityId` tiene una entrada ACTIVA en el
+ * outbox (pending, syncing o failed en backoff), la versión local no se pisa
+ * — está en camino al servidor.
+ *
+ * #061 — las entradas TERMINALES (dead, conflict) ya NO congelan la fila: su
+ * mutación no va a subir sola y la versión del servidor es la que vale. La
+ * entrada queda en el outbox con su `payload` (la versión local) para que el
+ * usuario decida desde Sync. Antes una cuenta con un `update` dead o con
+ * conflict quedaba congelada para siempre (nombre y saldo viejos) en el
+ * dispositivo donde se atascó. Excepción: un `insert` terminal es la ÚNICA
+ * copia (nunca llegó al servidor), así que la poda no la toca.
  */
 
 const OVERLAP_MS = 5_000;
@@ -93,10 +100,54 @@ const EPOCH = new Date(0).toISOString();
 // puede saltear el hydrate completo al cambiar a él.
 export { watermarkKeyFor } from "./sync-keys";
 
-async function blockedEntityIds(candidateIds: string[], table: string): Promise<Set<string>> {
-  if (candidateIds.length === 0) return new Set();
-  const entries = await getDb().outbox.where("entityId").anyOf(candidateIds).toArray();
-  return new Set(entries.filter((e) => e.table === table).map((e) => e.entityId));
+/** Entrada en camino al servidor (a diferencia de `dead`/`conflict`, que esperan al usuario). */
+function isActiveEntry(e: OutboxEntryRow): boolean {
+  return e.status === "pending" || e.status === "syncing" || e.status === "failed";
+}
+
+interface OutboxBlocks {
+  /** Tienen una entrada activa: no se pisan ni se podan. */
+  active: Set<string>;
+  /** Sin entradas activas pero con un `insert` terminal: no existe en el servidor, no se poda. */
+  keepLocal: Set<string>;
+  /** Cualquier entrada, activa o terminal. `transactions` lo usa para el put (ver `pullTransactions`). */
+  any: Set<string>;
+}
+
+async function outboxBlocks(candidateIds: string[], table: string): Promise<OutboxBlocks> {
+  const blocks: OutboxBlocks = { active: new Set(), keepLocal: new Set(), any: new Set() };
+  if (candidateIds.length === 0) return blocks;
+  const entries = (await getDb().outbox.where("entityId").anyOf(candidateIds).toArray()).filter((e) => e.table === table);
+  for (const e of entries) {
+    blocks.any.add(e.entityId);
+    if (isActiveEntry(e)) blocks.active.add(e.entityId);
+  }
+  for (const e of entries) {
+    if (e.op === "insert" && !blocks.active.has(e.entityId)) blocks.keepLocal.add(e.entityId);
+  }
+  return blocks;
+}
+
+/**
+ * #061 (D2) — una entrada `delete` terminal cuya fila ya no existe en el
+ * servidor (o llegó con `deleted_at`) cumplió su objetivo: se limpia sola,
+ * junto con su espejo de `db.conflicts`. Los `update` e `insert` terminales
+ * nunca se borran solos. Solo se llama con un refresh completo ya terminado
+ * (y, en `transactions`, con filas que vinieron con `deletedAt`: ausente de
+ * un pull incremental no quiere decir borrada).
+ */
+async function cleanTerminalDeletes(table: string, serverGone: (entityId: string) => boolean): Promise<void> {
+  const db = getDb();
+  const entries = await db.outbox.toCollection().filter((e: OutboxEntryRow) => e.table === table).toArray();
+  const withActive = new Set(entries.filter(isActiveEntry).map((e) => e.entityId));
+  const doomed = entries.filter((e) => e.op === "delete" && !isActiveEntry(e) && !withActive.has(e.entityId) && serverGone(e.entityId));
+  if (doomed.length === 0) return;
+  const entityIds = new Set(doomed.map((e) => e.entityId));
+  await db.transaction("rw", db.outbox, db.conflicts, async () => {
+    await db.outbox.bulkDelete(doomed.flatMap((e) => (e.id === undefined ? [] : [e.id])));
+    const conflicts = await db.conflicts.toCollection().filter((c) => c.table === table && entityIds.has(c.entityId)).toArray();
+    if (conflicts.length) await db.conflicts.bulkDelete(conflicts.map((c) => c.id));
+  });
 }
 
 /**
@@ -115,7 +166,6 @@ async function blockingAccountIds(): Promise<Set<string>> {
     .outbox.toCollection()
     .filter((e: OutboxEntryRow) => e.table === "transactions")
     .toArray();
-  const isActive = (e: OutboxEntryRow) => e.status === "pending" || e.status === "syncing" || e.status === "failed";
   // Para cada entidad con al menos una entrada activa se bloquean las
   // cuentas de TODAS sus entradas (también las viejas de la misma cola):
   // una edición pendiente que movió el movimiento de cuenta A a B solo
@@ -123,7 +173,7 @@ async function blockingAccountIds(): Promise<Set<string>> {
   // y el del servidor todavía no. Si el insert ya sincronizó y solo queda
   // el update, la cuenta vieja no figura en ningún payload — ese caso se
   // corrige solo en el pull siguiente al push.
-  const activeEntities = new Set(entries.filter(isActive).map((e) => e.entityId));
+  const activeEntities = new Set(entries.filter(isActiveEntry).map((e) => e.entityId));
   const ids = new Set<string>();
   for (const entry of entries) {
     if (!activeEntities.has(entry.entityId)) continue;
@@ -150,7 +200,7 @@ async function markTerminalOverwrites(blocked: Set<string>, overwrittenIds: Set<
     .outbox.toCollection()
     .filter((e: OutboxEntryRow) => e.table === "transactions")
     .toArray();
-  const activeEntities = new Set(entries.filter((e) => e.status === "pending" || e.status === "syncing" || e.status === "failed").map((e) => e.entityId));
+  const activeEntities = new Set(entries.filter(isActiveEntry).map((e) => e.entityId));
   const byEntity = new Map<string, Set<string>>();
   for (const entry of entries) {
     if (activeEntities.has(entry.entityId)) continue;
@@ -180,8 +230,8 @@ async function refreshHousehold(householdId: string): Promise<string | null | un
   const { data, error } = await supabase.from("households").select(HOUSEHOLDS_COLUMNS).eq("id", householdId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return undefined; // borrado o fuera de alcance — no es tema de F1 (ver "Riesgos conocidos" del plan)
-  const blocked = await blockedEntityIds([householdId], "households");
-  if (blocked.has(householdId)) return undefined;
+  const { active } = await outboxBlocks([householdId], "households");
+  if (active.has(householdId)) return undefined;
   const row = householdFromRow(data as unknown as RawHousehold);
   await getDb().households.put(row);
   return row.purgedAt;
@@ -203,7 +253,7 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
 
   const local = await db.householdMembers.where("householdId").equals(householdId).toArray();
   const localKeys = local.map((m) => `${m.householdId}:${m.profileId}`);
-  const blocked = await blockedEntityIds(localKeys, "household_members");
+  const { active: blocked } = await outboxBlocks(localKeys, "household_members");
 
   // TEC-09: igual que `commitSimpleTable`, un miembro con entrada pendiente
   // en el outbox no se pisa con la versión del servidor — su edición
@@ -277,16 +327,24 @@ async function commitSimpleTable<Row extends { id: string; householdId: string }
   const fetchedIds = new Set(rows.map((r) => r.id));
   const local = await table.where("householdId").equals(householdId).toArray();
   const localById = new Map(local.map((l) => [l.id, l]));
-  const blocked = await blockedEntityIds(
+  // #061 (D2): antes de calcular bloqueos, los `delete` terminales de filas que
+  // el servidor ya no tiene (o trae borradas) se limpian solos.
+  const serverById = new Map(rows.map((r) => [r.id, r]));
+  await cleanTerminalDeletes(outboxTable, (id) => {
+    const row = serverById.get(id) as { deletedAt?: string | null } | undefined;
+    return !row || Boolean(row.deletedAt);
+  });
+  const { active: blocked, keepLocal } = await outboxBlocks(
     local.map((l) => l.id),
     outboxTable
   );
 
   // La regla de § 5 (cabecera del archivo) aplicada de verdad: una fila con
-  // CUALQUIER entrada en el outbox no se pisa con la versión del servidor —
+  // una entrada ACTIVA en el outbox no se pisa con la versión del servidor —
   // su edición optimista todavía está en camino. Antes el bulkPut era
   // incondicional y un pull entre la edición y el push revertía el nombre
-  // recién tipeado hasta que el push terminara.
+  // recién tipeado hasta que el push terminara. Las terminales (#061) sí
+  // reciben la versión del servidor.
   const toPut = rows.filter((r) => !blocked.has(r.id));
   await table.bulkPut(toPut);
 
@@ -299,7 +357,7 @@ async function commitSimpleTable<Row extends { id: string; householdId: string }
   // el solapamiento; esta guarda cubre cualquier camino que no pase por él.
   const toPrune = local
     .filter((l) => {
-      if (fetchedIds.has(l.id) || blocked.has(l.id)) return false;
+      if (fetchedIds.has(l.id) || blocked.has(l.id) || keepLocal.has(l.id)) return false;
       const ts = rowTimestamp(l);
       return ts === null || ts < fetchStartedAt;
     })
@@ -441,14 +499,14 @@ async function refreshTrades(householdId: string): Promise<{ count: number; prun
 
   const fetchedIds = new Set(rows.map((r) => r.id));
   const localIds = (await db.trades.where("portfolioId").anyOf(portfolioIds).primaryKeys()) as string[];
-  const blocked = await blockedEntityIds(localIds, "trades");
+  const { active: blocked, keepLocal } = await outboxBlocks(localIds, "trades");
 
   // TEC-09: una fila con entrada pendiente en el outbox no se pisa con la
   // versión del servidor (mismo criterio que `commitSimpleTable`). Si el push
   // falla y el pull funciona, la edición optimista se revertía en pantalla.
   await db.trades.bulkPut(rows.filter((r) => !blocked.has(r.id)));
 
-  const toPrune = localIds.filter((id) => !fetchedIds.has(id) && !blocked.has(id));
+  const toPrune = localIds.filter((id) => !fetchedIds.has(id) && !blocked.has(id) && !keepLocal.has(id));
   if (toPrune.length) await db.trades.bulkDelete(toPrune);
 
   return { count: rows.length, pruned: toPrune.length };
@@ -483,10 +541,16 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
   if (rawRows.length === 0) return { count: 0 };
 
   const rows = rawRows.map((r) => transactionFromRow(r));
-  const blocked = await blockedEntityIds(
+  // #061 (D2): un `delete` terminal de una fila que llegó borrada ya cumplió su objetivo.
+  const deletedOnServer = new Set(rows.filter((r) => r.deletedAt).map((r) => r.id));
+  await cleanTerminalDeletes("transactions", (id) => deletedOnServer.has(id));
+  const { active, any: blocked } = await outboxBlocks(
     rows.map((r) => r.id),
     "transactions"
   );
+  // El put sigue bloqueado para CUALQUIER entrada (activa o terminal): los
+  // saldos de transactions tienen su propia lógica (TEC-05, `terminal-balance.ts`)
+  // y asumen que la fila local es la local mientras la entrada exista.
   const toPut = rows.filter((r) => !blocked.has(r.id));
 
   // Nota: antes esto iba envuelto en `withoutOutbox()`, pero un `bulkPut`
@@ -498,12 +562,16 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
   // para el servidor, y podada en el pull siguiente.
   if (toPut.length) await db.transactions.bulkPut(toPut);
 
-  // El watermark nunca avanza más allá de la fila bloqueada más vieja de
-  // este lote: si avanzara, esa fila jamás se volvería a pedir (su
+  // El watermark nunca avanza más allá de la fila con entrada ACTIVA más
+  // vieja de este lote: si avanzara, esa fila jamás se volvería a pedir (su
   // `updated_at` quedaría por debajo del próximo `gt`) hasta que alguien la
   // edite de nuevo. Se reintenta en cada ciclo hasta que su entrada de
-  // outbox se resuelva (§ 5 del plan).
-  const blockedRows = rawRows.filter((r) => blocked.has(r.id));
+  // outbox se resuelva (§ 5 del plan). #061: las terminales NO retienen el
+  // watermark — antes una sola entrada dead hacía que cada pull volviera a
+  // bajar todo lo editado desde esa fila, con una ventana que crece cada
+  // día. Es seguro: descartar re-trae la fila puntual (`adoptServerRow`),
+  // `keepServer` usa `serverPayload`, y reintentar cambia su `updated_at`.
+  const blockedRows = rawRows.filter((r) => active.has(r.id));
   const boundary =
     blockedRows.length > 0
       ? blockedRows.reduce((min, r) => (r.updated_at < min.updated_at ? r : min)).updated_at
