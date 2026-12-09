@@ -187,7 +187,7 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 
 ### KeypadKey
 - **Existe para:** ser la tecla de los dos keypads.
-- **Props:** `label: ReactNode` · `ariaLabel?: string` · `onPress: () => void` · `onLongPress?: () => void` · `size?: number` (tamaño de fuente, default 32) · `fullWidth?: boolean` (default `false`; la tecla "=" de `Keypad` la usa para ocupar toda su fila — sin esto el `<button>` no hereda el ancho del `<div>` que lo envuelve) · `height?: string` (default `var(--keypad-key-height)`; `AmountStep` la pisa a `var(--primary-button-height)` cuando "=" comparte fila con el botón de Siguiente/Guardar, para que las alturas calcen).
+- **Props:** `label: ReactNode` · `ariaLabel?: string` · `onPress: () => void` · `onLongPress?: () => void` · `flash?: boolean` (la muestra presionada; la usa el teclado físico) · `size?: number` (tamaño de fuente, default 32) · `fullWidth?: boolean` (default `false`; la tecla "=" de `Keypad` la usa para ocupar toda su fila — sin esto el `<button>` no hereda el ancho del `<div>` que lo envuelve) · `height?: string` (default `var(--keypad-key-height)`; `AmountStep` la pisa a `var(--primary-button-height)` cuando "=" comparte fila con el botón de Siguiente/Guardar, para que las alturas calcen).
 - **Estados:** normal · presionada · con long-press.
 - **Tokens:** `--keypad-key-height --radius-keypad-key --surface-2 --press-scale --duration-micro --ease-spring-snappy`.
 - **A11y:** `button` real con `aria-label` (obligatorio cuando el label es un ícono). Alto 64, mínimo 44 de ancho.
@@ -195,8 +195,9 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 
 ### Keypad (captura)
 - **Existe para:** ingresar montos sin el teclado del sistema.
-- **Props:** `onKey: (k: string) => void` · `onClear?: () => void` · `operators?: boolean` (default `true`; en `false` no dibuja la columna de operadores — `/currencies`, donde eran botones muertos) · `equals?: boolean` (default `false`; en `true` suma una tecla "=" que ocupa toda la fila — solo la captura de gasto la usa) · `announceValue?: string` · `gap?: number`.
+- **Props:** `onKey: (k: string) => void` · `onClear?: () => void` · `operators?: boolean` (default `true`; en `false` no dibuja la columna de operadores — `/currencies`, donde eran botones muertos) · `equals?: boolean` (default `false`; en `true` suma una tecla "=" que ocupa toda la fila — solo la captura de gasto la usa) · `announceValue?: string` · `onSubmit?: () => void` (Enter del teclado físico; el caller lo pasa solo cuando la acción primaria está habilitada, si no Enter no hace nada) · `gap?: number`.
 - **Estados:** normal · tecla presionada · con expresión pendiente (el consumidor muestra el resultado, y con `equals` congela el héroe hasta que se confirma).
+- **Teclado físico (#130):** dígitos 0-9 (fila superior y numpad), `,`/`.` → el separador de Formato (el de la tecla en pantalla; sin decimales el caller los ignora igual que el tap) y Backspace llaman a la misma `onKey` que el tap, vía `useKeypadKeyboard` (un solo listener en `window`). Solo escucha si el keypad está visible y en la capa de arriba (`isInTopLayer` de `Overlay`: con un Sheet encima se apaga), si el foco no está en input/textarea/select/contenteditable y sin meta/ctrl/alt. La tecla correspondiente se ve presionada ~100 ms. Esc no lo maneja el keypad: es del contenedor.
 - **Tokens:** los de `KeypadKey` más `--space-2`.
 - **A11y:** la cifra que el keypad alimenta lleva `aria-live="polite"`; el backspace tiene `aria-label="Borrar"` y long-press `"Limpiar"`; "=" tiene `aria-label` propio (`ds.keypad.equals`).
 - **Bloques:** A7, C1, C4, C5, C6, F3, F7, I5, I6.
@@ -204,6 +205,7 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 ### PinKeypad
 - **Existe para:** ingresar un secreto de largo fijo — solo los dígitos y el progreso, nunca el valor.
 - **Props:** `length: number` (dígitos ya tipeados) · `maxLength?: number` (default 6) · `onKey: (key: string) => void` · `style?`.
+- **Teclado físico (#130):** dígitos y Backspace, con el mismo hook que `Keypad`, sin coma, sin Enter (el PIN se confirma al completarse) y sin auto-repeat (mantener una tecla no tipea el PIN en serie).
 - **Estados:** vacío · parcial · completo. El error y el bloqueo (30s tras 3 intentos) **no viven acá** — son estado de `LockScreen`, que envuelve este teclado; `PinKeypad` solo sabe cuántos dígitos van y a dónde van las teclas.
 - **Tokens:** `--primary-fill --surface-3` más los de `KeypadKey`.
 - **A11y:** los puntos de progreso son `aria-live="polite"` vía `role="status"` visualmente oculto anunciando "{current} de {total} dígitos" (i18n `pinKeypad.progress`) — nunca exponen el dígito. Sin operadores, sin coma.
