@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Button, Chip, Sheet, Switch } from "@/design-system";
 import type { AccountRow, CategoryRow, RecurringRuleRow, TagRow } from "@/lib/db/schema";
 import { useCategoryLabel } from "@/hooks/use-category-label";
+import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy, toggleAll } from "./group-filter-options";
 
 export type DatePreset = "all" | "today" | "this-month" | "last-month" | "last-7" | "last-30";
 export type KindFilter = "all" | "expense" | "income" | "investing" | "transfer" | "adjustment";
@@ -58,6 +59,8 @@ export interface MovementsFiltersSheetProps {
   tags: TagRow[];
   rules: RecurringRuleRow[];
   resultCount: number;
+  /** Moneda base del hogar: su grupo de cuentas va primero. */
+  baseCurrency?: string;
   /**
    * Oculta la sección de período. Con el calendario abierto el rango sale de
    * la grilla y le gana al preset, así que dejar los chips visibles sería una
@@ -84,9 +87,15 @@ function toggle<T>(list: T[], value: T): T[] {
  * dibuja debajo de categorías, y solo si el household ya tiene alguna —
  * sin eso, la sección quedaría siempre vacía.
  */
-export function MovementsFiltersSheet({ open, onClose, filters, onChange, accounts, categories, tags, rules, resultCount, dateOwnedByCalendar = false, datePresetLabels }: MovementsFiltersSheetProps) {
+export function MovementsFiltersSheet({ open, onClose, filters, onChange, accounts, categories, tags, rules, resultCount, baseCurrency, dateOwnedByCalendar = false, datePresetLabels }: MovementsFiltersSheetProps) {
   const t = useTranslations();
   const categoryLabel = useCategoryLabel();
+  const accountGroups = groupAccountsByCurrency(accounts, baseCurrency);
+  const categoryGroups = groupCategoriesByParent(categories);
+  const showAccountHeaders = accountGroups.length > 1;
+  const showCategoryHeaders = hasCategoryHierarchy(categoryGroups);
+  const subtitleStyle = { color: "var(--text-muted)", marginBottom: 6 } as const;
+  const chipRow = { display: "flex", gap: 8, flexWrap: "wrap" } as const;
 
   const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
     { id: "today", label: t("movements.filters.date.today") },
@@ -147,11 +156,22 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
           <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
             {t("movements.filters.accounts")}
           </p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {accounts.map((a) => (
-              <Chip key={a.id} selected={filters.accountIds.includes(a.id)} onClick={() => onChange({ ...filters, accountIds: toggle(filters.accountIds, a.id) })}>
-                {a.name} · {a.currencyCode}
-              </Chip>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {accountGroups.map((g) => (
+              <div key={g.currency} role={showAccountHeaders ? "group" : undefined} aria-labelledby={showAccountHeaders ? `filter-acc-${g.currency}` : undefined}>
+                {showAccountHeaders ? (
+                  <p id={`filter-acc-${g.currency}`} className="t-caption" style={subtitleStyle}>
+                    {g.currency}
+                  </p>
+                ) : null}
+                <div style={chipRow}>
+                  {g.accounts.map((a) => (
+                    <Chip key={a.id} selected={filters.accountIds.includes(a.id)} onClick={() => onChange({ ...filters, accountIds: toggle(filters.accountIds, a.id) })}>
+                      {a.name} · {a.currencyCode}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -160,12 +180,39 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
           <p className="t-label" style={{ color: "var(--text-secondary)", marginBottom: 8 }}>
             {t("movements.filters.categories")}
           </p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {categories.map((c) => (
-              <Chip key={c.id} selected={filters.categoryIds.includes(c.id)} onClick={() => onChange({ ...filters, categoryIds: toggle(filters.categoryIds, c.id) })}>
-                {categoryLabel(c)}
-              </Chip>
-            ))}
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {categoryGroups.map((g) => {
+              const headerId = g.parent ? `filter-cat-${g.parent.id}` : "filter-cat-loose";
+              const ids = groupCategoryIds(g);
+              const parent = g.parent;
+              const allSelected = ids.every((id) => filters.categoryIds.includes(id));
+              return (
+                <div key={headerId} role={showCategoryHeaders ? "group" : undefined} aria-labelledby={showCategoryHeaders ? headerId : undefined}>
+                  {showCategoryHeaders ? (
+                    <p id={headerId} className="t-caption" style={subtitleStyle}>
+                      {g.parent ? categoryLabel(g.parent) : t("movements.filters.noSubcategories")}
+                    </p>
+                  ) : null}
+                  <div style={chipRow}>
+                    {g.parent ? (
+                      <Chip selected={allSelected} onClick={() => onChange({ ...filters, categoryIds: toggleAll(filters.categoryIds, ids) })}>
+                        {t("movements.filters.allOfGroup")}
+                      </Chip>
+                    ) : null}
+                    {parent ? (
+                      <Chip selected={filters.categoryIds.includes(parent.id)} onClick={() => onChange({ ...filters, categoryIds: toggle(filters.categoryIds, parent.id) })}>
+                        {categoryLabel(parent)}
+                      </Chip>
+                    ) : null}
+                    {g.children.map((c) => (
+                      <Chip key={c.id} selected={filters.categoryIds.includes(c.id)} onClick={() => onChange({ ...filters, categoryIds: toggle(filters.categoryIds, c.id) })}>
+                        {categoryLabel(c)}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

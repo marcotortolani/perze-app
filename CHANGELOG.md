@@ -19,6 +19,27 @@ Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Desktop (≥ 102
 - **`tabbar-scroll.ts`:** `HIDE_AFTER_PX` 12 → 48, `SHOW_AFTER_PX` 8 → 24. Se eliminan la regla `atEnd`, `END_EPSILON_PX` y el "no ocultar cerca del final"; bajar hasta el final deja las barras ocultas. Se conservan zona superior, contenido corto, foco en input, cambio de ruta y recorte del rebote de iOS. El bloqueo tras un cambio queda en la duración de la animación (sin `LOCK_MARGIN_MS`: ya no hay ajuste de layout que esperar).
 - **Tests:** unitarios de la lógica y del hook actualizados a los nuevos umbrales; e2e (`tabbar-scroll.spec.ts`, no corrido): layout idéntico al ocultar/mostrar y "bajar hasta el final la deja oculta". Docs: `02-design-system.md` § 8.
 
+## [0.58.37] — 2026-12-09
+
+### Movimientos: el sheet de Filtros agrupa categorías por padre y cuentas por moneda (#119)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Categorías:** una sección por padre (subtítulo `t-caption` + chip "Todas" + sus hijas). "Todas" agrega al filtro el id del padre y los de las hijas: `matchesNonDateFilters` compara `categoryId` exacto (no incluye descendientes) y no se tocó. Raíces sin hijas y huérfanas van al final en "Sin subcategorías".
+- **Cuentas:** una sección por moneda (base del hogar primero, luego por cantidad de cuentas). Prop nueva opcional `baseCurrency` en `MovementsFiltersSheet`.
+- Con una sola moneda o sin jerarquía no hay subtítulos. Grupos con `role="group"` + `aria-labelledby`.
+- **Lógica pura:** `group-filter-options.ts` con tests unitarios. i18n es/en/pt (`noSubcategories`, `allOfGroup`).
+
+## [0.58.36] — 2026-12-09
+
+### Historial de Movimientos: colores del balance y valor al tocar una barra (#118)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Colores:** en la vista Balance los montos de la lista de períodos toman el matiz de su barra (aqua si es positivo, naranja si es negativo), siempre con signo; cero queda neutro. Egresos siguen neutros e Ingresos en aqua de polaridad. Los tokens de barra (`--diverge-*-2`) dan ~3,8:1 como texto en claro, así que el texto usa `--diverge-*-3` en claro y `--diverge-*-1` en oscuro (6,5:1 y 8,3:1; también AA sobre la fila seleccionada). Nuevo `HistoryRowValue`.
+- **Tooltip:** `BarChart` y `DivergingBar` suman la prop opt-in `tooltip` (más `tooltipLabel` y, en `DivergingBar`, `display` por dato). Hover con mouse, tap en táctil (offset vertical de 48 px), foco por teclado con `aria-label` por barra, Escape o tap afuera cierra; la caja se acota al área del gráfico, sin recorte en la última barra. Lógica compartida en `charts/bar-tooltip.tsx` (interno, no se exporta desde `index.ts`). Los demás consumidores no cambian.
+- **Tests:** color por signo y sin tokens del home; tooltip abre/cierra (hover, tap, foco, Escape, tap afuera) y `clampTooltipLeft`.
+
 ## [0.58.35] — 2026-12-09
 
 ### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
