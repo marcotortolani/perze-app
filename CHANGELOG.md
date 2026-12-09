@@ -10,7 +10,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ### En mobile, el header se oculta con el tab bar y la zona superior queda sólida (#115)
 
-Sin cambios de esquema, RLS ni dependencias. Desktop (≥ 1024 px) no cambia. (0.58.31/32 son #113/#114 en otras ramas.)
+Sin cambios de esquema, RLS ni dependencias. Desktop (≥ 1024 px) no cambia.
 
 - **Un solo detector:** el header usa el mismo estado de `useTabBarScrollHide` que el tab bar (#112): mismos umbrales, zonas de "siempre visible" (arriba, final, contenido corto, cambio de ruta, foco en la barra) y campo con foco que lo congela. No hay segundo listener.
 - **Mecanismo (`.header-slot` en `globals.css`), igual que `.tabbar-slot`:** el slot sigue en el flujo y colapsa su alto; el contenido sube con `transform` dentro de un clip. Se prefirió esta técnica y no un `position: fixed`/overlay: `<main>` crece solo y no hay que compensar `scrollTop`. Oscila menos de lo que parece: el scroller crece en `tabBar + header` al ocultar, y el shell le pasa esa suma a `measureTabBar`, así que "contenido corto" y la zona de no-ocultar al final (`suma + 12 px`) ya la cubren, más el bloqueo de duración + 80 ms existente.
@@ -20,6 +20,36 @@ Sin cambios de esquema, RLS ni dependencias. Desktop (≥ 1024 px) no cambia. (0
 - **Tests:** unitarios de la suma tab bar + header en la lógica pura y en el hook. e2e de `tabbar-scroll.spec.ts` extendido (header colapsa/vuelve, foco, cambio de ruta, desktop sin cambio); no corrido.
 
 ---
+
+## [0.58.32] — 2026-12-09
+
+### En una factura se elige la moneda, y la cuenta de cobro es de esa moneda (#114)
+
+Sin cambios de esquema, RLS, migraciones ni dependencias (`invoices.currency_code` ya existía; el trigger `invoices_currency_matches` ya exigía cuenta y factura en la misma moneda).
+
+- **Causa:** `InvoiceForm` derivaba la moneda de la cuenta elegida o de la base: no se podía facturar en otra moneda y la lista ofrecía cuentas de cualquier moneda.
+- **`invoice-form.ts`:** `InvoiceFormState.currencyCode` (`null` = sugerida). `resolveFormCurrency` (elegida → la de la cuenta elegida → la de la cuenta sugerida por `defaultCollectionAccountId` → base), `accountsInCurrency`, `accountMatchesCurrency`, `resolveAccountForCurrency` (descarta una cuenta de otra moneda y re-sugiere entre las que coinciden) y `withCurrency`. Cambiar la moneda reinterpreta el neto con los decimales de la nueva (`convertMinorUnits`, bigint half-even, sin float; USD 12,50 → JPY 13) y descarta el impuesto corregido, con el aviso existente. Se elimina `withAccount` (elegir cuenta ya no puede cambiar la moneda).
+- **`InvoiceForm.tsx`:** fila "Moneda" (Sheet + `SelectableRow`, chip de código, sin banderas) con las monedas de las cuentas del hogar; con una sola moneda la fila no se muestra (como `CurrencyPickerSheet`, no se ofrece lo que no se puede cambiar). La lista de cuentas se filtra por moneda; sin cuentas compartidas en esa moneda, mensaje con salida ("Crear cuenta en X" → `/accounts/new`). Cobrada: la moneda queda como solo lectura (#081). Aviso `currencyNotice.*` (reemplaza `accountChangedDiscarded`) cuando el neto se reajusta, se borra (queda en 0) o se descarta el impuesto corregido; el botón "Crear cuenta" usa `Button size="sm"` (44 px, el piso de touch del DS).
+- **`invoices-repo.ts`:** `InvoiceInput.currencyCode` (opcional); con cuenta y moneda distintas lanza `currencyMismatch`. Sin cuenta se guarda la moneda elegida; un `update` sin cuenta ni moneda conserva la del borrador.
+- i18n es/en/pt: `invoicing.form.rows.currency*`, `noAccountsInCurrency`, `createAccountInCurrency`, `accountChangedDiscarded` reescrito.
+- **Tests:** `invoice-form.test.ts` (moneda por defecto, filtro, limpieza de cuenta, decimales, validación), `invoices-repo.test.ts` (`currencyMismatch`, moneda del borrador conservada), `InvoiceForm.test.tsx` (render: fila Moneda y estado sin cuentas en esa moneda).
+
+## [0.58.31] — 2026-12-09
+
+### Un cobro de factura se ve como una sola fila por el total, con su desglose (#113)
+
+Opción A (solo presentación): sin cambios de esquema, RLS, migraciones, outbox ni dependencias. El modelo de patas (`own` / `tax` / `partner`) no cambia. (0.58.30 la toma #112.)
+
+- **Causa:** cobrar una factura escribe 3 movimientos (ingreso propio + una transferencia por pasivo). Las listas mostraban una fila por pata: en la cuenta de cobro entraban 3 filas, en el home ocupaban 3 de los 5 lugares y el buscador devolvía 3 resultados.
+- **`features/movements/invoice-collection-rows.ts` (nuevo, puro):** `collapseInvoiceCollections(visible, all)` agrupa por `invoiceId` + cuenta de cobro y colapsa solo si todas las patas vivas del cobro presentes en `all` están en `visible` y son al menos dos; si un filtro deja pasar solo parte, las patas salen sueltas (nunca un total que no corresponde). Total = efecto sobre la cuenta de cobro (`own.amount` + `transferCreditAmount`); `totalBase` es `null` (nunca 0) si alguna pata no tiene `amountBase`; `needsFx` usa `isMissingRate`; `syncState` = el peor de las patas; patas en monedas distintas no se agrupan. Sin imports de `features/invoices` (C16, cubierto en `payment-gate-imports.test.ts`).
+- **Pantallas:** historial de la cuenta (rama no `payable`), Movimientos (por día; el neto del día y los totales siguen sobre las patas crudas), home (el cobro ocupa una de las 5 posiciones) y búsqueda (un resultado por cobro). Fila compartida `CollectionRow` sobre `TransactionRow`; título "nota · cliente" (nota de las patas + tag de la `own`). Tocarla abre el detalle de la pata ancla. En Movimientos no se edita ni se borra: swipe izquierdo = aviso existente "Se cambia desde la factura", sin swipe derecho ni selección.
+- **Filtro por cuenta (`filter-predicate.ts`):** para transferencias con `invoiceId`, la cuenta de cobro (`counterAccountId`) también matchea, así filtrar por el banco trae el cobro completo. El resto de las transferencias no cambia; los agregados no cambian (las transferencias son estructurales en `classifyCashFlow`).
+- **Detalle:** el héroe es el total del cobro (lo que entró en la cuenta, igual que la fila) cuando se agrupa; una pata suelta conserva su monto. `CollectionBreakdown` (nuevo) con lo que entró, tu parte, impuesto y socio a pagar (links a los pasivos), tomado de las patas hermanas: funciona con el módulo apagado. "Ver factura" solo con `invoicing` prendido.
+- **`InvoiceSummary`:** cobrada, "Tu parte" se muestra también sin socio.
+- **Pasivos:** su historial no cambia.
+- **Home:** `recentTransactions` pasa a `CollapsedItem[]`; se actualizó el mock del test del bloque.
+- i18n es/en/pt: `transactions.collection.*`. Docs: `01-arquitectura-datos.md` § 2.10.
+- **Tests:** `invoice-collection-rows.test.ts` (agrupación, pata faltante/duplicada, needs_fx, sync por pata, filtros parciales, orden, monedas), `filter-predicate.test.ts`, gate C16.
 
 ## [0.58.30] — 2026-12-09
 

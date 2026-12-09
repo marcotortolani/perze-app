@@ -38,9 +38,10 @@ export function InvoiceSummary({ currency, netAmount, amounts, partnerName, stat
       <Line label={t("invoicing.form.summary.net")} amount={netAmount} currency={currency} />
       <Line label={amounts.taxOverridden ? t("invoicing.form.summary.taxCorrected") : t("invoicing.form.summary.tax")} amount={amounts.taxAmount} currency={currency} />
       <Line label={t("invoicing.form.summary.total")} amount={amounts.totalAmount} currency={currency} emphasis />
-      {shared ? (
+      {shared || status === "collected" ? (
         <div className="mt-2 flex flex-col gap-1">
-          <Line label={t("invoicing.form.partner.part", { name: partnerName })} amount={amounts.partnerAmount} currency={currency} />
+          {shared ? <Line label={t("invoicing.form.partner.part", { name: partnerName })} amount={amounts.partnerAmount} currency={currency} /> : null}
+          {/* #113 — cobrada se lee igual que el desglose del movimiento: "Tu parte" siempre, con o sin socio. */}
           <Line label={t("invoicing.form.partner.own")} amount={amounts.ownAmount} currency={currency} />
         </div>
       ) : null}

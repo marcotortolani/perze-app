@@ -38,8 +38,10 @@ import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
 import type { AccountRow, TransactionRow as TransactionRecord } from "@/lib/db/schema";
 import { isEditableKind } from "@/features/movements/editable-kind";
+import { collapseInvoiceCollections, type CollectionItem } from "@/features/movements/invoice-collection-rows";
+import { CollectionRow, collectionClientName } from "@/features/movements/CollectionRow";
 
-type ListItem = { type: "header"; date: string; total: bigint; onlyExcluded: boolean; currency: string; count: number } | { type: "row"; tx: TransactionRecord };
+type ListItem = { type: "header"; date: string; total: bigint; onlyExcluded: boolean; currency: string; count: number } | { type: "row"; tx: TransactionRecord } | { type: "collection"; collection: CollectionItem<TransactionRecord> };
 
 /**
  * Cuánto sangra hacia afuera el resalte de la fila seleccionada, a cada lado.
@@ -330,12 +332,14 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
     const result: ListItem[] = [];
     for (const day of days) {
       const dayTx = byDay.get(day)!;
+      // #113 — un cobro de factura es UNA fila por el total; el neto del día sigue sobre las patas crudas.
+      const rows = collapseInvoiceCollections(dayTx, transactions ?? []);
       const { total: dayTotal, onlyExcluded } = dayNetSummary(dayTx);
-      result.push({ type: "header", date: day, total: dayTotal, onlyExcluded, currency: baseCurrency, count: dayTx.length });
-      for (const t of dayTx) result.push({ type: "row", tx: t });
+      result.push({ type: "header", date: day, total: dayTotal, onlyExcluded, currency: baseCurrency, count: rows.length });
+      for (const r of rows) result.push(r.type === "tx" ? { type: "row", tx: r.tx } : { type: "collection", collection: r });
     }
     return result;
-  }, [filtered, baseCurrency]);
+  }, [filtered, transactions, baseCurrency]);
 
   const parentRef = useRef<HTMLDivElement>(null);
   // Los nodos van a ESTADO y no solo a un `ref`: la medición de abajo tiene
@@ -399,6 +403,14 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
     overscan: 8,
     scrollMargin,
   });
+
+  const categoryLabelOf = (categoryId: string | null): string | undefined => {
+    const category = categoryId ? categoryById.get(categoryId) : undefined;
+    return category ? categoryLabel(category) : undefined;
+  };
+  // La fila agrupada se resalta cuando el detalle abierto es cualquiera de sus patas.
+  const isActiveItem = (item: ListItem): boolean =>
+    item.type === "row" ? item.tx.id === activeTxId : item.type === "collection" ? item.collection.legs.some((leg) => leg.id === activeTxId) : false;
 
   const handleDelete = (tx: TransactionRecord) => deleteTransaction(tx.id);
 
@@ -774,13 +786,13 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                     // la LISTA. Restar `scrollMargin` traduce de uno al otro
                     // (vale 0 cuando la lista arranca en el tope).
                     transform: `translateY(${virtualRow.start - scrollMargin}px)`,
-                    ...(item.type === "row" && !selection && item.tx.id === activeTxId
+                    ...(!selection && isActiveItem(item)
                       ? { background: "var(--selection-surface)", boxShadow: "inset 0 0 0 1px var(--selection-ring)", borderRadius: "var(--radius-card)" }
                       : null),
                   }}
                   // Codificación no visual, para que la fila activa se
                   // anuncie como tal y no dependa solo del color.
-                  {...(item.type === "row" && !selection && item.tx.id === activeTxId ? { "aria-current": true as const } : {})}
+                  {...(!selection && isActiveItem(item) ? { "aria-current": true as const } : {})}
                 >
                   {item.type === "header" ? (
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "16px 0 6px", background: "var(--page)" }}>
@@ -799,6 +811,25 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                         {item.onlyExcluded ? "—" : formatAmountCompact(money(item.total, item.currency), { showSign: true })}
                       </span>
                     </div>
+                  ) : item.type === "collection" ? (
+                    // #113 — no se edita ni se borra desde la lista: el swipe izquierdo explica que se cambia desde la
+                    // factura; sin swipe derecho ni selección múltiple.
+                    <SwipeableRow
+                      disabled={!!selection}
+                      onSwipeLeftCommit={() => void noticeIfGenerated(new GeneratedTransactionLockedError(item.collection.anchor.id, item.collection.invoiceId))}
+                      confirmLabel={t("transactions.list.confirmDelete")}
+                      confirmActionLabel={t("transactions.list.confirmDeleteAction")}
+                    >
+                      <CollectionRow
+                        collection={item.collection}
+                        clientName={collectionClientName(item.collection, tagNamesByTx)}
+                        accountName={accountById.get(item.collection.accountId)?.name}
+                        categoryLabel={categoryLabelOf(item.collection.categoryId)}
+                        icon={(categoryById.get(item.collection.categoryId ?? "")?.icon as IconName | undefined) ?? "cart"}
+                        baseCurrency={baseCurrency}
+                        onClick={() => (selection ? undefined : openTransaction(item.collection.anchor.id))}
+                      />
+                    </SwipeableRow>
                   ) : (
                     <SwipeableRow
                       disabled={!!selection}

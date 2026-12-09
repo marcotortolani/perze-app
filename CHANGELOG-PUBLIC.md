@@ -46,6 +46,18 @@ inventes de memoria.
 
 - En el celular, la barra de arriba también se esconde cuando bajás y vuelve al subir, junto con la de abajo. La zona de la hora queda siempre limpia.
 
+## 0.58.32 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Al cargar una factura ahora elegís en qué moneda la hacés, y la cuenta de cobro solo muestra cuentas de esa moneda. Si no tenés una, te ofrecemos crearla.
+
+## 0.58.31 — 9 de diciembre de 2026
+
+### Mejorado
+
+- Cuando cobrás una factura, ahora se ve como un solo movimiento por el total en tu cuenta, en Movimientos, en el inicio y en la búsqueda. Al abrirlo ves el desglose: tu parte, el impuesto y lo del socio.
+
 ## 0.58.30 — 9 de diciembre de 2026
 
 ### Mejorado

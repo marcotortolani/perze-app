@@ -656,6 +656,17 @@
    "notFound": "No encontramos ese movimiento.",
    "back": "Volver",
    "adjustmentNotEditable": "Un ajuste de conciliación no se edita: borralo y volvé a conciliar la cuenta."
+  },
+  "collection": {
+   "bare": "Factura",
+   "breakdown": {
+    "title": "Cobro de factura",
+    "entered": "Entró en {account}",
+    "own": "Tu parte · ingreso",
+    "tax": "Impuesto · a pagar",
+    "partner": "{name} · a pagar",
+    "viewInvoice": "Ver factura"
+   }
   }
  },
  "accountsPage": {
@@ -2465,6 +2476,8 @@
     "account": "Cuenta",
     "accountSheetTitle": "Cuenta de cobro",
     "accountHint": "Solo cuentas compartidas",
+    "currency": "Moneda",
+    "currencySheetTitle": "Moneda de la factura",
     "accountChoose": "Elegir",
     "note": "Nota",
     "noteHint": "Opcional",
@@ -2475,6 +2488,8 @@
    },
    "noSharedAccounts": "No hay cuentas compartidas. Marcá una como compartida en Cuentas para poder cobrar, o guardá como borrador.",
    "goToAccounts": "Ir a Cuentas",
+   "noAccountsInCurrency": "No tenés cuentas compartidas en {currency}. Creá una en {currency} para poder cobrar esta factura, o elegí otra moneda.",
+   "createAccountInCurrency": "Crear cuenta en {currency}",
    "duplicate": "Ya cargaste la factura {number} de {client}. Podés guardarla igual.",
    "saveDraft": "Guardar borrador",
    "saveInvoice": "Guardar factura",
@@ -2508,7 +2523,11 @@
     "total": "Total a cobrar"
    },
    "titleEditing": "Editar factura",
-   "accountChangedDiscarded": "Esa cuenta usa otros decimales, así que borramos el neto y el impuesto corregido para que no cambien de valor. Volvé a escribir el neto."
+   "currencyNotice": {
+    "netAdjusted": "Cambiaste a una moneda con otros decimales: ajustamos el neto. Revisalo.",
+    "netAndTaxAdjusted": "Cambiaste a una moneda con otros decimales: ajustamos el neto y borramos el impuesto corregido. Revisá el neto.",
+    "netCleared": "Con los decimales de esa moneda el neto quedó en cero y lo borramos. Volvé a escribirlo."
+   }
   }
  },
  "debtPayment": {

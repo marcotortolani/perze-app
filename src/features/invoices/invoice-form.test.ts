@@ -10,7 +10,12 @@ import {
   submitPlan,
   summaryStatus,
   toInvoiceInput,
-  withAccount,
+  withCurrency,
+  accountsInCurrency,
+  accountMatchesCurrency,
+  convertMinorUnits,
+  resolveFormCurrency,
+  resolveAccountForCurrency,
   withCalculatedTax,
   withPartner,
   withShared,
@@ -216,10 +221,54 @@ describe("cuenta de cobro", () => {
     expect(defaultCollectionAccountId([], "UYU")).toBeNull();
   });
 
-  it("cambiar a una moneda con los mismos decimales conserva el neto; con otros decimales lo descarta", () => {
+  it("cambiar de moneda con los mismos decimales conserva el neto y el impuesto corregido", () => {
     const state = withTaxOverride(withTaxInputs(base, { netAmount: 8333300n }), 1833400n);
-    expect(withAccount(state, { id: "x", currencyCode: "USD" }, "UYU")).toMatchObject({ accountId: "x", netAmount: 8333300n, taxOverride: 1833400n });
-    expect(withAccount(state, { id: "y", currencyCode: "JPY" }, "UYU")).toMatchObject({ accountId: "y", netAmount: null, taxOverride: null });
+    expect(withCurrency(state, "USD", "UYU", undefined)).toMatchObject({ currencyCode: "USD", netAmount: 8333300n, taxOverride: 1833400n });
+  });
+
+  it("con otros decimales el neto se reinterpreta half-even y el impuesto corregido se descarta", () => {
+    const state = withTaxOverride(withTaxInputs(base, { netAmount: 1250n }), 300n);
+    expect(withCurrency(state, "JPY", "USD", undefined)).toMatchObject({ currencyCode: "JPY", netAmount: 12n, taxOverride: null, taxRecalculated: true });
+    expect(withCurrency(withTaxInputs(base, { netAmount: 1350n }), "JPY", "USD", undefined).netAmount).toBe(14n);
+    expect(withCurrency(withTaxInputs(base, { netAmount: 12n }), "USD", "JPY", undefined).netAmount).toBe(1200n);
+    expect(withCurrency(withTaxInputs(base, { netAmount: 4n }), "JPY", "USD", undefined).netAmount).toBeNull();
+  });
+
+  it("convertMinorUnits no pasa por float", () => {
+    expect(convertMinorUnits(123456789012345678n, "USD", "JPY")).toBe(1234567890123457n);
+    expect(convertMinorUnits(5n, "JPY", "USD")).toBe(500n);
+  });
+
+  it("al cambiar de moneda se limpia la cuenta que no coincide", () => {
+    expect(withCurrency(base, "USD", "UYU", "UYU").accountId).toBeNull();
+    expect(withCurrency(base, "USD", "UYU", "USD").accountId).toBe("acc-1");
+  });
+
+  it("la lista de cuentas se filtra por la moneda de la factura", () => {
+    const all = [acc("a", { currencyCode: "UYU" }), acc("b", { currencyCode: "USD" })];
+    expect(accountsInCurrency(all, "USD").map((a) => a.id)).toEqual(["b"]);
+    expect(accountsInCurrency(all, "EUR")).toEqual([]);
+  });
+
+  it("validación: cuenta y factura en la misma moneda", () => {
+    expect(accountMatchesCurrency({ currencyCode: "USD" }, "USD")).toBe(true);
+    expect(accountMatchesCurrency({ currencyCode: "UYU" }, "USD")).toBe(false);
+  });
+
+  it("moneda por defecto: la elegida, la de la cuenta elegida, la de la sugerida o la base", () => {
+    const all = [acc("a", { currencyCode: "USD" }), acc("b", { currencyCode: "EUR" })];
+    expect(resolveFormCurrency({ currencyCode: "EUR", accountId: "a" }, all, "UYU")).toBe("EUR");
+    expect(resolveFormCurrency({ currencyCode: null, accountId: "a" }, all, "UYU")).toBe("USD");
+    expect(resolveFormCurrency({ currencyCode: null, accountId: null }, [acc("a", { currencyCode: "USD" })], "UYU")).toBe("USD");
+    expect(resolveFormCurrency({ currencyCode: null, accountId: null }, all, "UYU")).toBe("UYU");
+    expect(resolveFormCurrency({ currencyCode: null, accountId: null }, [], "UYU")).toBe("UYU");
+  });
+
+  it("la cuenta elegida de otra moneda se descarta y se sugiere entre las de la moneda", () => {
+    const all = [acc("a", { currencyCode: "UYU" }), acc("b", { currencyCode: "USD" })];
+    expect(resolveAccountForCurrency("a", all, "USD", "UYU")).toBe("b");
+    expect(resolveAccountForCurrency("a", all, "UYU", "UYU")).toBe("a");
+    expect(resolveAccountForCurrency("a", all, "EUR", "UYU")).toBeNull();
   });
 
   it("la cuenta sugerida aparece cuando cargan las cuentas, y una elegida a mano no se pisa", () => {
