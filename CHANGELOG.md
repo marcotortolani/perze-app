@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.29] — 2026-12-09
+
+### En mobile, "Nueva factura" ya no deja un hueco ni corta la lista (#111)
+
+Sin cambios de esquema, RLS ni dependencias. No se toca el tab bar (otra tarjeta).
+
+- **Causa:** `/invoices` no estaba en `OWN_SCROLLER_ROUTES`, así que `<main>` le sumaba `pb-[calc(var(--block-gap)+18px)]` (42 px, el despeje del FAB) por debajo de la pantalla, además del `pb-4` del área del botón: ~58 px vacíos entre "Nueva factura" y el tab bar, y un scroller más bajo de lo necesario (la fila se cortaba antes).
+- **`app-shell.tsx`:** se suma `/invoices` a `OWN_SCROLLER_ROUTES`, igual que `/accounts` y `/transactions`: es el único cambio en el contenedor compartido y solo afecta esa ruta.
+- **`InvoicesListContent.tsx`:** el despeje del FAB lo pone la pantalla: el área del botón lleva `pb-[26px]` en mobile (18 px que el FAB sube sobre el borde + 8 px de aire; `lg:pb-4` en desktop, donde no hay tab bar). El scroller conserva su `pb-6`, así que la última fila scrollea entera por encima del botón.
+- Un scroller siempre recorta la fila que cruza su borde inferior mientras hay más para scrollear; lo que se elimina es el hueco y el alto perdido. Sin tests nuevos (layout/CSS).
+
+---
+
 ## [0.58.28] — 2026-12-09
 
 ### Pista para pagar solo una parte al socio o al impuesto (#110)

@@ -53,6 +53,8 @@ const OWN_SCROLLER_ROUTES = new Set([
   "/more/settings",
   "/more/categories",
   "/more/admin/users",
+  // #111 — lista con botón fijo abajo: el despeje del FAB lo pone la propia pantalla, no una banda vacía de <main>.
+  "/invoices",
 ]);
 
 /** Las únicas 4 pantallas cuyos datos de verdad se filtran por `scope` (`match-scope.ts`) — ver el comentario junto a `showScope`. */

@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.29 — 9 de diciembre de 2026
+
+### Arreglado
+
+- En el celular, en Facturación, el botón "Nueva factura" ya no deja un espacio vacío grande contra la barra de abajo y la lista aprovecha mejor la pantalla.
+
 ## 0.58.28 — 9 de diciembre de 2026
 
 ### Mejorado

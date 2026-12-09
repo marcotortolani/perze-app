@@ -214,7 +214,9 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
         ) : null}
       </div>
 
-      <div className="shrink-0 pb-4 pt-2">
+      {/* #111 — `/invoices` es de `OWN_SCROLLER_ROUTES`: <main> no reserva la banda de despeje del FAB. El FAB del tab bar sube
+          18px sobre el borde (`translateY(-18px)`), así que en mobile el botón se separa 18px + 8px de aire y no más. */}
+      <div className="shrink-0 pb-[26px] pt-2 lg:pb-4">
         {/* Un solo violeta: en desktop, con el detalle abierto el primario es "Se cobró" y esta baja a secundaria. */}
         <Button size="lg" variant={isSplit && activeId ? "secondary" : "primary"} onClick={goNew}>
           {t("invoicing.list.newInvoice")}
