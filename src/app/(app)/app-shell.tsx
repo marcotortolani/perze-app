@@ -18,6 +18,7 @@ import { countUnsyncedChanges, signOut } from "@/lib/auth/sign-out";
 import { useNavStore } from "@/stores/nav-store";
 import { useScopeStore } from "@/stores/scope-store";
 import { usePendingMutations } from "@/lib/offline";
+import { usePullIndicator } from "@/lib/offline/use-pull-indicator";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
@@ -107,6 +108,7 @@ export function AppShell({
   const setScope = useScopeStore((s) => s.setScope);
   const pending = usePendingMutations();
   const online = useOnlineStatus();
+  const pulling = usePullIndicator();
   const { data: household, isLoading: householdLoading } =
     useCurrentHousehold();
   const { data: accounts } = useAccounts(household?.id);
@@ -401,7 +403,7 @@ export function AppShell({
             syncState={
               !online
                 ? "offline"
-                : pending && pending > 0
+                : (pending && pending > 0) || pulling
                   ? "syncing"
                   : "synced"
             }

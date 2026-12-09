@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db/client";
 import { outbox } from "./outbox";
 import { drainOutbox } from "./sync-worker";
 import { pullFromRemote } from "./pull";
+import { useSyncActivityStore } from "@/stores/sync-activity-store";
 import { invalidateAfterPull } from "./invalidate-after-pull";
 import { retryPendingPurgeFinish } from "@/lib/repos/purge-household-repo";
 import { processPendingCardLinks } from "@/features/cards/pending-card-links";
@@ -15,6 +16,18 @@ import { clearDemoOutboxLeftovers, hasDemoCookieWithoutSession, isLocalDemoData,
 
 const POLL_INTERVAL_MS = 30_000;
 const CURRENT_HOUSEHOLD_META_KEY = "currentHouseholdId";
+
+/** Suma un pull al store y devuelve su `release`, que resta una sola vez. */
+function beginTrackedPull(): () => void {
+  const { beginPull, endPull } = useSyncActivityStore.getState();
+  beginPull();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    endPull();
+  };
+}
 
 /**
  * Dispara el ciclo de sync (BASE-05 + AC-14, `docs/plan-sync-incremental.md`):
@@ -43,6 +56,7 @@ export function useSyncLoop(): void {
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const inFlight = new Set<() => void>();
 
     async function tick() {
       if (cancelled) return;
@@ -85,8 +99,19 @@ export function useSyncLoop(): void {
             // marcador pendiente esto no hace nada, así que en régimen
             // normal es un `meta.get()` de más, no una llamada de red.
             await retryPendingPurgeFinish(householdId).catch(() => {});
-            const result = await pullFromRemote(householdId);
-            if (!cancelled) invalidateAfterPull(queryClient, result);
+            // #104 — el header pulsa mientras baja datos; `finally` lo apaga
+            // también si el pull falla (si no, quedaría "sincronizando" para siempre).
+            // Cada pull resta solo lo suyo, una vez (`release` es idempotente y
+            // el cleanup del efecto también lo llama si el pull sigue en vuelo).
+            const release = beginTrackedPull();
+            inFlight.add(release);
+            try {
+              const result = await pullFromRemote(householdId);
+              if (!cancelled) invalidateAfterPull(queryClient, result);
+            } finally {
+              release();
+              inFlight.delete(release);
+            }
           }
         }
       } catch {
@@ -111,6 +136,8 @@ export function useSyncLoop(): void {
 
     return () => {
       cancelled = true;
+      for (const release of inFlight) release();
+      inFlight.clear();
       if (timer) clearTimeout(timer);
       window.removeEventListener("online", onOnline);
     };
