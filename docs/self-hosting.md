@@ -185,12 +185,42 @@ pnpm dev
 Abre en `http://localhost:3000`. No hace falta Docker para desarrollo: Supabase se usa contra
 tu proyecto remoto (local o cloud), enlazado con `supabase link`.
 
+### Dos proyectos: producción y TEST
+
+Si la app ya tiene datos reales, desarrollá contra un **segundo proyecto de Supabase** (TEST) y
+dejá el de producción solo para la app publicada:
+
+| | Producción | TEST |
+| --- | --- | --- |
+| Quién lo usa | La app publicada | `pnpm dev`, los previews y los tests |
+| `NEXT_PUBLIC_PERZE_ENV` | sin definir | `dev` |
+| Migraciones | `pnpm db:push:prod` (dry-run y confirmación con el ref) | `pnpm db:push` |
+| Datos | Reales | Ficticios, con `pnpm db:seed` |
+
+- Enlazá el repo a TEST (`supabase link --project-ref TU_REF_DE_TEST`) y poné en `.env.local` la URL y la
+  publishable key de TEST.
+- Poné el ref de producción en `SUPABASE_PROD_PROJECT_REF`. Con eso, `db:push`, `db:test`, `db:seed` y
+  `db:reset` se niegan a correr si el proyecto enlazado es el de producción. `db:push:prod` es el único
+  camino a producción: muestra un dry-run y pide escribir el ref para confirmar.
+- Con `NEXT_PUBLIC_PERZE_ENV=dev` la app muestra una franja ámbar "TEST · datos de prueba", el prefijo
+  `TEST ·` en el título y su propio ícono y manifest, para no confundirla nunca con producción.
+- `pnpm db:test` corre los tests pgTAP de `supabase/tests/database/` contra TEST.
+- `pnpm db:seed` carga usuarios y datos ficticios (`supabase/seed/test-data.sql`). La contraseña de esos
+  usuarios sale de `PERZE_TEST_PASSWORD` en `.env.local`. Solo con `pnpm dev` contra TEST, `/onboarding`
+  muestra un login con contraseña para entrar con ellos. Un build nunca lo incluye.
+
 ## 4. Deploy en producción
 
 ### Opción A — Vercel (o cualquier plataforma que soporte Next.js)
 
 Conectá el repo, configurá las mismas variables de entorno de `.env.example` en el dashboard
 de la plataforma, y deployá. `pnpm build && pnpm start` es el comando estándar.
+
+Si usás dos proyectos de Supabase, separá los entornos de Vercel:
+
+- **Production:** URL y publishable key de producción, sin `NEXT_PUBLIC_PERZE_ENV`.
+- **Preview:** URL y publishable key de TEST, más `NEXT_PUBLIC_PERZE_ENV=dev`. Así cada preview
+  de una rama muestra la franja TEST y nunca escribe en la base real.
 
 ### Opción B — Docker
 
@@ -206,8 +236,9 @@ cambia de versión.
 
 ## 5. Datos de ejemplo
 
-No hay un dataset de seed con datos ficticios para self-host — el onboarding (`/onboarding`)
-te lleva por el flujo real de creación del primer household y la primera cuenta. Si querés
+Para producción no hay seed: el onboarding (`/onboarding`) te lleva por el flujo real de
+creación del primer household y la primera cuenta. Para un proyecto TEST, `pnpm db:seed` carga
+usuarios y datos ficticios (ver "Dos proyectos: producción y TEST"). Si querés
 explorar la app con datos de prueba antes de cargar los tuyos, `/onboarding` ofrece un atajo
 para sembrar un household de demostración (sin datos personales, ver
 `src/lib/seed/demo-household.ts`).
