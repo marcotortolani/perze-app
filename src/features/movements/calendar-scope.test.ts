@@ -19,6 +19,8 @@ import {
   weekdayAnchors,
 } from "./calendar-scope";
 import type { TransactionRow as TransactionRecord } from "@/lib/db/schema";
+import { historyBuckets, historyPeriods } from "@/lib/analytics/history-series";
+import { classifyCashFlow } from "@/lib/analytics/cash-flow";
 
 /**
  * La suite corre con `TZ=America/Montevideo` (UTC−3, sin horario de verano
@@ -310,5 +312,98 @@ describe("periodKeyFromParams", () => {
     const range = monthRange("2026-08");
     expect(periodKeyFromParams(range.from, range.to, 25)).toBeNull();
     expect(periodKeyFromParams(null, null, 1)).toBeNull();
+  });
+});
+
+describe("periodStartFor con día de cierre (#117)", () => {
+  // Mediodía local, como el `now` de la pantalla (`todayIso()` + T12:00:00).
+  const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
+  const mid = (y: number, m: number, d: number) => new Date(y, m - 1, d).toISOString();
+
+  it("con cierre 1 es el mes calendario de siempre", () => {
+    const now = at(2026, 8, 5);
+    expect(periodStartFor("this-month", now, 1)).toEqual({ from: mid(2026, 8, 1) });
+    expect(periodStartFor("last-month", now, 1)).toEqual({ from: mid(2026, 7, 1), to: mid(2026, 8, 1) });
+    expect(periodStartFor("this-month", now)).toEqual(periodStartFor("this-month", now, 1));
+  });
+
+  it("cierre 25: hoy después del día de cierre abre el período el 25 de este mes", () => {
+    const now = at(2026, 12, 9 + 17); // 26 dic
+    expect(periodStartFor("this-month", now, 25)).toEqual({ from: mid(2026, 12, 25) });
+    expect(periodStartFor("last-month", now, 25)).toEqual({ from: mid(2026, 11, 25), to: mid(2026, 12, 25) });
+  });
+
+  it("cierre 25: hoy antes del día de cierre el período empezó el mes anterior", () => {
+    const now = at(2026, 12, 9);
+    expect(periodStartFor("this-month", now, 25)).toEqual({ from: mid(2026, 11, 25) });
+    expect(periodStartFor("last-month", now, 25)).toEqual({ from: mid(2026, 10, 25), to: mid(2026, 11, 25) });
+  });
+
+  it("el mismo día de cierre ya es el período nuevo", () => {
+    expect(periodStartFor("this-month", at(2026, 12, 25), 25).from).toBe(mid(2026, 12, 25));
+  });
+
+  it("cruza el año", () => {
+    expect(periodStartFor("this-month", at(2027, 1, 10), 25)).toEqual({ from: mid(2026, 12, 25) });
+    expect(periodStartFor("last-month", at(2027, 1, 10), 25)).toEqual({ from: mid(2026, 11, 25), to: mid(2026, 12, 25) });
+  });
+
+  it("cierre 28 y cierre 31 en febrero se clampan al último día del mes", () => {
+    expect(periodStartFor("this-month", at(2027, 2, 28), 28).from).toBe(mid(2027, 2, 28));
+    expect(periodStartFor("this-month", at(2027, 2, 27), 28).from).toBe(mid(2027, 1, 28));
+    // Febrero 2027 tiene 28 días: el período "31" empieza el 28/2 y el anterior el 31/1.
+    expect(periodStartFor("this-month", at(2027, 2, 28), 31).from).toBe(mid(2027, 2, 28));
+    expect(periodStartFor("last-month", at(2027, 2, 28), 31)).toEqual({ from: mid(2027, 1, 31), to: mid(2027, 2, 28) });
+  });
+
+  it("los presets que no son de período no cambian con el cierre", () => {
+    const now = at(2026, 12, 9);
+    expect(periodStartFor("today", now, 25)).toEqual(periodStartFor("today", now, 1));
+    expect(periodStartFor("last-7", now, 25)).toEqual(periodStartFor("last-7", now, 1));
+    expect(periodStartFor("all", now, 25)).toEqual({});
+  });
+});
+
+describe("paridad resumen de la lista vs. fila en curso del Historial (#117)", () => {
+  const baseTx = (id: string, kind: "expense" | "income", amount: bigint, occurredAt: string): TransactionRecord =>
+    ({
+      id,
+      kind,
+      amount,
+      amountBase: amount,
+      fxRate: 1n,
+      accountId: "acc-1",
+      counterAccountId: null,
+      counterAmount: null,
+      currencyCode: "UYU",
+      counterCurrencyCode: null,
+      categoryId: null,
+      occurredAt,
+      deletedAt: null,
+      fxSource: "manual",
+    }) as unknown as TransactionRecord;
+
+  it.each([1, 25, 28])("con cierre %i el strip suma lo mismo que la fila en curso", (day) => {
+    const now = new Date(2026, 11, 9, 12);
+    const all = [
+      baseTx("a", "income", 50000n, new Date(2026, 10, 2, 12).toISOString()),
+      baseTx("b", "expense", 700n, new Date(2026, 10, 26, 12).toISOString()),
+      baseTx("c", "expense", 300n, new Date(2026, 11, 1, 12).toISOString()),
+      baseTx("d", "income", 9000n, new Date(2026, 11, 8, 12).toISOString()),
+      baseTx("e", "expense", 100n, new Date(2026, 9, 1, 12).toISOString()),
+    ];
+    const { from, to } = periodStartFor("this-month", now, day);
+    const inRange = all.filter((t) => (from === undefined || t.occurredAt >= from) && (to === undefined || t.occurredAt < to));
+    let income = 0n;
+    let expense = 0n;
+    for (const t of inRange) {
+      const { bucket, magnitude } = classifyCashFlow(t);
+      if (bucket === "inflow") income += magnitude;
+      else if (bucket === "outflow") expense += magnitude;
+    }
+    const current = historyBuckets(historyPeriods({ periodStartDay: day, now }), all).buckets.at(-1);
+    expect(current?.inflow).toBe(income);
+    expect(current?.outflow).toBe(expense);
+    expect(current?.net).toBe(income - expense);
   });
 });

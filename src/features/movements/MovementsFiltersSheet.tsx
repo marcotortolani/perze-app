@@ -64,6 +64,11 @@ export interface MovementsFiltersSheetProps {
    * mentira: se toca "último mes" y no pasa nada.
    */
   dateOwnedByCalendar?: boolean;
+  /**
+   * Con día de cierre distinto de 1, "Este mes"/"Mes pasado" son un rango que cruza meses: la
+   * pantalla pasa el rango ya formateado ("25 nov – 24 dic") para mostrarlo en el chip (#117).
+   */
+  datePresetLabels?: Partial<Record<"this-month" | "last-month", string>>;
 }
 
 function toggle<T>(list: T[], value: T): T[] {
@@ -79,14 +84,14 @@ function toggle<T>(list: T[], value: T): T[] {
  * dibuja debajo de categorías, y solo si el household ya tiene alguna —
  * sin eso, la sección quedaría siempre vacía.
  */
-export function MovementsFiltersSheet({ open, onClose, filters, onChange, accounts, categories, tags, rules, resultCount, dateOwnedByCalendar = false }: MovementsFiltersSheetProps) {
+export function MovementsFiltersSheet({ open, onClose, filters, onChange, accounts, categories, tags, rules, resultCount, dateOwnedByCalendar = false, datePresetLabels }: MovementsFiltersSheetProps) {
   const t = useTranslations();
   const categoryLabel = useCategoryLabel();
 
   const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
     { id: "today", label: t("movements.filters.date.today") },
-    { id: "this-month", label: t("movements.filters.date.thisMonth") },
-    { id: "last-month", label: t("movements.filters.date.lastMonth") },
+    { id: "this-month", label: datePresetLabels?.["this-month"] ?? t("movements.filters.date.thisMonth") },
+    { id: "last-month", label: datePresetLabels?.["last-month"] ?? t("movements.filters.date.lastMonth") },
     { id: "last-7", label: t("movements.filters.date.last7") },
     { id: "last-30", label: t("movements.filters.date.last30") },
     { id: "all", label: t("movements.filters.date.all") },
