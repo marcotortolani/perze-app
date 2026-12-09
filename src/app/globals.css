@@ -456,6 +456,9 @@ html[data-backdrop-intensity="vivid"] {
   /* `--tabbar-height` sigue en 64px literal — `globals-tokens.test.ts` lo
      assertea como string contra § 4 del design system. */
   --tabbar-total-height: calc(var(--tabbar-height) + var(--safe-bottom));
+  /* #120 — lo que las barras mobile superpuestas ocupan encima de `<main>` (0 en desktop, donde van en el flujo). */
+  --chrome-top: calc(var(--safe-top) + 12px + var(--header-height));
+  --chrome-bottom: var(--tabbar-total-height);
 
   /*
    * Responsive — el diseño de origen es mobile-first (390px). Un solo corte
@@ -478,6 +481,14 @@ html[data-backdrop-intensity="vivid"] {
   --border-hairline: 1px;
 }
 
+/* #120 — en desktop las barras van en el flujo (sidebar + header en su lugar): nada que reservar. */
+@media (min-width: 1024px) {
+  :root {
+    --chrome-top: 0px;
+    --chrome-bottom: 0px;
+  }
+}
+
 /* ---- tokens/motion.css — springs, no easings ---- */
 :root {
   --spring-snappy: 500, 32, 0.7; /* chips, toggles, keypad */
@@ -494,6 +505,8 @@ html[data-backdrop-intensity="vivid"] {
   --ease-spring-default: cubic-bezier(0.24, 1.05, 0.32, 1);
   --ease-spring-soft: cubic-bezier(0.28, 0.9, 0.3, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Curva estándar (ease-in-out suave) para desplazamientos de chrome (#120): sin arranque brusco. */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 
   --press-scale: 0.96;
   --stagger-list: 24ms;
@@ -1045,34 +1058,33 @@ html[data-backdrop-intensity="vivid"] {
 }
 
 /*
- * Tab bar mobile que se oculta con el scroll (#112, `use-tabbar-scroll-hide.ts`).
- * El slot sigue EN EL FLUJO de `.app-shell-column`: al colapsar su alto,
- * `<main>` crece solo y todo lo que se apoya en su borde inferior (el botón
- * "Nueva factura", la barra de selección de /transactions, el despeje del FAB)
- * baja con la misma curva, sin tocar ninguna pantalla. Colapsa a `--safe-bottom`
- * y no a 0 para que ningún botón quede bajo el indicador de inicio de iOS.
- * El `<nav>` se desplaza con `transform` (el +18px cubre lo que el FAB sobresale)
- * y queda recortado por el `overflow: hidden` de `.app-shell`.
- * `--ease-out-expo` y no un spring: un overshoot en `height` haría temblar el
- * contenido. El bloqueo anti-oscilación del hook (duración + 80 ms) depende de
- * estas duraciones: si cambian acá, cambiar `ANIMATION_MS` en `tabbar-scroll.ts`.
- * Reducida: 120 ms. Mínima: sin movimiento, solo un fundido de 100 ms (§ 5.4).
+ * Barras mobile superpuestas que se ocultan con el scroll (#112, #115, #120,
+ * `use-tabbar-scroll-hide.ts`). Desde #120 NO colapsan su alto en el flujo: eso
+ * movía todo el contenido (y cambiaba el alto del scroller) al ocultarse. Ahora
+ * tienen alto fijo, margen negativo (ocupan 0 en el flex de `.app-shell-column`)
+ * y se dibujan ENCIMA de `<main>`; su sitio se reserva con `padding` fijo (en `<main>` o en el scroller de cada pantalla)
+ * (`--chrome-top` / `--chrome-bottom`). Ocultar = solo `transform`: el contenido
+ * no se mueve y se ve por detrás del indicador de inicio.
+ * Los slots tienen `pointer-events: none` (cubren el contenido en ambos estados);
+ * solo la barra y la franja de safe area los reciben.
+ * Curva `--ease-standard` y no `--ease-out-expo`: el arranque brusco de expo era
+ * la sensación de "violento". Completa 320 ms (`--duration-slow`, techo de
+ * CLAUDE.md); Reducida 120 ms; Mínima: fundido de 100 ms sin desplazamiento
+ * (§ 5.4). El bloqueo del hook depende de estas duraciones: si cambian acá,
+ * cambiar `ANIMATION_MS` en `tabbar-scroll.ts`.
+ * El `<nav>` oculto se traslada entero (incluida su safe area) + 18 px del FAB.
  */
 @utility tabbar-slot {
+  flex: none;
+  position: relative;
+  z-index: 10;
+  pointer-events: none;
   height: var(--tabbar-total-height);
-  transition: height var(--duration-base) var(--ease-out-expo);
-  &[data-tabbar="hidden"] {
-    height: var(--safe-bottom);
-  }
-  &[data-motion="reduced"] {
-    transition-duration: var(--duration-micro);
-  }
-  &[data-motion="minimal"] {
-    transition: none;
-  }
+  margin-top: calc(-1 * var(--tabbar-total-height));
 }
 @utility tabbar-slot-inner {
-  transition: transform var(--duration-base) var(--ease-out-expo);
+  pointer-events: auto;
+  transition: transform var(--duration-slow) var(--ease-standard);
   [data-tabbar="hidden"] > & {
     transform: translateY(calc(100% + 18px));
   }
@@ -1091,59 +1103,72 @@ html[data-backdrop-intensity="vivid"] {
 }
 
 /*
- * Header mobile que se oculta junto con el tab bar (#115, mismo estado del hook de #112).
- * Misma técnica que `.tabbar-slot`: el slot sigue EN EL FLUJO y colapsa su alto
- * (`<main>` crece solo, sin medir nada ni mover pantallas) y el contenido se
- * desplaza con `transform`; el bloqueo anti-oscilación del hook, que ya cuenta
- * el alto de ambas barras, cubre el cambio de alto del scroller.
- * Estructura: slot (fondo sólido `--page`) > `.header-slot-safe` (spacer de
- * `--safe-top`, nunca colapsa: tapa lo que pasa bajo la hora/el notch) +
- * `.header-slot-clip` (recorta) > `.header-slot-inner` (12 px de aire + header).
- * Oculto: el slot queda en `--safe-top` y el clip en 0.
- * ≥ 1024 px: el shell conserva su padding-top de siempre y el slot es solo el header.
- * Duraciones: las mismas que `.tabbar-slot` (ver `ANIMATION_MS` en `tabbar-scroll.ts`).
+ * Lo que se apoya al pie de una pantalla con scroller propio (el botón "Nueva
+ * factura" de #111, la barra de selección de /transactions). El scroller llega
+ * hasta el borde por detrás de las barras; este bloque queda en el flujo, al pie,
+ * y se sube `--chrome-bottom` para apoyarse sobre el tab bar. Al ocultarse la barra
+ * baja hasta `--safe-bottom` (sobre el indicador de inicio). Fondo sólido y por
+ * encima del scroller, que pasa por detrás. `data-chrome` / `data-motion` los pone
+ * el shell en `.app-shell-column`. Desktop: `--chrome-bottom` vale 0.
+ * Necesita `position` (sticky o absolute) puesta por quien lo usa.
  */
-@utility header-slot {
-  display: flex;
-  flex-direction: column;
-  flex: none;
+@utility chrome-follow-bottom {
+  z-index: 1;
   background: var(--page);
-  height: calc(var(--safe-top) + 12px + var(--header-height));
-  transition: height var(--duration-base) var(--ease-out-expo);
-  &[data-header="hidden"] {
-    height: var(--safe-top);
+  transform: translateY(calc(-1 * var(--chrome-bottom)));
+  transition: transform var(--duration-slow) var(--ease-standard);
+  [data-chrome="hidden"] & {
+    transform: translateY(calc(-1 * var(--safe-bottom)));
   }
-  &[data-motion="reduced"] {
+  [data-motion="reduced"] & {
     transition-duration: var(--duration-micro);
   }
-  &[data-motion="minimal"] {
+  [data-motion="minimal"] & {
     transition: none;
   }
+}
+
+/*
+ * Header mobile que se oculta junto con el tab bar (#115; superpuesto desde #120).
+ * Slot de alto fijo (`--chrome-top`) y margen negativo, encima de `<main>`:
+ * `.header-slot-safe` (franja de `--safe-top` con fondo sólido `--page`: tapa lo que
+ * pase bajo la hora/el notch, decisión #115, nunca se mueve) + `.header-slot-inner`
+ * (12 px de aire + header, también sólido). Oculto, el inner se traslada hacia arriba
+ * por detrás de la franja y fuera de pantalla.
+ * ≥ 1024 px: el shell conserva su padding-top de siempre y el slot es solo el header,
+ * en el flujo y sin superposición.
+ */
+@utility header-slot {
+  flex: none;
+  position: relative;
+  z-index: 10;
+  pointer-events: none;
+  height: var(--chrome-top);
+  margin-bottom: calc(-1 * var(--chrome-top));
   @media (min-width: 1024px) {
+    position: static;
+    z-index: auto;
+    pointer-events: auto;
     height: var(--header-height);
-    background: transparent;
   }
 }
 @utility header-slot-safe {
-  flex: none;
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
   height: var(--safe-top);
+  background: var(--page);
   @media (min-width: 1024px) {
     display: none;
   }
 }
-@utility header-slot-clip {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  @media (min-width: 1024px) {
-    overflow: visible;
-  }
-}
 @utility header-slot-inner {
+  pointer-events: auto;
+  background: var(--page);
   padding-top: 12px;
-  transition: transform var(--duration-base) var(--ease-out-expo);
+  transition: transform var(--duration-slow) var(--ease-standard);
   [data-header="hidden"] & {
-    transform: translateY(-100%);
+    transform: translateY(calc(-100% - var(--safe-top)));
   }
   [data-motion="reduced"] & {
     transition-duration: var(--duration-micro);
@@ -1157,6 +1182,7 @@ html[data-backdrop-intensity="vivid"] {
     pointer-events: none;
   }
   @media (min-width: 1024px) {
+    background: transparent;
     padding-top: 0;
   }
 }

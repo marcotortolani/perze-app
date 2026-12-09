@@ -469,6 +469,9 @@
    },
    "kindAll": "All",
    "tags": "Tags",
+   "noSubcategories": "No subcategories",
+   "groupAll": "{name} · all",
+   "allOfGroup": "All",
    "recurring": "Recurring"
   },
   "editFlow": {

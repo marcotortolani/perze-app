@@ -18,6 +18,52 @@ Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Las patas, los a
 - Detalle: el héroe es "Tu parte · ingreso"; el desglose conserva total cobrado, socio e impuesto (se quitó la línea de parte propia, que duplicaba el héroe).
 - Test: la suma de las filas "own" de un día = `dayNetSummary` del día.
 
+## [0.58.39] — 2026-12-09
+
+### Header: el selector Personal/Compartido/Todo se oculta si no separa nada (#121)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Regla:** `scopeSwitchDiscriminates` (`match-scope.ts`): 2+ miembros y al menos una cuenta `private` (`custom` cae en "Compartido", así que no separa nada). Los movimientos se filtran por la visibilidad de su cuenta (`useScopedTransactions`), así que mirar las cuentas alcanza: sin consulta nueva a Dexie ni remota. Mientras cargan miembros o cuentas, oculto (como antes).
+- **Reset:** `scopeToResetWhenHidden` devuelve `all` si el switch queda oculto con un scope guardado `personal`/`household` (si no, filtraría sin control visible). No pisa el scope mientras carga. `app-shell.tsx` lo aplica en un efecto.
+- **Reactivo:** crear una cuenta privada cambia `accounts` (TanStack) y el selector aparece.
+- **Tests:** `match-scope.test.ts` (regla y reset).
+
+## [0.58.38] — 2026-12-09
+
+### Barras mobile superpuestas, animación suave y sin reaparición al final (#120)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Desktop (≥ 1024 px) no cambia.
+
+- **Causa:** los slots del tab bar y del header colapsaban su alto EN EL FLUJO: todo el contenido saltaba ~64 px + safe area arriba y abajo en 240 ms `ease-out-expo` (animación "violenta"), se ocultaban tras 12 px y el slot oculto dejaba una franja sólida de `--safe-bottom`. La regla "al final reaparecen" existía solo para la oscilación que provocaba ese cambio de alto del scroller.
+- **Barras superpuestas (`globals.css`, `app-shell.tsx`):** `.tabbar-slot` y `.header-slot` tienen alto fijo, margen negativo y `pointer-events: none`; `<main>` reserva el sitio con `--chrome-top`/`--chrome-bottom` (tokens nuevos, 0 en desktop). Ocultar es solo `transform`: el tab bar sale entero con su safe area (sin franja) y el header sube por detrás de la franja `--page` de safe-top (#115). Se quitó `.header-slot-clip`.
+- **Reserva en el scroller, no en `<main>`:** en pantallas con scroller propio (home, Más, Ajustes, Categorías, Usuarios admin, Cuentas, Movimientos, Facturas) `<main>` no reserva nada: el scroller suma `--chrome-top`/`--chrome-bottom` a su padding y la lista pasa por detrás de ambas barras (sin franjas vacías). Sin scroller propio, `<main>` lleva `pt`/`pb`. La barra de selección de /transactions y "Nueva factura" (`.chrome-follow-bottom`) son bloques sólidos al pie que se suben `--chrome-bottom` y bajan a `--safe-bottom` al ocultarse. En mobile los bloques que en desktop van fijos arriba de la lista (totales de Cuentas, banner y filtros de Movimientos, banner y buscador de Facturas) pasan a ser el primer contenido DENTRO del scroller (desktop sin cambios); la franja de totales de Movimientos solo es sticky en desktop (en mobile scrollea con la lista). En Facturas el scroller llega al borde y "Nueva factura" va absoluto al pie. Wrapped (`fixed inset-0`) sube a `z-index: 20` para quedar sobre las barras (z 10). Tokens documentados en `02-design-system.md` § 5.1.
+- **Animación:** 320 ms (`--duration-slow`) con `--ease-standard` (token nuevo, `cubic-bezier(0.4, 0, 0.2, 1)`); Reducida 120 ms; Mínima, fundido de 100 ms. `ANIMATION_MS` pasa a 320/120/100.
+- **`tabbar-scroll.ts`:** `HIDE_AFTER_PX` 12 → 48, `SHOW_AFTER_PX` 8 → 24. Se eliminan la regla `atEnd`, `END_EPSILON_PX` y el "no ocultar cerca del final"; bajar hasta el final deja las barras ocultas. Se conservan zona superior, contenido corto, foco en input, cambio de ruta y recorte del rebote de iOS. El bloqueo tras un cambio queda en la duración de la animación (sin `LOCK_MARGIN_MS`: ya no hay ajuste de layout que esperar).
+- **Contenido corto:** el umbral baja de 2× a 1× el alto de las barras (ocultar ya no cambia el alto del scroller; con 2× la lista demo de Movimientos quedaba "corta" y nunca ocultaba). **Scroll al final en pantallas sin scroller propio:** `<main>` es flex en columna y su wrapper crece (`flex: 1 0 auto`) en vez de `height: 100%`: con alto fijo, el contenido que desbordaba no sumaba el padding inferior y el final quedaba bajo el tab bar (rompía `navigation-replace.spec.ts:98`, botón Guardar de `/goals/new`).
+- **Tests:** unitarios de la lógica y del hook actualizados a los nuevos umbrales; e2e (`tabbar-scroll.spec.ts`, no corrido): layout idéntico al ocultar/mostrar y "bajar hasta el final la deja oculta". Docs: `02-design-system.md` § 8.
+
+## [0.58.37] — 2026-12-09
+
+### Movimientos: el sheet de Filtros agrupa categorías por padre y cuentas por moneda (#119)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Categorías:** una sección por padre (subtítulo `t-caption` + chip "Todas" + sus hijas). "Todas" agrega al filtro el id del padre y los de las hijas: `matchesNonDateFilters` compara `categoryId` exacto (no incluye descendientes) y no se tocó. Raíces sin hijas y huérfanas van al final en "Sin subcategorías".
+- **Cuentas:** una sección por moneda (base del hogar primero, luego por cantidad de cuentas). Prop nueva opcional `baseCurrency` en `MovementsFiltersSheet`.
+- Con una sola moneda o sin jerarquía no hay subtítulos. Grupos con `role="group"` + `aria-labelledby`.
+- **Lógica pura:** `group-filter-options.ts` con tests unitarios. i18n es/en/pt (`noSubcategories`, `allOfGroup`).
+
+## [0.58.36] — 2026-12-09
+
+### Historial de Movimientos: colores del balance y valor al tocar una barra (#118)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Colores:** en la vista Balance los montos de la lista de períodos toman el matiz de su barra (aqua si es positivo, naranja si es negativo), siempre con signo; cero queda neutro. Egresos siguen neutros e Ingresos en aqua de polaridad. Los tokens de barra (`--diverge-*-2`) dan ~3,8:1 como texto en claro, así que el texto usa `--diverge-*-3` en claro y `--diverge-*-1` en oscuro (6,5:1 y 8,3:1; también AA sobre la fila seleccionada). Nuevo `HistoryRowValue`.
+- **Tooltip:** `BarChart` y `DivergingBar` suman la prop opt-in `tooltip` (más `tooltipLabel` y, en `DivergingBar`, `display` por dato). Hover con mouse, tap en táctil (offset vertical de 48 px), foco por teclado con `aria-label` por barra, Escape o tap afuera cierra; la caja se acota al área del gráfico, sin recorte en la última barra. Lógica compartida en `charts/bar-tooltip.tsx` (interno, no se exporta desde `index.ts`). Los demás consumidores no cambian.
+- **Tests:** color por signo y sin tokens del home; tooltip abre/cierra (hover, tap, foco, Escape, tap afuera) y `clampTooltipLeft`.
+
 ## [0.58.35] — 2026-12-09
 
 ### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
