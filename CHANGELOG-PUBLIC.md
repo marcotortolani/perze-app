@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.45 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En los filtros de Movimientos, cada categoría principal y cada moneda de tus cuentas se despliega ahí mismo: tocás el nombre, ves sus subcategorías o cuentas con "Todas" arriba, y podés tener varios grupos abiertos a la vez.
+
 ## 0.58.43 — 9 de diciembre de 2026
 
 ### Arreglado

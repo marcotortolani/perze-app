@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.45] — 2026-12-09
+
+### Filtros de movimientos: desplegables inline por grupo (#128)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Los params de la URL y el filtrado no cambian.
+
+- **`FilterAccordion`** (feature-local, reemplaza a `FilterPickerRow` de #124): dentro del sheet de Filtros, un encabezado-botón (`aria-expanded`/`aria-controls`, 56 px, chevron que rota) por padre con hijas y por moneda con 2+ cuentas. Despliega "Todas" (`toggleAll`) y las filas con `SelectableRow`. Varios grupos abiertos a la vez; padres sin hijas y cuentas sueltas son filas simples.
+- **Resumen por grupo:** "Todas", "N seleccionadas" o nada. Strings `movements.filters.summary.selectedCount` en es/en/pt.
+- **Motion:** altura + opacidad con `motion`, 240 ms `--ease-standard` (Reducida 120 ms; Mínima solo fundido de 100 ms, sin transform ni rotación).
+- `filter-summary.ts` y sus tests quedan, sin caller en la UI (el resumen ahora es por grupo).
+- e2e: los casos de #124/#126 de `transactions-history.spec.ts` pasan al patrón nuevo (Cuentas por moneda; Supermercado → "Todas").
+
 ## [0.58.44] — 2026-12-09
 
 ### Modo demo: trae subcategorías (#126)
