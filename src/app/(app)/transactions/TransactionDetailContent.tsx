@@ -283,7 +283,13 @@ export function TransactionDetailContent({ id }: { id: string }) {
             dicen qué precio pagaste en el mercado donde compraste — y sin
             ellos no hay forma de auditar si la tasa aplicada fue la
             correcta. */}
-        <TransactionHeroAmount transaction={transaction} polarity={polarity} />
+        {/* #113 — en un cobro de factura el héroe es el TOTAL que entró en la cuenta (igual que la fila de la lista);
+            la parte propia queda en el desglose. Las patas sueltas y el resto de los movimientos no cambian. */}
+        {breakdown ? (
+          <Amount value={money(breakdown.total, breakdown.currencyCode)} size="hero-xl" fit fitFloor={0.4} polarity="positive" mutedDecimals />
+        ) : (
+          <TransactionHeroAmount transaction={transaction} polarity={polarity} />
+        )}
         {/* El valor en tu moneda base. NO es un cambio que hiciste: nadie
             convirtió esta plata. Es cuánto representaba este movimiento en la
             moneda con la que mirás todos tus números, calculado con la
@@ -292,7 +298,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
             hoy. Por eso la tasa se muestra acá, chiquita y sin nombrarla
             "tipo de cambio usado": ese título queda para la conversión real,
             la que sí movió plata entre dos monedas. */}
-        {transaction.amountBase !== null && transaction.currencyCode !== household.baseCurrency ? (
+        {!breakdown && transaction.amountBase !== null && transaction.currencyCode !== household.baseCurrency ? (
           <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 2, alignItems: "center" }}>
             <Amount value={money(transaction.kind === "expense" ? -transaction.amountBase : transaction.amountBase, household.baseCurrency)} size="body" polarity={polarity} tabular />
             {transaction.fxRate !== null ? (
@@ -302,7 +308,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
             ) : null}
           </div>
         ) : null}
-        {transaction.kind === "transfer" || transaction.kind === "adjustment" || transaction.kind === "investing" ? (
+        {!breakdown && (transaction.kind === "transfer" || transaction.kind === "adjustment" || transaction.kind === "investing") ? (
           <div style={{ marginTop: 8 }}>
             <StatusBadge status="neutral">{t("transactions.detail.notIncludedInTotal")}</StatusBadge>
           </div>
