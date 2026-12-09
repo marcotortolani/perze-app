@@ -103,4 +103,16 @@ test.describe("historial de movimientos (#116)", () => {
     await page.getByRole("button", { name: "Quitar período aplicado" }).click();
     await expect(page).not.toHaveURL(/from=/);
   });
+
+  test("con día de cierre 25, los chips de período del sheet de filtros muestran el rango (#117)", async ({ page }) => {
+    await page.goto("/more/settings");
+    await page.getByRole("button", { name: /Día de cierre/ }).click();
+    await page.getByRole("button", { name: "Día 25" }).click();
+
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    // "Este mes" pasa a ser el rango del período del hogar ("25 nov – 24 dic"); los chips de rango llevan "–".
+    await expect(page.getByRole("button", { name: "Este mes", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^\d{1,2} \S+ – \d{1,2} \S+$/ })).toHaveCount(2);
+  });
 });

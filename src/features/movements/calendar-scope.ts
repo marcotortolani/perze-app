@@ -279,17 +279,23 @@ export function heatMixPercent(total: bigint, maxTotal: number): number {
  * calendario: son dos formas de producir el MISMO tipo de límite, y tenerlas
  * en archivos distintos es cómo se desincronizan.
  */
-export function periodStartFor(preset: DatePreset, now: Date): { from?: string; to?: string } {
+export function periodStartFor(preset: DatePreset, now: Date, periodStartDay = 1): { from?: string; to?: string } {
   const y = now.getFullYear();
   const m = now.getMonth();
   const d = now.getDate();
   switch (preset) {
     case "today":
       return { from: localMidnightIso(y, m, d), to: localMidnightIso(y, m, d + 1) };
+    // "Este mes" / "Mes pasado" siguen el período del hogar (día de cierre, #117), no el mes calendario:
+    // misma `periodBoundsAt` que el Historial, así el resumen coincide con su fila en curso.
+    // Con día 1 los límites son los del mes calendario de siempre. "Este mes" queda abierto
+    // (sin `to`) como antes: no oculta movimientos con fecha futura.
     case "this-month":
-      return { from: localMidnightIso(y, m, 1) };
-    case "last-month":
-      return { from: localMidnightIso(y, m - 1, 1), to: localMidnightIso(y, m, 1) };
+      return { from: periodBoundsAt(periodStartDay, now, 0).start.toISOString() };
+    case "last-month": {
+      const { start, end } = periodBoundsAt(periodStartDay, now, -1);
+      return { from: start.toISOString(), to: end.toISOString() };
+    }
     case "last-7":
       return { from: localMidnightIso(y, m, d - 6) };
     case "last-30":

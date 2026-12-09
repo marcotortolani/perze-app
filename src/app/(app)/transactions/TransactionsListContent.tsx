@@ -34,6 +34,8 @@ import { dayKeyOf, noonUtc, periodStartFor } from "@/features/movements/calendar
 import { matchesNonDateFilters } from "@/features/movements/filter-predicate";
 import { formatDateMedium } from "@/i18n/formatting";
 import { periodLabel } from "./history-labels";
+import { periodBoundsAt } from "@/lib/analytics/history";
+import { todayIso } from "@/lib/dates/today";
 import { useCalendarView, useHistoryView } from "./use-calendar-view";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
@@ -138,8 +140,11 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // `.filter()` en JS sobre el total.
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
-  const now = new Date();
-  const { from, to } = fromParam ? { from: fromParam, to: toParam ?? undefined } : periodStartFor(filters.datePreset, now);
+  // Mismo "hoy" y mismo día de cierre que el Historial (#117): el resumen sin período elegido
+  // tiene que coincidir con la fila en curso. `todayIso()` y mediodía local, no `new Date()` (D10).
+  const periodStartDay = household?.periodStartDay || 1;
+  const now = new Date(`${todayIso()}T12:00:00`);
+  const { from, to } = fromParam ? { from: fromParam, to: toParam ?? undefined } : periodStartFor(filters.datePreset, now, periodStartDay);
   // `exactOptionalPropertyTypes`: `{ from, to }` a secas asignaría
   // `undefined` explícito a una clave opcional, que el compilador rechaza
   // aunque el VALOR sea válido — se arma condicionalmente en vez de pasar
@@ -494,6 +499,14 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // elegido (`from`/`to` le ganan al preset): sin período elegido rige el preset, así que el
   // sheet tiene que mostrarlo y contarlo — y con período elegido, mostrarlo sería ofrecer
   // chips que no hacen nada (#116).
+  // Con cierre ≠ 1 los chips "Este mes"/"Mes pasado" muestran el rango ("25 nov – 24 dic"), como el Historial.
+  const datePresetLabels =
+    periodStartDay === 1
+      ? undefined
+      : {
+          "this-month": periodLabel(locale, periodBoundsAt(periodStartDay, now, 0), periodStartDay),
+          "last-month": periodLabel(locale, periodBoundsAt(periodStartDay, now, -1), periodStartDay),
+        };
   const dateOwnedByView = calendarOpen || (historyOpen && fromParam !== null);
   const activeFilterCount = countActiveFilters(filters, dateOwnedByView);
 
@@ -930,6 +943,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         rules={rules}
         resultCount={filtered.length}
         dateOwnedByCalendar={dateOwnedByView}
+        {...(datePresetLabels && { datePresetLabels })}
       />
     </div>
   );

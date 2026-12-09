@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.35] — 2026-12-09
+
+### Movimientos: resumen y presets "Este mes"/"Mes pasado" siguen el período del hogar (#117)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Causa:** `periodStartFor` (`calendar-scope.ts`) armaba "este mes"/"mes pasado" con el mes calendario, sin conocer `households.period_start_day`; con cierre 25 el strip Ingresos/Egresos/Balance no coincidía con la fila en curso del Historial (#116).
+- **`periodStartFor(preset, now, periodStartDay = 1)`:** `this-month` y `last-month` usan `periodBoundsAt` (mismo helper y clamp 29-31 que el Historial). Con cierre 1 da lo de siempre; `this-month` sigue abierto (sin `to`).
+- **`TransactionsListContent`:** `now` pasa a `todayIso()` + mediodía local (igual que el panel de Historial) y se pasa `periodStartDay`. Con cierre ≠ 1 los chips del sheet muestran el rango (`periodLabel`, prop nueva `datePresetLabels` de `MovementsFiltersSheet`). Calendario y Análisis no se tocan.
+- **Tests:** bordes de `periodStartFor` (cierre 1/25/28/31 en febrero, cambio de año, antes/después/el día de cierre) y paridad strip vs. fila en curso de `historyBuckets`. e2e en `transactions-history.spec.ts` (no corrido).
+
 ## [0.58.34] — 2026-12-09
 
 ### Historial de Movimientos: respeta los filtros y deja elegir la vista (#116)

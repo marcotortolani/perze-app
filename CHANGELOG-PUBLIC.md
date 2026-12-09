@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.35 — 9 de diciembre de 2026
+
+### Arreglado
+
+- En Movimientos, el resumen de Ingresos, Egresos y Balance y los filtros "Este mes" y "Mes pasado" ahora usan tu período (según tu día de cierre) en vez del mes calendario. Con día de cierre distinto de 1, los filtros muestran el rango, por ejemplo "25 nov – 24 dic", y el resumen coincide con el período en curso del Historial.
+
 ## 0.58.34 — 9 de diciembre de 2026
 
 ### Mejorado
