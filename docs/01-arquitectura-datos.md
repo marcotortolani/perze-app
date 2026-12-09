@@ -957,7 +957,7 @@ Las que no entran en las dos listas de § 2. La regla: **raíz** lleva `househol
 - **Toda función es `SECURITY DEFINER` + `SET search_path = ''`** con los objetos calificados por esquema.
 - `auth.uid()` siempre envuelto en `(SELECT auth.uid())`: el planner lo evalúa una vez en vez de por fila.
 - El rol `viewer` no escribe nada, nunca.
-- La `service_role` key **solo** en Edge Functions y cron. Jamás en el bundle del cliente.
+- La secret key (`sb_secret_…`, antes `service_role`) **solo** en Edge Functions y cron. Jamás en el bundle del cliente.
 - Cada política nace con su test. Sin test de RLS, la migración no se mergea.
 - **Toda FK usada por una política lleva índice.** Sin él, la política escanea la tabla entera en cada consulta. El documento declaraba cinco índices y los cinco eran de `transactions`; los que faltan como mínimo:
 
