@@ -11,7 +11,8 @@ export default defineConfig({
     // problemas de interop ESM/CJS con paquetes recientes).
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
+    // #093 — la parte pura del helper de auth de las Edge Functions (sin Deno).
+    include: ["src/**/*.test.{ts,tsx}", "supabase/functions/_shared/**/*.test.ts"],
   },
   resolve: {
     alias: {
