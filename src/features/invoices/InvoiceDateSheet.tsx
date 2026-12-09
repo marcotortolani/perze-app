@@ -29,7 +29,6 @@ const ARROW_CLASS = "flex min-h-11 min-w-11 items-center justify-center border-0
  * con día calendario (YYYY-MM-DD): la factura guarda una fecha, no un instante.
  */
 // Mismo tope que `CollectSheet`/`CategorySheet`: sin él la hoja ocupa el 90% del ancho en desktop.
-const SHEET_STYLE = { maxWidth: "var(--content-max-width)" } as const;
 
 export function InvoiceDateSheet({ open, onClose, value, onSelect, startInCalendar = false, style }: InvoiceDateSheetProps) {
   const t = useTranslations();
@@ -64,7 +63,7 @@ export function InvoiceDateSheet({ open, onClose, value, onSelect, startInCalend
   };
 
   return (
-    <Sheet open={open} title={calendar ? t("invoicing.form.rows.otherDateTitle") : t("invoicing.form.rows.dateSheetTitle")} onClose={close} height={calendar ? 520 : "auto"} style={{ ...SHEET_STYLE, ...style }}>
+    <Sheet open={open} title={calendar ? t("invoicing.form.rows.otherDateTitle") : t("invoicing.form.rows.dateSheetTitle")} onClose={close} height={calendar ? 520 : "auto"} style={style}>
       {calendar ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">

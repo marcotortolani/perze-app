@@ -343,6 +343,7 @@ Cualquier otra cosa por encima de 320 ms es un bug de diseño.
 | **Entrada de lista** | Stagger de 24 ms, `y: 12 → 0`, `opacity: 0 → 1`. Solo los primeros 8 items. |
 | **Lista → detalle** | Shared element con `layoutId` (Motion) o `<ViewTransition>` de React 19.2. El monto y el ícono son los elementos compartidos. |
 | **Bottom sheet** | Vaul con drag-to-dismiss, descarte a 500 px/s, `spring.soft`, backdrop de 0 → 60% de opacidad (oscurecer, no blurear). |
+| **Sheet en desktop** | Desde `lg` (1024 px) el sheet es un diálogo centrado: ancho 100 % con tope de 560 px, radio `--radius-sheet` en las cuatro esquinas, alto máx. 85 dvh, sin agarradera. Entra con fundido + escala de 0.96 → 1 en 240 ms (la misma de la variant `dialog`; 0 ms con intensidad "mínima"). Un sheet a todo el ancho de un monitor estira inputs, filas y keypad: la auditoría de overlays desktop midió 31 de 42 así. Mobile sigue siendo bottom sheet. |
 | **Keypad** | Dígitos entran desde abajo, stagger 12 ms. Al tocar, el dígito nuevo entra desde abajo del display y los anteriores se desplazan a la izquierda. |
 | **Guardar transacción** | Botón se contrae a círculo (240 ms) → check dibujado con `pathLength` (200 ms) → la card vuela a la lista → toast con Deshacer. Total ≤ 700 ms, interactivo desde el primer frame. |
 | **Anillos de progreso** | `pathLength` 0 → valor con `spring.soft`, delay de 100 ms. |

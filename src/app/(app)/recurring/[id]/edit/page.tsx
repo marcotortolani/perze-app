@@ -463,13 +463,6 @@ export default function EditRecurringRulePage({
         open={sheet === 'amount'}
         title={t('recurringPage.amountEditsFutureOnly')}
         onClose={() => setSheet('none')}
-        // `--content-max-width` (560px) — mismo techo que `ScreenShell` usa
-        // para capar `/add`. Va en el `Sheet` entero (el panel, no solo su
-        // contenido): `Overlay` deja el panel en 90% del ancho en desktop
-        // por default, y capar solo el contenido de adentro dejaba el
-        // panel oscuro de fondo igual de ancho, con el teclado angosto
-        // flotando sin centrar de verdad dentro de él.
-        style={{ maxWidth: 'var(--content-max-width)' }}
       >
         <div className="flex w-full flex-col gap-4">
           <div className="text-center font-mono text-[28px]">

@@ -43,7 +43,6 @@ export interface PayLiabilitySheetProps {
 }
 
 /** En desktop un Sheet se estira al 90% del viewport: se acota al ancho de contenido, como `CategorySheet`. */
-const SHEET_STYLE = { maxWidth: "var(--content-max-width)" } as const;
 
 type Step = "main" | "amount" | "source" | "rate" | "date";
 
@@ -147,7 +146,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
 
   if (sources.length === 0) {
     return (
-      <Sheet open title={t("invoicing.pay.pickSource")} onClose={onClose} height={280} style={SHEET_STYLE}>
+      <Sheet open title={t("invoicing.pay.pickSource")} onClose={onClose} height={280}>
         <EmptyState
           message={t("invoicing.pay.noSource")}
           actionLabel={t("invoicing.pay.createAccount")}
@@ -166,7 +165,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
 
   if (step === "source") {
     return (
-      <Sheet open title={t("invoicing.pay.pickSource")} onClose={() => setStep("main")} height={560} style={SHEET_STYLE}>
+      <Sheet open title={t("invoicing.pay.pickSource")} onClose={() => setStep("main")} height={560}>
         <div className="flex flex-col">
           {sources.map((a) => (
             <AccountRowUi
@@ -196,7 +195,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
   if (step === "amount") {
     const remaining = owed > amount ? owed - amount : 0n;
     return (
-      <Sheet open title={t("invoicing.pay.amountTitle")} onClose={() => setStep("main")} style={SHEET_STYLE}>
+      <Sheet open title={t("invoicing.pay.amountTitle")} onClose={() => setStep("main")}>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col items-center gap-1 text-center">
             <Amount value={money(amount, currency)} size="hero-xl" showSign={false} polarity="neutral" fit />
@@ -213,7 +212,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
 
   if (step === "rate") {
     return (
-      <Sheet open title={t("invoicing.pay.rateTitle")} onClose={leaveRate} style={SHEET_STYLE}>
+      <Sheet open title={t("invoicing.pay.rateTitle")} onClose={leaveRate}>
         <div className="flex flex-col gap-4">
           <div className="t-hero-xl text-center break-all text-text-primary">{rateDigits || "0"}</div>
           <Keypad operators={false} announceValue={rateDigits || "0"} onKey={(key) => setRateDigits((s) => appendKeypadRateDigit(s, key, decimalSeparator))} onClear={() => setRateDigits("")} />
@@ -224,7 +223,7 @@ export function PayLiabilitySheet({ liabilityAccount, label, sources, defaultSou
   }
 
   return (
-    <Sheet open title={t("invoicing.pay.title", { name: label })} onClose={onClose} style={SHEET_STYLE}>
+    <Sheet open title={t("invoicing.pay.title", { name: label })} onClose={onClose}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-start gap-1">
           <span className="t-label text-text-muted">{t("invoicing.pay.amount")}</span>
