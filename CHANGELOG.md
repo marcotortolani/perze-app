@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.39] — 2026-12-09
+
+### Header: el selector Personal/Compartido/Todo se oculta si no separa nada (#121)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Regla:** `scopeSwitchDiscriminates` (`match-scope.ts`): 2+ miembros y al menos una cuenta `private` (`custom` cae en "Compartido", así que no separa nada). Los movimientos se filtran por la visibilidad de su cuenta (`useScopedTransactions`), así que mirar las cuentas alcanza: sin consulta nueva a Dexie ni remota. Mientras cargan miembros o cuentas, oculto (como antes).
+- **Reset:** `scopeToResetWhenHidden` devuelve `all` si el switch queda oculto con un scope guardado `personal`/`household` (si no, filtraría sin control visible). No pisa el scope mientras carga. `app-shell.tsx` lo aplica en un efecto.
+- **Reactivo:** crear una cuenta privada cambia `accounts` (TanStack) y el selector aparece.
+- **Tests:** `match-scope.test.ts` (regla y reset).
+
 ## [0.58.38] — 2026-12-09
 
 ### Barras mobile superpuestas, animación suave y sin reaparición al final (#120)

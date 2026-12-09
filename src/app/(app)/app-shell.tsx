@@ -17,6 +17,7 @@ import {
 import { countUnsyncedChanges, signOut } from "@/lib/auth/sign-out";
 import { useNavStore } from "@/stores/nav-store";
 import { useScopeStore } from "@/stores/scope-store";
+import { scopeSwitchDiscriminates, scopeToResetWhenHidden } from "@/lib/scope/match-scope";
 import { usePendingMutations } from "@/lib/offline";
 import { usePullIndicator } from "@/lib/offline/use-pull-indicator";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -179,8 +180,21 @@ export function AppShell({
   // `/recurring`, `/more`, cualquier cuarto slot) con 2+ miembros, sin que
   // ninguna de esas leyera `scope` — aparecía, prometía filtrar, y no
   // hacía nada. Coincide con `SCOPE_AWARE_ROUTES` de abajo.
-  const showScope =
-    SCOPE_AWARE_ROUTES.has(pathname) && (householdMembers?.length ?? 0) > 1;
+  // #121 — además, solo si hay algo no-household que separar (ver
+  // `scopeSwitchDiscriminates`); en un hogar 100% compartido sobra.
+  const scopeDiscriminates = scopeSwitchDiscriminates(
+    householdMembers?.length ?? 0,
+    accounts?.map((a) => a.visibility),
+  );
+  const showScope = SCOPE_AWARE_ROUTES.has(pathname) && scopeDiscriminates;
+  // Oculto el switch → el scope guardado no puede seguir filtrando a ciegas.
+  // Solo se resetea con miembros y cuentas ya cargados (sin pisarlo por un
+  // dato parcial). Reactivo: crear una cuenta privada actualiza `accounts`.
+  const scopeSettled = householdMembers !== undefined && accounts !== undefined;
+  useEffect(() => {
+    const next = scopeToResetWhenHidden(scope, scopeSettled, scopeDiscriminates);
+    if (next) setScope(next);
+  }, [scope, scopeSettled, scopeDiscriminates, setScope]);
   const budgetAlerts = useBudgetAlerts();
   const pendingAccessRequests = usePendingAccessRequestsCount();
   const [searchOpen, setSearchOpen] = useState(false);
