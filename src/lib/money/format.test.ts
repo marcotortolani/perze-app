@@ -35,7 +35,52 @@ describe("formatAmountCompact", () => {
   });
 
   it("millones", () => {
-    expect(formatAmountCompact(money(1_250_000_00n, "UYU"), { showSign: false })).toBe("$U 1,2 M");
+    expect(formatAmountCompact(money(1_250_000_00n, "UYU"), { showSign: false })).toBe("$U 1,3 M");
+  });
+
+  const c = (amount: bigint, currency = "UYU") =>
+    formatAmountCompact(money(amount, currency), { showSign: false });
+
+  it("redondea half-up en vez de truncar", () => {
+    expect(c(9_768_00n)).toBe("$U 9,8 K");
+    expect(c(9_749_00n)).toBe("$U 9,7 K");
+    expect(c(9_750_00n)).toBe("$U 9,8 K");
+    expect(c(9_999_00n)).toBe("$U 10,0 K");
+  });
+
+  it("los centavos cuentan en el redondeo", () => {
+    expect(c(9_749_99n)).toBe("$U 9,7 K");
+    expect(c(9_750_00n - 1n)).toBe("$U 9,7 K");
+  });
+
+  it("sube de sufijo cuando el redondeo llega al umbral siguiente", () => {
+    expect(c(999_949_00n)).toBe("$U 999,9 K");
+    expect(c(999_950_00n)).toBe("$U 1,0 M");
+    expect(c(999_949_999_00n)).toBe("$U 999,9 M");
+    expect(c(999_950_000_00n)).toBe("$U 1,0 MM");
+  });
+
+  it("por debajo de 1.000 no cambia", () => {
+    expect(c(999_99n)).toBe("$U 999,99");
+  });
+
+  it("negativos simétricos", () => {
+    expect(formatAmountCompact(money(-9_750_00n, "UYU"))).toBe("−$U 9,8 K");
+    expect(formatAmountCompact(money(-9_749_99n, "UYU"))).toBe("−$U 9,7 K");
+    expect(formatAmountCompact(money(-999_950_00n, "UYU"))).toBe("−$U 1,0 M");
+  });
+
+  it("moneda sin decimales (CLP)", () => {
+    expect(c(9_750n, "CLP")).toBe("CLP$ 9,8 K");
+    expect(c(9_749n, "CLP")).toBe("CLP$ 9,7 K");
+    expect(c(999_950n, "CLP")).toBe("CLP$ 1,0 M");
+  });
+
+  it("moneda de 8 decimales (BTC)", () => {
+    const btc = 10n ** 8n;
+    expect(c(9_750n * btc, "BTC")).toMatch(/9,8 K$/);
+    expect(c(9_749n * btc + btc - 1n, "BTC")).toMatch(/9,7 K$/);
+    expect(c(999_950n * btc, "BTC")).toMatch(/1,0 M$/);
   });
 });
 

@@ -22,7 +22,7 @@ describe("formateadores sin locale explícito siguen el idioma de la UI", () => 
   it("UI en inglés + ajuste 'locale': punto decimal", () => {
     document.documentElement.lang = "en";
     expect(formatAmount(money(125050n, "USD"), { showSign: false })).toBe("US$ 1,250.50");
-    expect(formatAmountCompact(money(1_250_000_00n, "UYU"), { showSign: false })).toBe("$U 1.2 M");
+    expect(formatAmountCompact(money(1_250_000_00n, "UYU"), { showSign: false })).toBe("$U 1.3 M");
     expect(formatNumber(1234.5, 2)).toBe("1,234.50");
   });
 
@@ -35,7 +35,7 @@ describe("formateadores sin locale explícito siguen el idioma de la UI", () => 
     document.documentElement.lang = "en";
     useFormatPreferencesStore.setState({ decimalSeparator: "comma" });
     expect(formatAmount(money(125050n, "USD"), { showSign: false })).toBe("US$ 1.250,50");
-    expect(formatAmountCompact(money(1_250_000_00n, "UYU"), { showSign: false })).toBe("$U 1,2 M");
+    expect(formatAmountCompact(money(1_250_000_00n, "UYU"), { showSign: false })).toBe("$U 1,3 M");
     expect(formatNumber(1234.5, 2)).toBe("1.234,50");
   });
 
