@@ -12,7 +12,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 Sin cambios de esquema, RLS, migraciones, auth ni dependencias. La URL, `matchesNonDateFilters` y los chips de filtro activo del Historial no cambian.
 
-- **Selector:** `FilterPickerRow` = `ListRow` con el valor resumido que abre un `Sheet` (patrón de picker de Ajustes, sin `<select>` nativo) con un encabezado por grupo y `SelectableRow` múltiple. Categorías: el grupo es el padre, con "Todas" (padre + hijas) y sus subcategorías; el padre no tiene fila propia. Cuentas: el grupo es la moneda, con "Todas" (desde 2 cuentas). "Todas" queda marcada con el grupo completo.
+- **Selector:** `FilterPickerRow` = `ListRow` con el valor resumido que abre un `Sheet` (patrón de picker de Ajustes, sin `<select>` nativo) con un encabezado por grupo y `SelectableRow` múltiple. Categorías: el grupo es el padre, con "Todas" (padre + hijas) y sus subcategorías; el padre no tiene fila propia (decisión de Marco: "Todas" o subcategorías; cambio de comportamiento respecto de los chips de #119). Cuentas: el grupo es la moneda, con "Todas" (desde 2 cuentas). "Todas" queda marcada con el grupo completo.
+- `useId()` para el `aria-labelledby` de cada grupo; con una sola moneda (sin encabezado) el código va como `meta` de la fila de cuenta.
 - **Resumen** (`filter-summary.ts`, reusa `summarizeCategorySelection` y `groupAccountsByCurrency` de #119): "Todas", "Comida · todas", "Super", "3 categorías"; igual en cuentas ("USD · todas", "2 cuentas").
 - Se sacaron del sheet las grillas de chips de categorías y cuentas. i18n es/en/pt; tests de los resúmenes; un e2e nuevo (sin correr).
 

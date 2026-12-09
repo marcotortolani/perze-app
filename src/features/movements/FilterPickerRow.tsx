@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, ListRow, SelectableRow, Sheet } from "@/design-system";
 import { toggleAll } from "./group-filter-options";
@@ -11,7 +11,7 @@ export interface FilterPickerGroup {
   header: string | null;
   /** Ids que agrega la fila "Todas" del grupo; `null` = el grupo no la ofrece. */
   allIds: string[] | null;
-  rows: Array<{ id: string; label: string }>;
+  rows: Array<{ id: string; label: string; meta?: string }>;
 }
 
 export interface FilterPickerRowProps {
@@ -33,6 +33,7 @@ export interface FilterPickerRowProps {
 export function FilterPickerRow({ label, summary, groups, selected, onChange }: FilterPickerRowProps) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
+  const baseId = useId();
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
 
   return (
@@ -42,7 +43,7 @@ export function FilterPickerRow({ label, summary, groups, selected, onChange }: 
         <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 16, flex: 1, minHeight: 0, overflowY: "auto" }}>
             {groups.map((g) => {
-              const headerId = `filter-picker-${label}-${g.id}`;
+              const headerId = `${baseId}-${g.id}`;
               return (
                 <div key={g.id} role="group" aria-labelledby={g.header ? headerId : undefined} aria-label={g.header ? undefined : label} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {g.header ? (
@@ -52,7 +53,7 @@ export function FilterPickerRow({ label, summary, groups, selected, onChange }: 
                   ) : null}
                   {g.allIds ? <SelectableRow multiple label={t("movements.filters.allOfGroup")} selected={g.allIds.every((id) => selected.includes(id))} onChange={() => onChange(toggleAll(selected, g.allIds!))} /> : null}
                   {g.rows.map((r) => (
-                    <SelectableRow key={r.id} multiple label={r.label} selected={selected.includes(r.id)} onChange={() => toggle(r.id)} />
+                    <SelectableRow key={r.id} multiple label={r.label} meta={r.meta} selected={selected.includes(r.id)} onChange={() => toggle(r.id)} />
                   ))}
                 </div>
               );

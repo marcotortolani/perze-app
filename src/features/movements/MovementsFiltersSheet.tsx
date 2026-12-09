@@ -136,7 +136,8 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
     id: g.currency,
     header: showAccountHeaders ? g.currency : null,
     allIds: g.accounts.length >= 2 ? g.accounts.map((a) => a.id) : null,
-    rows: g.accounts.map((a) => ({ id: a.id, label: a.name })),
+    // Con una sola moneda no hay encabezado de grupo: el código de moneda va como meta de la fila para no perderlo.
+    rows: g.accounts.map((a) => ({ id: a.id, label: a.name, ...(!showAccountHeaders && { meta: a.currencyCode }) })),
   }));
   const summaryText = (summary: FilterSummary, noun: "accounts" | "categories"): string => {
     switch (summary.kind) {
