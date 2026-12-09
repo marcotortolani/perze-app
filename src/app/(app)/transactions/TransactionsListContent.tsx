@@ -736,9 +736,10 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                 eso el fondo no llega al canal de selección y se ven pasar las
                 filas por los costados. */}
             <div
-              className="chrome-sticky-top"
               style={{
-                position: "sticky",
+                // #120: pegada solo en desktop; en mobile scrollea con la lista (una franja sticky tapaba las primeras filas).
+                position: isDesktop ? "sticky" : "static",
+                top: 0,
                 zIndex: 1,
                 background: "var(--page)",
                 marginInline: -SELECTION_BLEED,

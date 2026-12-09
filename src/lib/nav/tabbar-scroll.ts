@@ -107,7 +107,7 @@ export function createTabBarScrollController(): TabBarScrollController {
       // salto único hasta el tope (sin más eventos después) no puede dejar la barra
       // oculta ahí. Al final NO hay regla (#120): bajar hasta el final la deja oculta.
       const atTop = top <= TOP_ZONE_PX;
-      const shortContent = maxTop < tabBarHeight * 2;
+      const shortContent = maxTop < tabBarHeight;
       if (atTop || shortContent) {
         accumulated = 0;
         return state === "hidden" ? change("visible", now, lockMs) : null;

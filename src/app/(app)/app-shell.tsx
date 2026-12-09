@@ -145,6 +145,7 @@ export function AppShell({
       measureTabBar,
     },
   );
+  const ownScroller = OWN_SCROLLER_ROUTES.has(pathname);
   const fourthTab = useNavStore((s) => s.fourthTab);
   const scope = useScopeStore((s) => s.scope);
   const setScope = useScopeStore((s) => s.setScope);
@@ -478,7 +479,7 @@ export function AppShell({
             pantalla para que lo sume dentro de su propio scroller (ver
             `transactions/page.tsx` y `accounts/page.tsx`), en vez de vivir
             acá afuera donde no hay nada que lo atraviese. */}
-        <main className={`app-shell-main ${mainPadding(pathname)} lg:pb-6`}>
+        <main className={`app-shell-main ${ownScroller ? "" : "flex flex-col"} ${mainPadding(pathname)} lg:pb-6`}>
           {/* `height: 100%` — Movimientos (D1) usa `height: "100%"` en su
               virtualizador y necesita que este contenedor tenga una altura
               definida para resolverlo, no solo `flex: 1` en el ancestro.
@@ -486,7 +487,11 @@ export function AppShell({
               pantallas (filtros, FxEditor, etc.) ya se probaron cubriendo
               todo el viewport (`inset: 0` contra el initial containing
               block) — no lo cambiamos acá para no correr esa regresión. */}
-          <div className="mx-auto w-full" style={{ maxWidth, height: "100%" }}>
+          {/* #120: sin scroller propio, `<main>` es flex en columna y este wrapper crece (`flex: 1 0 auto`) en vez de fijar `height: 100%`:
+              con una pantalla más alta que el área visible, el contenido que desborda un wrapper de alto fijo NO suma el padding inferior
+              al recorrido del scroll y el final quedaba tapado por el tab bar superpuesto. Crecer lo cuenta, y los hijos con `height: 100%`
+              siguen resolviendo contra un alto definido. */}
+          <div className="mx-auto w-full" style={ownScroller ? { maxWidth, height: "100%" } : { maxWidth, flex: "1 0 auto" }}>
             <PageHeaderContext.Provider value={setPageHeader}>
               {children}
             </PageHeaderContext.Provider>

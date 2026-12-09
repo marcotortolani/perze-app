@@ -55,17 +55,22 @@ const fab = (page: Page): Locator => page.getByRole("link", { name: "Agregar" })
 /** El estado que publica el shell. */
 const tabBarState = (page: Page) => slot(page).getAttribute("data-tabbar");
 
-/** Header oculto de verdad: el `<header>` quedó fuera de pantalla, por detrás de la franja de safe area (en el e2e vale 0). */
+/**
+ * Header oculto de verdad: el `<header>` quedó fuera de pantalla, por detrás de la franja de safe area (en el e2e vale 0).
+ * Se mide contra el tope del slot, no contra 0: en dev hay una franja "TEST" encima del shell que lo desplaza.
+ */
 async function headerIsCollapsed(page: Page): Promise<boolean> {
+  const slotBox = await headerSlot(page).boundingBox();
   const headerBox = await page.locator("[data-header] header").boundingBox();
-  if (!headerBox) return false;
-  return headerBox.y + headerBox.height <= 1;
+  if (!slotBox || !headerBox) return false;
+  return headerBox.y + headerBox.height <= slotBox.y + 1;
 }
 
 async function headerIsExpanded(page: Page): Promise<boolean> {
+  const slotBox = await headerSlot(page).boundingBox();
   const headerBox = await page.locator("[data-header] header").boundingBox();
-  if (!headerBox) return false;
-  return headerBox.y >= -1 && headerBox.y + headerBox.height > 1;
+  if (!slotBox || !headerBox) return false;
+  return headerBox.y >= slotBox.y - 1 && headerBox.y + headerBox.height > slotBox.y + 1;
 }
 
 /**
@@ -124,6 +129,19 @@ async function scrollScreenBy(page: Page, dy: number): Promise<number> {
 
 /** Baja en pasos hasta que la barra se oculta (los primeros pasos pueden caer en el bloqueo posterior a un cambio). */
 async function scrollDownUntilHidden(page: Page): Promise<void> {
+  // Con las filas demo a medio pintar el recorrido es corto ("contenido corto" nunca oculta) y los pasos topan con el final:
+  // se espera a que el scroller tenga recorrido de sobra antes de empezar.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const main = document.querySelector("main");
+          if (!main) return 0;
+          return Math.max(0, ...[main, ...Array.from(main.querySelectorAll<HTMLElement>("*"))].filter((el) => ["auto", "scroll"].includes(getComputedStyle(el).overflowY)).map((el) => el.scrollHeight - el.clientHeight));
+        }),
+      { intervals: [200], timeout: 20_000 },
+    )
+    .toBeGreaterThan(200);
   await expect
     .poll(async () => {
       // En dev, justo después de `goto` el `<main>` o las filas demo pueden no estar pintados: se reintenta.
@@ -173,6 +191,13 @@ async function inflateInvoices(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Sin `scrollHeight`: el virtualizador de Movimientos recalcula su alto total al medir filas nuevas, y eso no depende de las barras.
+ * El alto visible del scroller y el offset del primer hijo sí tienen que ser idénticos.
+ */
+const stable = (p: { clientHeight: number; firstOffset: number }) => ({ clientHeight: p.clientHeight, firstOffset: p.firstOffset });
+const stableLayout = async (page: Page) => stable(await layoutProbe(page));
+
 async function openSeededInvoices(page: Page): Promise<void> {
   await enableModule(page, "Facturación");
   await expect
@@ -213,15 +238,16 @@ test.describe("mobile", () => {
     await expect(headerSlot(page)).toHaveAttribute("data-header", "hidden");
     await expect.poll(() => headerIsCollapsed(page)).toBe(true);
 
-    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja a ~300 px: así "un poco" no cae en la zona
-    // de arriba (64 px).
-    // Con poll: mientras las filas terminan de pintar el recorrido máximo puede ser menor y el scroll se recorta
-    // (se vio 203 y 266 en corridas sueltas); se reintenta hasta llegar a 300.
-    await expect.poll(async () => scrollScreenBy(page, 300 - (await scrollScreenBy(page, 0))), { intervals: [200], timeout: 5_000 }).toBe(300);
+    // Subir un poco (no hasta arriba de todo) vuelve a mostrarla. Se baja hasta el final y se sube 12 px (menos que el umbral de 24): el recorrido real varía
+    // entre corridas (el virtualizador mide las filas y su alto total cambia), así que no se fija un número absoluto.
+    await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
+    const max = await scrollScreenBy(page, 10_000);
+    await scrollScreenBy(page, -12);
+    expect(max).toBeGreaterThan(64);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "hidden");
     // Pasos de 20 px cada 450 ms (más que el bloqueo posterior al cambio, 320 ms): a los ~24 px acumulados vuelve.
     await scrollUpUntilVisible(page, 20);
-    expect(await scrollScreenBy(page, 0)).toBeGreaterThan(200);
+    expect(await scrollScreenBy(page, 0)).toBeGreaterThan(30);
     await expect(headerSlot(page)).toHaveAttribute("data-header", "visible");
     await expect.poll(() => headerIsExpanded(page)).toBe(true);
 
@@ -250,11 +276,11 @@ test.describe("mobile", () => {
     await expect.poll(() => headerIsCollapsed(page)).toBe(true);
     // Terminada la animación (320 ms), el layout es idéntico: nada saltó.
     await page.waitForTimeout(450);
-    expect(await layoutProbe(page)).toEqual(before);
+    expect(await stableLayout(page)).toEqual(stable(before));
 
     await scrollUpUntilVisible(page, 20);
     await page.waitForTimeout(450);
-    expect(await layoutProbe(page)).toEqual(before);
+    expect(await stableLayout(page)).toEqual(stable(before));
 
     expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
   });

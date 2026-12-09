@@ -85,12 +85,12 @@ describe("createTabBarScrollController", () => {
     expect(at(4350)).toBe("hidden");
   });
 
-  it("contenido corto (rango scrolleable < 2 × tab bar): nunca oculta", () => {
+  it("contenido corto (rango scrolleable < alto de las barras): nunca oculta", () => {
     const { c, at } = setup();
-    const short = { scrollHeight: 600 + 127 };
-    at(100, short);
-    expect(at(120, short)).toBeNull();
-    expect(at(127, short)).toBeNull();
+    const short = { scrollHeight: 600 + 60 };
+    at(10, short);
+    expect(at(40, short)).toBeNull();
+    expect(at(60, short)).toBeNull();
     expect(c.state).toBe("visible");
   });
 
@@ -195,12 +195,12 @@ describe("alto combinado tab bar + header (#115)", () => {
   const CHROME = 64 + 68;
   const chrome = { ...base, tabBarHeight: CHROME };
 
-  it("contenido corto: rango scrolleable < 2 × CHROME nunca oculta", () => {
+  it("contenido corto: rango scrolleable < CHROME nunca oculta", () => {
     const c = createTabBarScrollController();
     const source = {};
-    const short = { ...chrome, scrollHeight: 600 + 250 };
-    c.update({ ...short, top: 100, now: 1000, source });
-    expect(c.update({ ...short, top: 200, now: 1000, source })).toBeNull();
+    const short = { ...chrome, scrollHeight: 600 + 120 };
+    c.update({ ...short, top: 10, now: 1000, source });
+    expect(c.update({ ...short, top: 100, now: 1000, source })).toBeNull();
   });
 });
 
