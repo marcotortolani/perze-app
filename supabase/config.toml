@@ -436,24 +436,39 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
-# E1 — sin esta sección, el gate default de la plataforma acepta como JWT
-# válido la anon key (pública, va en el bundle del cliente): cualquiera
-# podía invocar `send-push` sin ninguna credencial real. `verify_jwt = true`
-# exige un JWT válido en `Authorization` antes de que la función corra —
-# la función en sí además distingue un JWT de `service_role` (cron/trigger
-# de sistema, confianza total) de uno de usuario real (debe ser miembro
-# del household, ver `send-push/index.ts`).
+# #093 — Funciones que llama el SISTEMA (pg_cron / triggers vía pg_net) con la
+# secret key (`sb_secret_…`) o, mientras dure la transición, la `service_role`
+# legacy. Esas keys nuevas no son JWT: el gateway las rechazaría con
+# `verify_jwt = true`, así que se apaga y la autorización vive en el código
+# (`functions/_shared/auth.ts`, `authorize()`).
+# ADVERTENCIA: apagar `verify_jwt` en una función cuyo `index.ts` no llame a
+# `authorize` la deja ABIERTA a cualquiera. Nunca desplegar este archivo sin
+# el código del helper. `scripts/db/check-functions-auth.sh` lo verifica.
+#
+# `send-push` además acepta un JWT de usuario (reglas de membresía y de
+# `is_app_admin` en el código).
 [functions.send-push]
-verify_jwt = true
+verify_jwt = false
 
-# Solo la llama `handle_new_user()` vía `net.http_post` con el
-# service_role key (nunca el cliente) — mismo criterio que `daily-fx-sync`.
+# Solo la llama `handle_new_user()` vía `net.http_post`.
 [functions.notify-access-request]
-verify_jwt = true
+verify_jwt = false
 
-# Solo la llama el trigger `household_invites_notify_accepted` vía
-# `net.http_post` con el service_role key — mismo criterio de arriba.
+# Solo la llama el trigger `household_invites_notify_accepted` vía `net.http_post`.
 [functions.notify-invite-accepted]
+verify_jwt = false
+
+# Solo la llaman los crons `perze-monthly-summaries` y `perze-annual-summaries`.
+[functions.monthly-summary]
+verify_jwt = false
+
+# Solo la llama el cron `perze-daily-inflation-sync`.
+[functions.daily-inflation-sync]
+verify_jwt = false
+
+# #093 — la llama solo un usuario (el operador, vía `/api/admin/delete-user`
+# con su JWT): el gateway lo verifica y la RPC `admin_purge_user` hace las guardas.
+[functions.delete-user]
 verify_jwt = true
 
 [edge_runtime]
@@ -489,14 +504,13 @@ s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
 
-# F6 — solo la llama `pg_cron`+`pg_net` con el service_role key (nunca el
-# cliente): verify_jwt=true igual la protege de invocaciones anónimas.
+# F6 / Bloque I — solo las llama `pg_cron`+`pg_net`. Mismo criterio y misma
+# advertencia que arriba (#093): la autorización vive en `_shared/auth.ts`.
 [functions.daily-fx-sync]
-verify_jwt = true
+verify_jwt = false
 
-# Bloque I — mismo criterio que `daily-fx-sync` de arriba.
 [functions.daily-price-sync]
-verify_jwt = true
+verify_jwt = false
 
 # pg-delta is the schema diff engine for db diff / db pull / db remote commit.
 # Set enabled = false to fall back to the legacy migra engine.

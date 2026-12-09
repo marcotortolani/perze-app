@@ -13,14 +13,16 @@
 //      es seguro: la RPC es idempotente sobre un usuario sin datos.
 //
 // Deploy: `supabase functions deploy delete-user`
-// Sin secrets propios: usa SUPABASE_URL / SUPABASE_ANON_KEY /
-// SUPABASE_SERVICE_ROLE_KEY, que Supabase inyecta solo.
+// Sin secrets propios: usa SUPABASE_URL, la publishable y la secret key
+// (`_shared/auth.ts`, con fallback a las legacy), que Supabase inyecta solo.
+// Queda con `verify_jwt = true` (#093): solo la llama un usuario.
 //
 // E13 — sin CORS ni handler de OPTIONS a propósito, igual que `send-push`:
 // el único caller es el route handler `/api/admin/delete-user` con el
 // access token del operador, nunca el navegador de un usuario común.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@4";
+import { getAdminKey, getPublishableKey } from "../_shared/auth.ts";
 
 const requestSchema = z.object({ targetId: z.uuid() });
 
@@ -57,7 +59,7 @@ Deno.serve(async (req) => {
 
   // Fase 1 — con el JWT del operador: las guardas y el borrado de
   // `public.*` los decide la RPC, no esta función.
-  const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const userClient = createClient(Deno.env.get("SUPABASE_URL")!, getPublishableKey()!, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false },
   });
@@ -72,7 +74,7 @@ Deno.serve(async (req) => {
   }
 
   // Fase 2 — service_role, solo identidad.
-  const adminClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  const adminClient = createClient(Deno.env.get("SUPABASE_URL")!, getAdminKey()!, {
     auth: { persistSession: false },
   });
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(parsed.data.targetId);
