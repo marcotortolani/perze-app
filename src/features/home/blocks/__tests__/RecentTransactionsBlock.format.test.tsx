@@ -58,13 +58,13 @@ describe("RecentTransactionsBlock — separador decimal", () => {
     useFormatPreferencesStore.setState({ decimalSeparator: "comma" });
     const { container } = renderBlock();
     expect(container.textContent).toContain("12.345,67");
-    expect(container.textContent).toMatch(/\$U 49,3 K/);
+    expect(container.textContent).toMatch(/\$U 49,4 K/);
   });
 
   it("ajuste 'locale' + idioma EN: monto y secundario con punto decimal", () => {
     document.documentElement.lang = "en";
     const { container } = renderBlock();
     expect(container.textContent).toContain("12,345.67");
-    expect(container.textContent).toMatch(/\$U 49\.3 K/);
+    expect(container.textContent).toMatch(/\$U 49\.4 K/);
   });
 });

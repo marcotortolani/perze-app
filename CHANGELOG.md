@@ -16,6 +16,17 @@ Sin cambios de esquema, RLS, migraciones, auth ni dependencias. El modelo de cat
 - **Movimientos:** los gastos sembrados se reparten entre el padre y sus hijas por índice (`i % opciones`) en vez de al azar; el proveedor sigue saliendo del padre.
 - e2e nuevo en `transactions-history.spec.ts`: Filtros → Categorías → "Todas" del primer grupo → resumen "Supermercado · todas" (sin correr). Se actualizó el comentario del caso de Cuentas (#124).
 
+## [0.58.43] — 2026-12-09
+
+### Fix: `formatAmountCompact` truncaba en vez de redondear half-up (#125)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Callers y umbrales (K/M/MM) no cambian.
+
+- **Causa:** `(majorUnits * 10n) / threshold` es división de bigint (trunca) y además descartaba los centavos; el comentario decía "half-up". 9.768 salía "9,7 K".
+- **Redondeo:** half-up en bigint sobre el monto en unidades mínimas (`(abs * 10n + unit / 2n) / unit`), así que los centavos cuentan (9.749,99 → "9,7 K"). Negativos simétricos (se redondea el valor absoluto). Por debajo de 1.000 sigue el formato completo.
+- **Promoción de sufijo:** si el redondeo alcanza el umbral siguiente queda 1,0 de esa unidad (999.950 → "1,0 M", 999.999.950 → "1,0 MM") en vez de "1000,0 K". MM no tiene tramo superior.
+- **Tests:** bordes 9.749 / 9.750 / 9.999 / 999.949 / 999.950, centavos, negativos, CLP (0 decimales) y BTC (8). Se actualizaron tres tests que dependían del truncado (1,25 M → "1,3 M"; 49.382,68 → "49,4 K").
+
 ## [0.58.42] — 2026-12-09
 
 ### Movimientos: Filtros usa un selector para Categorías y Cuentas en vez de chips agrupados (#124)

@@ -118,8 +118,10 @@ export function formatAmount(m: Money, opts: FormatAmountOptions = {}): string {
 
 /**
  * Variante compacta ("1,2 M") para espacios chicos (sparklines, chips).
- * Solo entero + un decimal de magnitud, redondeo half-up simple sobre el
- * dígito de corte — nunca sobre el monto completo.
+ * Un decimal de magnitud con redondeo half-up en bigint sobre el monto en
+ * unidades mínimas (los centavos cuentan: 9.749,99 → "9,7 K"). Si el redondeo
+ * llega al umbral siguiente sube de sufijo (999.950 → "1,0 M"), para no
+ * mostrar "1000,0 K". Negativos simétricos (se redondea el valor absoluto).
  */
 export function formatAmountCompact(m: Money, opts: FormatAmountOptions = {}): string {
   const { locale, showSign = true, showSymbol = true } = opts;
@@ -127,7 +129,8 @@ export function formatAmountCompact(m: Money, opts: FormatAmountOptions = {}): s
   const divisor = 10n ** BigInt(decimals);
 
   const negative = m.amount < 0n;
-  const majorUnits = (negative ? -m.amount : m.amount) / divisor;
+  const absMinor = negative ? -m.amount : m.amount;
+  const majorUnits = absMinor / divisor;
 
   const THRESHOLDS: Array<[bigint, string]> = [
     [1_000_000_000n, "MM"],
@@ -138,13 +141,22 @@ export function formatAmountCompact(m: Money, opts: FormatAmountOptions = {}): s
   const sign = negative ? "−" : showSign ? "+" : "";
   const symbol = showSymbol ? `${CURRENCY_SYMBOLS[m.currency.toUpperCase()] ?? m.currency} ` : "";
 
-  for (const [threshold, suffix] of THRESHOLDS) {
+  for (const [i, [threshold, suffix]] of THRESHOLDS.entries()) {
     if (majorUnits >= threshold) {
-      const scaledTenths = (majorUnits * 10n) / threshold;
+      const unit = threshold * divisor;
+      // Half-up: sumar la mitad del divisor antes de dividir (unit siempre es par).
+      let scaledTenths = (absMinor * 10n + unit / 2n) / unit;
+      let finalSuffix = suffix;
+      const next = i > 0 ? THRESHOLDS[i - 1] : undefined;
+      if (next && scaledTenths >= (next[0] / threshold) * 10n) {
+        // El redondeo alcanzó el umbral siguiente: queda exactamente 1,0 de esa unidad.
+        scaledTenths = 10n;
+        finalSuffix = next[1];
+      }
       const whole = scaledTenths / 10n;
       const tenth = scaledTenths % 10n;
       const { decimal, group } = separatorsFor(locale);
-      return `${sign}${symbol}${groupDigits(whole.toString(), group)}${decimal}${tenth} ${suffix}`;
+      return `${sign}${symbol}${groupDigits(whole.toString(), group)}${decimal}${tenth} ${finalSuffix}`;
     }
   }
 

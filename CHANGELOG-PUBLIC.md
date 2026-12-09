@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.43 — 9 de diciembre de 2026
+
+### Arreglado
+
+- Los montos abreviados ("9,8 K", "1,3 M") ahora se redondean en vez de cortarse: antes 9.768 se veía como "9,7 K". Si el redondeo llega al siguiente tramo, también sube: 999.950 se ve como "1,0 M".
+
 ## 0.58.42 — 9 de diciembre de 2026
 
 ### Mejorado
