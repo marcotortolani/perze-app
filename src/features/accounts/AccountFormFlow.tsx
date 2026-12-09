@@ -7,7 +7,7 @@ import { Button, Chip, Icon, IconButton, Input, Keypad, ListRow, OptionCard, Seg
 import { ScreenShell } from "@/components/screen-shell";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
-import { decimalsFor } from "@/lib/money/decimals";
+import { decimalsFor, decimalsForNewCurrency } from "@/lib/money/decimals";
 import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { accountGroupsRepo } from "@/lib/repos/account-groups-repo";
 import { currenciesRepo } from "@/lib/repos/currencies-repo";
@@ -157,7 +157,7 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
         code: newCurrencyCodeNormalized,
         name: newCurrencyName.trim(),
         symbol: newCurrencyCodeNormalized,
-        decimals: newCurrencyKind === "crypto" ? 8 : 2,
+        decimals: decimalsForNewCurrency(newCurrencyCodeNormalized, newCurrencyKind),
         kind: newCurrencyKind,
       });
       invalidateCurrencies();
