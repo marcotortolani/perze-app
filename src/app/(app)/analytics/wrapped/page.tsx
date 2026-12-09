@@ -114,8 +114,9 @@ export default function WrappedPage() {
     />,
   ];
 
+  // #120: zIndex por encima de las barras mobile superpuestas del shell (`.header-slot`/`.tabbar-slot`, z 10).
   return (
-    <div style={{ position: "fixed", inset: 0, background: "var(--page)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 20, background: "var(--page)" }}>
       {frames[frame]}
       {/* Solo en la portada (frame 0): `StoryFrame` no tiene un slot para
           esto (`figure`/`line`/`cover` nada más, ver el componente) y

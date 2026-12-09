@@ -49,6 +49,15 @@ export interface CollectionItem<T extends TxLike> {
   totalBase: bigint | null;
   /** Alguna pata no tiene cotización (mismo predicado que la fila suelta, `isMissingRate`). */
   needsFx: boolean;
+  /**
+   * Parte propia (#122): lo que la pata `own` le suma a la cuenta, en `currencyCode`. `0n` si el cobro no tiene
+   * pata propia (100% socio/impuesto). Es lo que el resto de la app cuenta como ingreso (`classifyCashFlow`).
+   */
+  own: bigint;
+  /** `amountBase` de la pata propia; `null` si no tiene cotización (nunca 0); `0n` sin pata propia. */
+  ownBase: bigint | null;
+  /** La pata propia no tiene cotización: la fila "own" muestra `noRate` en vez de un convertido. */
+  ownNeedsFx: boolean;
   /** El peor `syncState` de las patas. */
   syncState: SyncState;
   /** Categoría de la primera pata que la tenga (la `own`: Facturación). */
@@ -95,7 +104,15 @@ function buildCollection<T extends TxLike>(key: string, invoiceId: string, accou
   let total = 0n;
   let totalBase: bigint | null = 0n;
   let syncState: SyncState = "ok";
+  let own = 0n;
+  let ownBase: bigint | null = 0n;
+  let ownNeedsFx = false;
   for (const leg of legs) {
+    if (leg.invoiceLeg === "own") {
+      own += legCredit(leg);
+      ownBase = ownBase === null || leg.amountBase === null ? null : ownBase + leg.amountBase;
+      if (isMissingRate(leg)) ownNeedsFx = true;
+    }
     total += legCredit(leg);
     totalBase = totalBase === null || leg.amountBase === null ? null : totalBase + leg.amountBase;
     if (SYNC_RANK[leg.syncState] > SYNC_RANK[syncState]) syncState = leg.syncState;
@@ -111,6 +128,9 @@ function buildCollection<T extends TxLike>(key: string, invoiceId: string, accou
     currencyCode,
     totalBase,
     needsFx: legs.some((leg) => isMissingRate(leg)),
+    own,
+    ownBase,
+    ownNeedsFx,
     syncState,
     categoryId: legs.find((leg) => leg.categoryId !== null)?.categoryId ?? null,
   };

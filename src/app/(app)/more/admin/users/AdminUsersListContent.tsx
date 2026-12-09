@@ -323,7 +323,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
   ) : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: "calc(var(--chrome-top) + 12px)" }}>
       <AdminUsersControlBar
         criteria={filters.criteria}
         onQueryChange={filters.setQuery}
@@ -347,7 +347,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
           la última fila — mismo patrón que `AccountsListContent`/
           `TransactionsListContent`, obligatorio en toda pantalla listada en
           `OWN_SCROLLER_ROUTES` (ver `(app)/app-shell.tsx`). */}
-      <div ref={scrollerRefCallback} className="pb-[calc(var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right" style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
+      <div ref={scrollerRefCallback} className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right" style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
         {showBanner ? (
           <Banner
             status="warning"

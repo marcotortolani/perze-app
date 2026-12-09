@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dayNetSummary } from "@/lib/fx/row-rate";
 import { collapseInvoiceCollections, collectionAccountOf, collectionBreakdown, collectionTitle, type TxLike } from "./invoice-collection-rows";
 
 function leg(overrides: Partial<TxLike> & { id: string }): TxLike {
@@ -166,5 +167,55 @@ describe("collectionTitle", () => {
   it("falls back to the bare label without note", () => {
     expect(collectionTitle(null, undefined, "Factura")).toBe("Factura");
     expect(collectionTitle("  ", "Cliente", "Factura")).toBe("Factura · Cliente");
+  });
+});
+
+describe("own part of a collection (#122)", () => {
+  it("exposes the own leg amount, separate from the total", () => {
+    const all = [own(), tax(), partner()];
+    const [item] = collapseInvoiceCollections(all, all);
+    if (item?.type !== "collection") throw new Error("expected collection");
+    expect(item.own).toBe(82_150n);
+    expect(item.ownBase).toBe(82_150n);
+    expect(item.ownNeedsFx).toBe(false);
+    expect(item.total).toBe(140_000n);
+  });
+
+  it("is 0n (neutral) when the collection has no own leg", () => {
+    const all = [partner(), tax()];
+    const [item] = collapseInvoiceCollections(all, all);
+    if (item?.type !== "collection") throw new Error("expected collection");
+    expect(item.own).toBe(0n);
+    expect(item.ownBase).toBe(0n);
+    expect(item.ownNeedsFx).toBe(false);
+  });
+
+  it("flags only the own leg missing a rate; a tax leg without base does not affect it", () => {
+    const noOwnRate = [own({ amountBase: null, fxRate: null }), tax()];
+    const [a] = collapseInvoiceCollections(noOwnRate, noOwnRate);
+    if (a?.type !== "collection") throw new Error("expected collection");
+    expect(a.ownNeedsFx).toBe(true);
+    expect(a.ownBase).toBeNull();
+    const noTaxRate = [own(), tax({ amountBase: null, fxRate: null })];
+    const [b] = collapseInvoiceCollections(noTaxRate, noTaxRate);
+    if (b?.type !== "collection") throw new Error("expected collection");
+    expect(b.ownNeedsFx).toBe(false);
+    expect(b.ownBase).toBe(82_150n);
+  });
+
+  it("the sum of the 'own' rows of a day equals the day total", () => {
+    const second = [
+      own({ id: "o2", invoiceId: "inv-2", amount: 50_000n, amountBase: 50_000n }),
+      partner({ id: "p2", invoiceId: "inv-2", amount: 20_000n, counterAmount: 20_000n }),
+    ];
+    const day = [own(), tax(), partner(), ...second, { ...plain("e1"), amount: 1_000n, amountBase: 1_000n }];
+    const rows = collapseInvoiceCollections(day, day);
+    let sum = 0n;
+    for (const row of rows) {
+      if (row.type === "collection") sum += row.ownBase ?? 0n;
+      else sum += row.tx.kind === "expense" ? -(row.tx.amountBase ?? 0n) : (row.tx.amountBase ?? 0n);
+    }
+    expect(sum).toBe(dayNetSummary(day.map((tx) => ({ ...tx, originalAmount: null, originalCurrency: null, originalRate: null }))).total);
+    expect(sum).toBe(82_150n + 50_000n - 1_000n);
   });
 });

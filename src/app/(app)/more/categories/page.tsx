@@ -582,10 +582,10 @@ function CategoryManagerForm({
         ref={scrollerRef}
         // `pb-9` (36px) en mobile — 50% más que los 24px de antes, para que
         // el botón "Nueva categoría" no quede pegado contra la tab bar al
-        // llegar al final del scroll. `lg:pb-6` vuelve a los 24px de
+        // llegar al final del scroll (#120: la barra va encima, se suma su alto). `lg:pb-6` vuelve a los 24px de
         // siempre en desktop (ahí no hay tab bar debajo, sobraba).
-        className="pb-9 lg:pb-6 scroll-gutter-right"
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", paddingTop: 16, display: "flex", flexDirection: "column", gap: 16 }}
+        className="pb-[calc(var(--chrome-bottom)_+_2.25rem)] lg:pb-6 scroll-gutter-right"
+        style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", paddingTop: "calc(var(--chrome-top) + 16px)", display: "flex", flexDirection: "column", gap: 16 }}
       >
         {/* `lg`+: mientras el módulo de plantilla está visible (primera
             vez), el árbol va a la izquierda y la plantilla a la derecha —
