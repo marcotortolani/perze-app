@@ -144,6 +144,9 @@ async function buildRow(base: InvoiceRow | null, householdId: string, createdBy:
     // La cuenta y la factura van en la misma moneda (trigger `invoices_currency_matches`).
     if (currencyCode !== null && currencyCode !== account.currencyCode) throw new InvoiceError("currencyMismatch");
     currencyCode = account.currencyCode;
+  } else {
+    // Sin cuenta ni moneda en el input, un borrador conserva la moneda que ya tenía (no se pisa a null).
+    currencyCode ??= base?.currencyCode ?? null;
   }
   if (input.clientTagId !== null && input.clientTagId !== base?.clientTagId) {
     const tag = await db.tags.get(input.clientTagId);

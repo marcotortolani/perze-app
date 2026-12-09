@@ -2523,7 +2523,11 @@
     "total": "Total to collect"
    },
    "titleEditing": "Edit invoice",
-   "accountChangedDiscarded": "You switched to a currency with different decimals: we adjusted the net and cleared the corrected tax. Check the net."
+   "currencyNotice": {
+    "netAdjusted": "You switched to a currency with different decimals: we adjusted the net. Check it.",
+    "netAndTaxAdjusted": "You switched to a currency with different decimals: we adjusted the net and cleared the corrected tax. Check the net.",
+    "netCleared": "With that currency's decimals the net came to zero, so we cleared it. Enter it again."
+   }
   }
  },
  "debtPayment": {

@@ -93,7 +93,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
   const [netText, setNetText] = useState("");
   const [numberText, setNumberText] = useState("");
   const [noteText, setNoteText] = useState("");
-  const [accountDiscarded, setAccountDiscarded] = useState(false);
+  const [currencyNotice, setCurrencyNotice] = useState<"netAdjusted" | "netAndTaxAdjusted" | "netCleared" | null>(null);
   const [saving, setSaving] = useState(false);
 
   const account = accounts.find((a) => a.id === state.accountId);
@@ -299,10 +299,10 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
             />
           </div>
 
-          {accountDiscarded ? (
+          {currencyNotice !== null ? (
             <div className="t-label flex items-start gap-2 text-text-secondary" role="status">
               <Icon name="alert" size={16} />
-              <span>{t("invoicing.form.accountChangedDiscarded")}</span>
+              <span>{t(`invoicing.form.currencyNotice.${currencyNotice}`)}</span>
             </div>
           ) : null}
 
@@ -370,7 +370,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
         confirmDisabled={netParsed === null}
         onConfirm={() => {
           setState((s) => withTaxInputs(s, { netAmount: netParsed && netParsed.amount > 0n ? netParsed.amount : null }));
-          setAccountDiscarded(false);
+          setCurrencyNotice(null);
           setSheet(null);
         }}
       />
@@ -423,10 +423,10 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
               meta={code}
               selected={code === currency}
               onChange={() => {
-                // El neto se reinterpreta con los decimales de la nueva moneda; si eso cambió el valor del impuesto corregido, se avisa.
-                const accountCurrency = account?.currencyCode;
-                const next = withCurrency(state, code, currency, accountCurrency);
-                setAccountDiscarded(state.netAmount !== null && next.netAmount !== null && next.netAmount !== state.netAmount);
+                // El neto se reinterpreta con los decimales de la nueva moneda; si cambió algo, se avisa.
+                const next = withCurrency(state, code, currency, account?.currencyCode);
+                const changedNet = state.netAmount !== null && next.netAmount !== state.netAmount;
+                setCurrencyNotice(!changedNet ? null : next.netAmount === null ? "netCleared" : state.taxOverride !== null ? "netAndTaxAdjusted" : "netAdjusted");
                 setState(next);
                 setSheet(null);
               }}
@@ -444,7 +444,7 @@ export function InvoiceForm({ household, userId, existing }: InvoiceFormProps) {
               meta={a.currencyCode}
               selected={a.id === state.accountId}
               onChange={() => {
-                setAccountDiscarded(false);
+                setCurrencyNotice(null);
                 setState({ ...state, accountId: a.id });
                 setSheet(null);
               }}

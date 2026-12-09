@@ -143,6 +143,12 @@ describe("invoicesRepo", () => {
       expect((await invoicesRepo.create(HH, USER, input(usd.id, { accountId: null, currencyCode: "EUR" }))).currencyCode).toBe("EUR");
     });
 
+    it("editar un borrador sin cuenta ni moneda en el input conserva su moneda", async () => {
+      const draft = await invoicesRepo.create(HH, USER, { number: "B-2", clientTagId: null, issuedOn: null, accountId: null, currencyCode: "EUR", netAmount: null, taxRateBps: null, taxOverride: null, partnerId: null, partnerShareBps: null, note: null });
+      const edited = await invoicesRepo.update(draft.id, { number: "B-3", clientTagId: null, issuedOn: null, accountId: null, netAmount: null, taxRateBps: null, taxOverride: null, partnerId: null, partnerShareBps: null, note: null }, labels);
+      expect(edited.currencyCode).toBe("EUR");
+    });
+
     it("socio y porcentaje van juntos", async () => {
       const account = await makeAccount();
       await expect(invoicesRepo.create(HH, USER, input(account.id, { partnerId: "p", partnerShareBps: null }))).rejects.toMatchObject({ code: "invalidPartnerShare" });

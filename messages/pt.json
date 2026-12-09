@@ -2523,7 +2523,11 @@
     "total": "Total a receber"
    },
    "titleEditing": "Editar fatura",
-   "accountChangedDiscarded": "Você mudou para uma moeda com outras casas decimais: ajustamos o líquido e apagamos o imposto corrigido. Confira o líquido."
+   "currencyNotice": {
+    "netAdjusted": "Você mudou para uma moeda com outras casas decimais: ajustamos o líquido. Confira.",
+    "netAndTaxAdjusted": "Você mudou para uma moeda com outras casas decimais: ajustamos o líquido e apagamos o imposto corrigido. Confira o líquido.",
+    "netCleared": "Com as casas decimais dessa moeda o líquido ficou em zero e foi apagado. Digite de novo."
+   }
   }
  },
  "debtPayment": {

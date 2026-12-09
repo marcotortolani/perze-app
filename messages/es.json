@@ -2523,7 +2523,11 @@
     "total": "Total a cobrar"
    },
    "titleEditing": "Editar factura",
-   "accountChangedDiscarded": "Cambiaste a una moneda con otros decimales: ajustamos el neto y borramos el impuesto corregido. Revisá el neto."
+   "currencyNotice": {
+    "netAdjusted": "Cambiaste a una moneda con otros decimales: ajustamos el neto. Revisalo.",
+    "netAndTaxAdjusted": "Cambiaste a una moneda con otros decimales: ajustamos el neto y borramos el impuesto corregido. Revisá el neto.",
+    "netCleared": "Con los decimales de esa moneda el neto quedó en cero y lo borramos. Volvé a escribirlo."
+   }
   }
  },
  "debtPayment": {
