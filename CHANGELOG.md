@@ -12,7 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Los params de la URL y el filtrado no cambian.
 
-- **`FilterAccordion`** (feature-local, reemplaza a `FilterPickerRow` de #124): dentro del sheet de Filtros, un encabezado-botón (`aria-expanded`/`aria-controls`, 56 px, chevron que rota) por padre con hijas y por moneda con 2+ cuentas. Despliega "Todas" (`toggleAll`) y las filas con `SelectableRow`. Varios grupos abiertos a la vez; padres sin hijas y cuentas sueltas son filas simples.
+- **`FilterAccordion`** (feature-local, reemplaza a `FilterPickerRow` de #124): dentro del sheet de Filtros, un encabezado-botón (`aria-expanded`/`aria-controls`, 56 px, chevron que rota) por padre con hijas y por moneda (siempre, aunque tenga una sola cuenta). Despliega "Todas" (`toggleAll`) y las filas, con sangría de 16 px, con una fila propia (`CheckRow`) que dibuja la caja vacía y el check en tinta neutra (no violeta). Varios grupos abiertos a la vez; solo los padres sin hijas son filas simples.
 - **Resumen por grupo:** "Todas", "N seleccionadas" o nada. Strings `movements.filters.summary.selectedCount` en es/en/pt.
 - **Motion:** altura + opacidad con `motion`, 240 ms `--ease-standard` (Reducida 120 ms; Mínima solo fundido de 100 ms, sin transform ni rotación).
 - `filter-summary.ts` y sus tests quedan, sin caller en la UI (el resumen ahora es por grupo).

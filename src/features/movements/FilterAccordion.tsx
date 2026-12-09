@@ -1,14 +1,15 @@
 "use client";
 
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useTranslations } from "next-intl";
-import { Icon, SelectableRow } from "@/design-system";
+import { Icon } from "@/design-system";
 import { useMotionIntensity } from "@/components/motion/use-motion-intensity";
 import { toggleAll } from "./group-filter-options";
 
-/** Un padre con hijas (o una moneda con 2+ cuentas): encabezado desplegable con "Todas" y sus filas. */
+/** Un padre con hijas o una moneda (aunque tenga una sola cuenta): encabezado desplegable con "Todas" y sus filas. */
 export interface FilterAccordionGroup {
   id: string;
   header: string;
@@ -35,6 +36,61 @@ export interface FilterAccordionProps {
 
 // `--ease-standard` (globals.css) en forma de curva para `motion`; el techo del DS es 320 ms (§ 5.1).
 const EASE_STANDARD = [0.4, 0, 0.2, 1] as const;
+
+/**
+ * Fila de selección múltiple con la caja siempre visible (#128): vacía = sin marcar, así se lee como
+ * multi-selección. Check en tinta neutra (`--text-primary`); el violeta queda para la acción primaria.
+ * Mismos tokens de selección que `SelectableRow`, que solo dibuja el check al marcar.
+ */
+function CheckRow({ label, meta, selected, indent = false, onChange }: { label: string; meta?: ReactNode; selected: boolean; indent?: boolean; onChange: () => void }) {
+  return (
+    <div
+      role="checkbox"
+      aria-checked={selected}
+      tabIndex={0}
+      onClick={onChange}
+      onKeyDown={(e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          onChange();
+        }
+      }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        minHeight: 56,
+        padding: "10px 14px",
+        marginLeft: indent ? 16 : 0,
+        borderRadius: "var(--radius-input)",
+        border: `1px solid ${selected ? "var(--selection-ring)" : "transparent"}`,
+        background: selected ? "var(--selection-surface)" : "var(--surface-2)",
+        cursor: "pointer",
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          border: `1.5px solid ${selected ? "var(--text-primary)" : "var(--text-muted)"}`,
+          background: selected ? "var(--text-primary)" : "transparent",
+        }}
+      >
+        {selected ? <Icon name="check" size={14} strokeWidth={2} color="var(--surface-1)" /> : null}
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", font: "400 16px/22px var(--font-sans)", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+        {meta ? <span style={{ display: "block", font: "500 13px/18px var(--font-sans)", color: "var(--text-muted)", marginTop: 1 }}>{meta}</span> : null}
+      </span>
+    </div>
+  );
+}
 
 /**
  * Sección de selección múltiple del sheet de Filtros (#128): un desplegable inline por grupo (varios
@@ -108,9 +164,9 @@ export function FilterAccordion({ label, groups, simpleRows, selected, onChange 
                     style={{ overflow: "hidden" }}
                   >
                     <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingBottom: 8 }}>
-                      <SelectableRow multiple label={t("movements.filters.allOfGroup")} selected={allSelected} onChange={() => onChange(toggleAll(selected, g.allIds))} />
+                      <CheckRow label={t("movements.filters.allOfGroup")} indent selected={allSelected} onChange={() => onChange(toggleAll(selected, g.allIds))} />
                       {g.rows.map((r) => (
-                        <SelectableRow key={r.id} multiple label={r.label} selected={selected.includes(r.id)} onChange={() => toggle(r.id)} />
+                        <CheckRow key={r.id} label={r.label} indent selected={selected.includes(r.id)} onChange={() => toggle(r.id)} />
                       ))}
                     </div>
                   </m.div>
@@ -120,7 +176,7 @@ export function FilterAccordion({ label, groups, simpleRows, selected, onChange 
           );
         })}
         {simpleRows.map((r) => (
-          <SelectableRow key={r.id} multiple label={r.label} meta={r.meta} selected={selected.includes(r.id)} onChange={() => toggle(r.id)} />
+          <CheckRow key={r.id} label={r.label} meta={r.meta} selected={selected.includes(r.id)} onChange={() => toggle(r.id)} />
         ))}
       </div>
     </div>

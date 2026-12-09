@@ -120,11 +120,8 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
     g.parent ? [{ id: g.parent.id, header: categoryLabel(g.parent), allIds: groupCategoryIds(g), rows: g.children.map((c) => ({ id: c.id, label: categoryLabel(c) })) }] : [],
   );
   const categorySimpleRows: FilterSimpleRow[] = categoryGroups.flatMap((g) => (g.parent ? [] : g.children.map((c) => ({ id: c.id, label: categoryLabel(c) }))));
-  // Cuentas: una moneda con 2+ cuentas es un desplegable; con una sola cuenta, fila simple con la moneda como meta.
-  const accountAccordionGroups: FilterAccordionGroup[] = accountGroups.flatMap((g) =>
-    g.accounts.length >= 2 ? [{ id: g.currency, header: g.currency, allIds: g.accounts.map((a) => a.id), rows: g.accounts.map((a) => ({ id: a.id, label: a.name })) }] : [],
-  );
-  const accountSimpleRows: FilterSimpleRow[] = accountGroups.flatMap((g) => (g.accounts.length >= 2 ? [] : g.accounts.map((a) => ({ id: a.id, label: a.name, meta: a.currencyCode }))));
+  // Cuentas: siempre agrupadas por moneda, con su encabezado aunque tenga una sola cuenta (si no, se lee como parte del grupo de arriba).
+  const accountAccordionGroups: FilterAccordionGroup[] = accountGroups.map((g) => ({ id: g.currency, header: g.currency, allIds: g.accounts.map((a) => a.id), rows: g.accounts.map((a) => ({ id: a.id, label: a.name })) }));
 
   const DATE_PRESETS: Array<{ id: DatePreset; label: string }> = [
     { id: "today", label: t("movements.filters.date.today") },
@@ -223,7 +220,7 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
         <FilterAccordion
           label={t("movements.filters.accounts")}
           groups={accountAccordionGroups}
-          simpleRows={accountSimpleRows}
+          simpleRows={[]}
           selected={filters.accountIds}
           onChange={(accountIds) => onChange({ ...filters, accountIds })}
         />
