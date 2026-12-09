@@ -17,6 +17,7 @@
 // trigger de Postgres), nunca el navegador del usuario final.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@4";
+import { authorize, getAdminKey } from "../_shared/auth.ts";
 
 const requestSchema = z.object({ householdId: z.uuid(), newMemberId: z.uuid() });
 
@@ -69,16 +70,17 @@ function renderEmailHtml(params: { siteUrl: string; householdName: string; membe
 Deno.serve(async (req) => {
   if (req.method !== "POST") return jsonError("method_not_allowed", 405);
 
+  // #093 — `verify_jwt = false` en config.toml: la autorización vive acá, primero de todo.
+  const auth = await authorize(req, "system");
+  if (auth instanceof Response) return auth;
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const adminKey = getAdminKey();
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
   const emailFrom = Deno.env.get("EMAIL_FROM");
   const siteUrl = Deno.env.get("SITE_URL") ?? "https://perze.tortolani.cc";
-  if (!supabaseUrl || !serviceRoleKey) return internalError("missing Supabase env", new Error("SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY"));
+  if (!supabaseUrl || !adminKey) return internalError("missing Supabase env", new Error("SUPABASE_URL/SUPABASE_SECRET_KEYS"));
 
-  const authHeader = req.headers.get("Authorization");
-  const bearerToken = authHeader?.replace(/^Bearer\s+/i, "");
-  if (bearerToken !== serviceRoleKey) return jsonError("unauthenticated", 401);
   if (!resendApiKey || !emailFrom) {
     console.log("[notify-invite-accepted] RESEND_API_KEY/EMAIL_FROM no configurados — sin enviar");
     return new Response(JSON.stringify({ sent: 0 }), { headers: { "Content-Type": "application/json" } });
@@ -94,7 +96,7 @@ Deno.serve(async (req) => {
   if (!parsed.success) return jsonError("invalid_body", 400);
   const { householdId, newMemberId } = parsed.data;
 
-  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const admin = createClient(supabaseUrl, adminKey);
 
   const [{ data: household, error: householdError }, { data: newMember, error: newMemberError }, { data: recipients, error: recipientsError }] = await Promise.all([
     admin.from("households").select("name").eq("id", householdId).maybeSingle(),

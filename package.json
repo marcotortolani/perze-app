@@ -1,6 +1,6 @@
 {
   "name": "personal-finances-app",
-  "version": "0.58.18",
+  "version": "0.58.19",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.12.3",
@@ -16,6 +16,7 @@
     "db:push": "bash scripts/db/push.sh",
     "db:push:prod": "bash scripts/db/push.sh --prod",
     "db:test": "bash scripts/db/test.sh",
+    "db:check-functions-auth": "bash scripts/db/check-functions-auth.sh",
     "db:seed": "bash scripts/db/seed.sh",
     "db:reset": "bash scripts/db-reset.sh",
     "email:assets": "node scripts/generate-email-assets.mjs",

@@ -82,7 +82,7 @@ La cadena de resolución tiene exactamente cuatro pasos: override manual → cot
 
 **RLS.** Toda tabla nace con RLS habilitado y sus políticas en la misma migración. Cada política de `UPDATE` necesita **`USING` y `WITH CHECK`**, las dos: sin `WITH CHECK` se puede mover una fila al household de otro. `auth.uid()` siempre envuelto en `(SELECT auth.uid())`. Las funciones helper van `SECURITY DEFINER` + `SET search_path = ''`. Las entidades hijas heredan acceso con `EXISTS` sobre el padre, nunca con un `household_id` duplicado que puede quedar desincronizado.
 
-**`service_role`** solo en Edge Functions y cron. Jamás en el bundle.
+**Secret key** (`sb_secret_…`, antes `service_role`) solo en Edge Functions y cron. Jamás en el bundle.
 
 **IDs** generados en el cliente (UUID v7) antes de la mutación, para idempotencia. **Excepción acotada: los pasivos de Facturación** (cuentas `payable`, ver más abajo) usan UUID v5 (`invoice-tax:{householdId}:{currency}` y `invoice-partner:{partnerId}:{currency}`, namespace de PERZE). Se crean en el primer cobro, offline y desde cualquier dispositivo: con un id determinista dos dispositivos crean la misma fila y el `23505` se toma como éxito, en vez de dejar dos pasivos duplicados. Vale solo para esas cuentas; todo lo demás sigue siendo v7.
 

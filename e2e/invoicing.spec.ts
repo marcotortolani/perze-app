@@ -7,7 +7,7 @@ import { enableModule, seedDemoHousehold } from "./helpers";
  * Mismo procedimiento que `demo-no-supabase.spec.ts` (URL ficticia, nunca la base real):
  *
  *   lsof -iTCP:3100 -sTCP:LISTEN   # vacío: si hay un `next dev` con el .env.local real, cortarlo antes
- *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9 NEXT_PUBLIC_SUPABASE_ANON_KEY=dummy PW_ONLY_DEV=1 \
+ *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy PW_ONLY_DEV=1 \
  *     pnpm e2e e2e/invoicing.spec.ts e2e/demo-no-supabase.spec.ts --project=mobile-chromium
  *
  * Cualquier pedido a Supabase o a `/api/(fx|prices|instruments)` se aborta y hace fallar el test.

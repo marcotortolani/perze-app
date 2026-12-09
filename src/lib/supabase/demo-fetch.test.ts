@@ -10,7 +10,7 @@ import { AUTH_PASSTHROUGH_TIMEOUT_MS, resetFailOpenLogForTests, withAuthPassthro
 import { isLocalDemoData } from "../demo/demo-session";
 
 vi.mock("@/env", () => ({
-  env: { NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijkl.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-test-key" },
+  env: { NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijkl.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key" },
 }));
 
 const REAL_USER_ID = "11111111-1111-4111-8111-111111111111";

@@ -8,7 +8,7 @@ import { enableModule, seedDemoHousehold } from "./helpers";
  * o a esas rutas desde la primera navegación. Procedimiento (ver el plan):
  *
  *   lsof -iTCP:3100 -sTCP:LISTEN   # vacío: si hay un `next dev` con el .env.local real, cortarlo antes
- *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9 NEXT_PUBLIC_SUPABASE_ANON_KEY=dummy PW_ONLY_DEV=1 \
+ *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy PW_ONLY_DEV=1 \
  *     pnpm e2e e2e/demo-no-supabase.spec.ts --project=mobile-chromium
  *
  * Nunca inicia sesión ni toca la base real.

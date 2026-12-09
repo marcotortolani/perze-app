@@ -244,6 +244,7 @@ Sin el secreto, la ruta de Next devuelve 404 a todo y la función sale en silenc
 comportamiento correcto en un self-host que no activó los resúmenes, pero también el modo de falla
 más fácil de confundir con un bug. Los dos secrets de Vault (`perze_project_url`,
 `perze_service_role_key`) ya están registrados — los usan los cron que existen.
+`perze_service_role_key` es un nombre histórico: hoy guarda la secret key (`sb_secret_…`).
 
 1. **El cálculo, puro y testeado.** Una función que dado (household, profile, período) devuelve el
    resumen ya filtrado por visibilidad. Sin red, sin mail, sin cron. Es donde vive el riesgo real y

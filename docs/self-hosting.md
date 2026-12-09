@@ -33,6 +33,7 @@ deploy de este repo Next.js.
    supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:vos@tudominio.com
    ```
 
+   `supabase/config.toml` ya define el `verify_jwt` de cada función; no hace falta pasar flags.
    Generá tu propio par de claves VAPID (por ejemplo con `web-push generate-vapid-keys` o
    cualquier generador de claves EC P-256) — no reutilices las de otro deploy.
 
@@ -79,19 +80,28 @@ deploy de este repo Next.js.
    | Nombre del secret            | Valor                                                    |
    | ----------------------------- | --------------------------------------------------------- |
    | `perze_project_url`           | `https://TU_PROJECT_REF.supabase.co`                      |
-   | `perze_service_role_key`      | La `service_role` key — **Settings → API** en el dashboard |
+   | `perze_service_role_key`      | La **secret key** (`sb_secret_…`) — **Settings → API Keys** en el dashboard |
 
+   > `perze_service_role_key` es un nombre histórico: guarda la secret key (`sb_secret_…`), no
+   > la `service_role` legacy. Se conserva para no recrear las 10 funciones SQL que lo leen.
+   >
    > **Por qué Vault y no una variable de entorno:** estas funciones SQL corren dentro de
    > Postgres (llamadas por `pg_cron`), no en la app ni en una Edge Function — no tienen
    > acceso a `.env`. Vault es el lugar donde Supabase guarda secretos que un `SECURITY
    > DEFINER` puede leer sin que RLS ni un cliente autenticado los vea nunca.
    >
-   > **Ojo con qué "service_role key" es:** en un proyecto que ya migró al sistema de API
-   > keys nuevo de Supabase (Settings → API muestra `sb_secret_...` en vez del JWT legacy),
-   > `perze_service_role_key` tiene que ser el `sb_secret_...`, no el JWT legacy — un Edge
-   > Function con `verify_jwt = true` devuelve `401 unauthenticated` con el legacy en esos
-   > proyectos, en silencio, sin ningún otro síntoma más que "el mail nunca llega". Si el
-   > dashboard todavía muestra ambos (legacy y nuevo), preferí el `sb_secret_...`.
+   > **Por qué las Edge Functions de sistema tienen `verify_jwt = false`:** la secret key
+   > (`sb_secret_…`) no es un JWT, así que el gateway la rechazaría. Es intencional (ver
+   > `supabase/config.toml`): la autorización vive en el código de cada función, en
+   > `supabase/functions/_shared/auth.ts`, que acepta la secret key y, mientras dure la
+   > transición, la `service_role` legacy. Nunca despliegues `config.toml` sin ese código: dejaría
+   > las funciones abiertas. `bash scripts/db/check-functions-auth.sh` comprueba que respondan
+   > `401` sin credencial.
+   >
+   > **Apagar la `service_role` legacy sin redeploy:** `supabase secrets set
+   > PERZE_DISABLE_LEGACY_KEYS=1` hace que las funciones dejen de aceptarla (dan `401`). Ponelo
+   > antes de desactivar las keys legacy en el dashboard; `supabase secrets unset
+   > PERZE_DISABLE_LEGACY_KEYS` lo revierte.
 
    La notificación de tipo `insights` (detección de anomalías) no se dispara sola: no hay un
    motor de detección del lado servidor todavía — queda como feature pendiente, no como bug.
@@ -105,8 +115,12 @@ deploy de este repo Next.js.
    ```bash
    supabase functions deploy notify-access-request
    supabase functions deploy notify-invite-accepted
+   supabase functions deploy delete-user    # borrar usuarios pendientes desde el panel de operador
    supabase secrets set RESEND_API_KEY=... EMAIL_FROM=notificaciones@tudominio.com SITE_URL=https://tudominio.com
    ```
+
+   Si usás los resúmenes mensuales por mail, desplegá también `monthly-summary`
+   (`supabase functions deploy monthly-summary`, ver `docs/resumen-mensual-por-mail.md`).
 
    Son las mismas credenciales de Resend que usa el mail transaccional de la app (§ 6 de
    `docs/mejora-auth-oauth-y-email.md`), pero cargadas **acá también** — los secrets de Edge
@@ -123,9 +137,39 @@ en tu plataforma de deploy:
 cp .env.example .env.local
 ```
 
-Completá `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` desde
-**Settings → API** en el dashboard de tu proyecto. Las demás son opcionales — ver los
-comentarios de `.env.example`.
+Completá `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`)
+desde **Settings → API Keys** en el dashboard de tu proyecto. Si todavía usás la anon key legacy,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` se acepta como fallback (deprecada). Las demás son opcionales —
+ver los comentarios de `.env.example`.
+
+### Migrar un deploy existente a las keys nuevas
+
+El orden importa: si cambiás el Vault antes de desplegar las funciones, los crons dan `401` en
+silencio. Con las legacy todavía activas:
+
+1. Creá las keys nuevas (Settings → API Keys → "Create new API keys"). No afecta nada.
+2. Desplegá las 8 Edge Functions: `supabase functions deploy`. Aceptan las keys legacy **y** las nuevas.
+   La legacy se acepta solo si el valor de Vault es **idéntico, carácter por carácter**, al
+   `SUPABASE_SERVICE_ROLE_KEY` que Supabase inyecta en las funciones. Puede ser otro JWT
+   `service_role` válido y no coincidir: en TEST pasó, y los crons ya daban `401` antes de este
+   cambio. Para comprobarlo sin ver ningún valor, compará el hash que muestra
+   `supabase secrets list` para `SUPABASE_SERVICE_ROLE_KEY` con:
+
+   ```sql
+   select encode(extensions.digest(decrypted_secret, 'sha256'), 'hex')
+   from vault.decrypted_secrets where name = 'perze_service_role_key';
+   ```
+
+   Si no coinciden, hacé el paso 4 inmediatamente después de este: entre los dos, los crons dan `401`.
+3. Verificá: `bash scripts/db/check-functions-auth.sh --prod` (o sin `--prod` contra tu proyecto de
+   TEST) debe dar `401` sin credencial y con un JWT inválido.
+4. Cambiá el secret `perze_service_role_key` de Vault por tu `sb_secret_…` y comprobá con
+   `select public.trigger_daily_fx_sync();` que la respuesta en `net._http_response` es `200`.
+5. En tu plataforma de deploy, agregá `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y redeployá (las
+   `NEXT_PUBLIC_*` se inlinean en el build).
+6. Esperá un tiempo, poné `PERZE_DISABLE_LEGACY_KEYS=1` y recién después desactivá las keys legacy.
+
+Para volver atrás se deshace en orden inverso (5, 4, 2): primero Vault de nuevo en la legacy.
 
 ## Activar Finnhub (cotizaciones de acciones/ETFs de EE.UU.)
 

@@ -40,7 +40,12 @@ export const env = createEnv({
     // dominio propio todavía, cae a localhost en dev/preview.
     NEXT_PUBLIC_SITE_URL: z.url().optional(),
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+    // #093 — publishable key (`sb_publishable_…`, Settings → API Keys).
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+    // Deprecada (#093): anon key legacy, solo fallback de transición. Se borra
+    // cuando se revoquen las legacy. Hace falta al menos una de las dos
+    // (ver `createFinalSchema`).
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
     // K12 — clave pública VAPID para push. Opcional: sin ella, `more/notifications`
     // sigue mostrando las preferencias, pero `subscribeToPush` falla explícito
     // (nunca en silencio) en vez de dejar suscribirse a un push que no puede llegar.
@@ -66,10 +71,20 @@ export const env = createEnv({
   shared: {
     NODE_ENV: z.enum(["development", "production", "test"]),
   },
+  // Docker Compose pasa `""` para las variables sin definir; sin esto, la
+  // publishable vacía (con la anon como fallback) fallaría la validación.
+  emptyStringAsUndefined: true,
+  // #093 — al menos una de las dos keys, con un mensaje que nombra ambas.
+  createFinalSchema: (shape) =>
+    z.object(shape).refine((v) => Boolean(v.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? v.NEXT_PUBLIC_SUPABASE_ANON_KEY), {
+      path: ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"],
+      message: "Falta NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (o, deprecada, NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+    }),
   experimental__runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
     NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS,

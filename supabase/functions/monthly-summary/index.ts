@@ -25,6 +25,7 @@
 // esto es server-to-server, nunca el navegador de nadie.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@4";
+import { authorize, getAdminKey } from "../_shared/auth.ts";
 
 // TODO(#053-mail): enviar fxRate/original_* en lo que arma el resumen para excluir capturas sin tasa (la despliega Marco, tarjeta aparte).
 const requestSchema = z.object({
@@ -92,15 +93,16 @@ function dayAfter(isoDate: string): string {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return jsonError("method_not_allowed", 405);
 
+  // #093 — `verify_jwt = false` en config.toml: la autorización vive acá, primero de todo.
+  const auth = await authorize(req, "system");
+  if (auth instanceof Response) return auth;
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const adminKey = getAdminKey();
   const summarySecret = Deno.env.get("MONTHLY_SUMMARY_SECRET");
   const siteUrl = Deno.env.get("SITE_URL") ?? "https://perze.tortolani.cc";
   const endpoint = Deno.env.get("SUMMARY_ENDPOINT") ?? `${siteUrl}/api/emails/monthly-summary`;
-  if (!supabaseUrl || !serviceRoleKey) return internalError("missing Supabase env", new Error("SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY"));
-
-  const bearerToken = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-  if (bearerToken !== serviceRoleKey) return jsonError("unauthenticated", 401);
+  if (!supabaseUrl || !adminKey) return internalError("missing Supabase env", new Error("SUPABASE_URL/SUPABASE_SECRET_KEYS"));
 
   // Sin secreto compartido la ruta de Next devuelve 404 a todo: mejor no
   // salir a pegarle y decirlo acá.
@@ -123,7 +125,7 @@ Deno.serve(async (req) => {
   const to = dayAfter(periodEnd);
   const previousFrom = `${previousPeriodStart}T00:00:00.000Z`;
 
-  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const admin = createClient(supabaseUrl, adminKey);
 
   const { data: household, error: householdError } = await admin
     .from("households")

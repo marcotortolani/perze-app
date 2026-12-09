@@ -17,9 +17,10 @@
 // una transacción.
 //
 // Deploy: `supabase functions deploy daily-inflation-sync`
-// Usa `SUPABASE_SERVICE_ROLE_KEY`, que Supabase ya inyecta a toda Edge
-// Function. No necesita ningún secret propio (sin key).
+// Usa la secret key que Supabase inyecta (`SUPABASE_SECRET_KEYS`, o la `service_role`
+// legacy) y autoriza con `_shared/auth.ts` (#093). No necesita ningún secret propio (sin key).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { authorize, getAdminKey } from "../_shared/auth.ts";
 
 /**
  * La serie completa arranca en 1943 — componerla entera desborda
@@ -69,8 +70,12 @@ function buildIndex(changes: MonthlyChange[], existingIds: Map<string, string>):
   return rows;
 }
 
-Deno.serve(async () => {
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+Deno.serve(async (req) => {
+  // #093 — `verify_jwt = false` en config.toml: la autorización vive acá.
+  const auth = await authorize(req, "system");
+  if (auth instanceof Response) return auth;
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, getAdminKey()!);
 
   const res = await fetch("https://api.argentinadatos.com/v1/finanzas/indices/inflacion");
   if (!res.ok) return new Response(JSON.stringify({ error: `argentinadatos respondió ${res.status}` }), { status: 502 });

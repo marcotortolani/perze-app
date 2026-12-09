@@ -28,6 +28,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
 import { z } from "npm:zod@4";
+import { authorize, getAdminKey } from "../_shared/auth.ts";
 
 const HOUSEHOLD_KINDS = ["budget_alerts", "weekly_summary", "recurring_reminders", "insights", "card_statement_due", "household_joined", "settle_up_reminder"] as const;
 const PROFILE_KINDS = ["household_invite", "app_update"] as const;
@@ -81,6 +82,13 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: "method_not_allowed" }), { status: 405, headers: { "Content-Type": "application/json" } });
   }
 
+  // #093 — `verify_jwt = false` en config.toml: la autorización vive acá y va
+  // antes de VAPID y del body, así un 401 no depende de la config ni parsea
+  // el body de un anónimo. Callers legítimos: sistema (secret key o la
+  // `service_role` legacy) o un usuario autenticado (reglas más abajo).
+  const auth = await authorize(req, "system_or_user");
+  if (auth instanceof Response) return auth;
+
   const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
   const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
   const vapidSubject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:noreply@example.com";
@@ -110,13 +118,12 @@ Deno.serve(async (req) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const admin = createClient(supabaseUrl, serviceRoleKey);
+  const admin = createClient(supabaseUrl, getAdminKey()!);
 
   // E1 — resolver el llamador desde el JWT, nunca confiar en el body solo.
   // Tres callers legítimos:
-  // (a) un cron/trigger de sistema (pg_cron+pg_net) con el propio
-  //     `service_role` key como Bearer — máxima confianza, puede pedir
+  // (a) un cron/trigger de sistema (pg_cron+pg_net) con la secret key
+  //     (o la `service_role` legacy) como Bearer — máxima confianza, puede pedir
   //     cualquier modelo (household o profile-scoped, incluido broadcast).
   // (b) un usuario real pidiendo un household-scoped kind — se confirma
   //     que pertenece a ESE household, o cualquiera con un householdId
@@ -125,22 +132,8 @@ Deno.serve(async (req) => {
   //     (broadcast) — reservado a `is_app_admin`. Con `profileIds` no hay
   //     caso de uso legítimo desde un usuario común hoy (los dos triggers
   //     que lo usan corren como sistema), así que queda cerrado a sistema.
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader) {
-    return new Response(JSON.stringify({ error: "unauthenticated" }), { status: 401, headers: { "Content-Type": "application/json" } });
-  }
-  const bearerToken = authHeader.replace(/^Bearer\s+/i, "");
-  const isSystemCaller = bearerToken === serviceRoleKey;
-
-  if (!isSystemCaller) {
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const callerClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
-    const {
-      data: { user: caller },
-    } = await callerClient.auth.getUser();
-    if (!caller) {
-      return new Response(JSON.stringify({ error: "unauthenticated" }), { status: 401, headers: { "Content-Type": "application/json" } });
-    }
+  if (auth.kind === "user") {
+    const caller = { id: auth.userId };
 
     if (householdId) {
       const { data: callerMembership, error: membershipError } = await admin
