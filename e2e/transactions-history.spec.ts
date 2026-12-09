@@ -188,4 +188,18 @@ test.describe("historial de movimientos (#116)", () => {
     await page.getByRole("button", { name: "Limpiar todo" }).click();
     await expect(page).not.toHaveURL(/from=|to=|range=/);
   });
+
+  test("Filtros: Categorías y Cuentas son filas con valor resumido que abren un selector (#124)", async ({ page }) => {
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    const categories = page.getByRole("button", { name: /^Categorías/ });
+    await expect(categories).toContainText("Todas");
+
+    await categories.click();
+    // "Todas" de un grupo marca al padre y a todas sus hijas; el valor de la fila lo resume.
+    await page.getByRole("checkbox", { name: "Todas" }).first().click();
+    await expect(page.getByRole("checkbox", { name: "Todas" }).first()).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Listo" }).click();
+    await expect(categories).toContainText("· todas");
+  });
 });
