@@ -96,9 +96,7 @@ export function createTabBarScrollController(): TabBarScrollController {
       const previous = lastTops.get(source);
       lastTops.set(source, top);
 
-      // Durante el bloqueo se sigue la posición (para no leer el ajuste del
-      // navegador como un gesto) pero no se decide nada.
-      if (frozen || now < lockedUntil) {
+      if (frozen) {
         accumulated = 0;
         return null;
       }
@@ -108,12 +106,24 @@ export function createTabBarScrollController(): TabBarScrollController {
       const delta = previous === undefined ? 0 : top - previous;
       if (delta === 0) return null;
 
+      // Arriba de todo, al final y contenido corto mandan SIEMPRE, también durante el
+      // bloqueo: un salto único hasta el tope (sin más eventos después) no puede dejar
+      // la barra oculta ahí. No reintroduce oscilación: ocultar exige estar a más de
+      // `tabBarHeight + HIDE_AFTER_PX` del final, así que el recorte del navegador al
+      // crecer el scroller nunca cae en estas zonas.
       const atTop = top <= TOP_ZONE_PX;
       const atEnd = maxTop - top <= END_EPSILON_PX;
       const shortContent = maxTop < tabBarHeight * 2;
       if (atTop || atEnd || shortContent) {
         accumulated = 0;
         return state === "hidden" ? change("visible", now, lockMs) : null;
+      }
+
+      // Durante el bloqueo se sigue la posición (para no leer el ajuste del
+      // navegador como un gesto) pero no se decide nada más.
+      if (now < lockedUntil) {
+        accumulated = 0;
+        return null;
       }
 
       // Histéresis: el acumulador se reinicia al cambiar de dirección.

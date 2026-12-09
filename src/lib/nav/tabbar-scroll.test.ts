@@ -123,6 +123,23 @@ describe("createTabBarScrollController", () => {
     expect(c.state).toBe("hidden");
   });
 
+  it("salto único hasta arriba de todo dentro del bloqueo: visible igual", () => {
+    const { c, at, wait } = setup();
+    at(500);
+    expect(at(520)).toBe("hidden");
+    wait(50);
+    expect(at(0)).toBe("visible");
+    expect(c.state).toBe("visible");
+  });
+
+  it("salto único hasta el final dentro del bloqueo: visible igual", () => {
+    const { at, wait } = setup();
+    at(500);
+    at(520);
+    wait(50);
+    expect(at(4400)).toBe("visible");
+  });
+
   it("pasado el bloqueo se re-basa con el top actual", () => {
     const { c, at, wait } = setup();
     at(500);

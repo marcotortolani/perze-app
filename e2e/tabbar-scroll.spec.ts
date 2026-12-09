@@ -251,16 +251,17 @@ test.describe("mobile", () => {
   });
 });
 
-test.describe("mobile (hallazgo)", () => {
-  // Hallazgo: si dentro del bloqueo posterior a ocultar (~320 ms) el scroll llega arriba de todo, ese `scroll` se
-  // descarta (`update` devuelve null por el bloqueo) y si no llega otro evento (salto único, no un fling con muchos frames) la barra queda oculta en el tope.
-  test.fixme("subir hasta arriba de todo dentro del bloqueo de 320 ms deja la barra visible", async ({ page }) => {
-    await installGuard(page);
+test.describe("mobile (salto único)", () => {
+  // Si dentro del bloqueo posterior a ocultar (~320 ms) el scroll llega arriba de todo en un salto único (sin más
+  // eventos después), la barra tiene que volver igual: arriba de todo manda también durante el bloqueo.
+  test("subir hasta arriba de todo dentro del bloqueo de 320 ms deja la barra visible", async ({ page }) => {
+    const hits = await installGuard(page);
     await seedDemoHousehold(page);
     await page.goto("/transactions");
     await scrollDownUntilHidden(page);
     await scrollScreenBy(page, -2000);
     await expect(slot(page)).toHaveAttribute("data-tabbar", "visible", { timeout: 3_000 });
+    expect(hits, `pedidos a Supabase en demo:\n${hits.join("\n")}`).toEqual([]);
   });
 });
 

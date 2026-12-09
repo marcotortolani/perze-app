@@ -94,6 +94,20 @@ describe("useTabBarScrollHide", () => {
     expect(result.current.hidden).toBe(false);
   });
 
+  it("salto único hasta arriba de todo dentro del bloqueo deja la barra visible", () => {
+    const fx = mount();
+    const { result } = render(fx);
+    scrollTo(fx.scroller, 500);
+    runFrame();
+    scrollTo(fx.scroller, 520);
+    runFrame();
+    expect(result.current.hidden).toBe(true);
+    nowMs += 50; // dentro del bloqueo de 320 ms
+    scrollTo(fx.scroller, 0);
+    runFrame();
+    expect(result.current.hidden).toBe(false);
+  });
+
   it("varios eventos en el mismo frame: una sola lectura y un solo render", () => {
     const fx = mount();
     let renders = 0;
