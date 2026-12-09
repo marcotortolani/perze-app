@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.34] — 2026-12-09
+
+### Historial de Movimientos: respeta los filtros y deja elegir la vista (#116)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. (0.58.33 es #115, en otra rama.)
+
+- **Causa:** `page.tsx` no le pasaba `filters` ni `?payee=` al panel y `TransactionsHistoryPanel` sumaba todo el año sin `matchesNonDateFilters`: con Tipo = Ingreso cada mes mostraba el neto de TODO. Además agrupaba por mes calendario (contra la decisión cerrada del Día de cierre) y los chips de período del sheet seguían visibles sin efecto con un período elegido.
+- **`lib/analytics/history-series.ts` (nuevo, puro):** `historyPeriods` (12 períodos del household con `periodBoundsAt`), `historyBuckets` (bigint, solo `classifyCashFlow`; `needs_fx` excluido y contado; el conteo usa `collapseInvoiceCollections` como la lista, #113), `seriesValue`, `parseHistoryView`, `effectiveHistoryView` (Gasto/Ingreso fijan la vista y ocultan el selector; Transferencia/Ajuste no suman).
+- **Panel:** reescrito con ventana de 12 períodos y flechas, `SegmentedControl` Balance/Ingresos/Egresos (`?hview=`, no filtra la lista), chips de filtros activos neutros que se quitan de a uno (`TransactionsHistoryFilterChips`), `NeedsFxBanner` con el conteo de la ventana, `ChartCard` con `DivergingBar`/`BarChart` y tabla (`TransactionsHistoryChart`, trae el historial completo solo en vista tabla, más reciente arriba), mínimo de 30 días y estados vacío por filtro / error / cargando. Etiquetas por rango ("25 nov – 24 dic") con cierre distinto de 1 (`history-labels.ts`).
+- **Filtros:** `page.tsx` pasa `filters` y `payeeId`; las etiquetas del historial completo se piden solo con un filtro de etiqueta activo.
+- **Períodos:** `periodKeyFromParams` (inversa de `periodBoundsAt`) en `calendar-scope.ts`; `useHistoryView` expone `selectedPeriod`/`selectPeriod`/`view`/`setView`; el chip "Quitar período" de la lista usa la etiqueta del período.
+- **Lista:** con el historial abierto y sin período elegido el preset de fecha vuelve a mostrarse y contarse (`dateOwnedByView`).
+- **`transactionsRepo.yearRange`:** suma `firstOccurredAt` (la misma lectura puntual) para el mínimo de historial y la flecha ‹.
+- i18n es/en/pt: `transactions.history.*` (se retiran `year` y `chooseYear`); `formatMonthShort` y `formatMonthYearShort`.
+- **Tests:** `history-series.test.ts` (agregación en bigint, cierre 1 y 25, bordes, needs_fx, cobros agrupados, matriz tipo/vista y paridad período-resumen de la lista con cada filtro), `calendar-scope.test.ts` (`periodKeyFromParams`), `transactions-repo.test.ts` (`firstOccurredAt`).
+
 ## [0.58.32] — 2026-12-09
 
 ### En una factura se elige la moneda, y la cuenta de cobro es de esa moneda (#114)

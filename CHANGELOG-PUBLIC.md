@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.34 — 9 de diciembre de 2026
+
+### Mejorado
+
+- El Historial de Movimientos ahora respeta los filtros que tengas puestos (tipo, cuenta, categoría, etiqueta, comercio y más) y sus totales coinciden con la lista al tocar un período.
+- Podés elegir cómo ver el Historial: Balance, Ingresos o Egresos, con un gráfico de los últimos 12 períodos y su tabla. Los períodos siguen tu día de cierre.
+
 ## 0.58.32 — 9 de diciembre de 2026
 
 ### Mejorado
