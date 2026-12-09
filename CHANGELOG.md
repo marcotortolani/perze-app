@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.18] — 2026-12-08
+
+### Documentación de los dos entornos: producción y TEST (#097)
+
+Solo documentación. Sin cambios de código, esquema ni dependencias.
+
+- `docs/self-hosting.md`:
+  - Nueva sección "Dos proyectos: producción y TEST". Tiene una tabla con quién usa cada proyecto, `NEXT_PUBLIC_PERZE_ENV`, migraciones y datos.
+  - Explica el guard de `SUPABASE_PROD_PROJECT_REF`, `db:push:prod`, `db:test`, `db:seed` y el login con contraseña solo en dev.
+  - Cómo separar Production y Preview en Vercel.
+  - § 5 aclara que TEST se siembra con `pnpm db:seed`.
+- `CLAUDE.md` § Stack: un párrafo sobre los dos proyectos remotos y los comandos `db:*`.
+- La configuración de Preview en Vercel (URL y key de TEST, `NEXT_PUBLIC_PERZE_ENV=dev`) la carga Marco desde el dashboard: el CLI 62.2.0 no garantiza separar una variable compartida entre Preview y Production sin tocar Production.
+
 ## [0.58.17] — 2026-12-08
 
 ### `admin_purge_user` ya no falla en hogares de un solo owner (#098)

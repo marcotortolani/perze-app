@@ -46,6 +46,14 @@ Antes de escribir código contra un documento, verificá que no haya otra copia:
 
 Dos consecuencias prácticas. Las migraciones **se escriben a mano** desde `docs/01-arquitectura-datos.md`, que ya tiene el schema completo: no se generan por diff. Y no existe el ciclo `db reset`: mientras no haya datos que conservar, el equivalente es un script que limpia el esquema y re-aplica todo — y si lo escribís, verificá los `GRANT` de los roles de Supabase después de recrear el esquema, que es donde eso se rompe.
 
+**Dos proyectos remotos: producción y TEST.** El repo se enlaza a TEST, y ahí se escribe, se
+testea y se siembra sin miedo. `SUPABASE_PROD_PROJECT_REF` en `.env.local` hace que `pnpm db:push`,
+`db:test`, `db:seed` y `db:reset` se nieguen a correr contra producción. A producción solo se llega
+con `pnpm db:push:prod`, que muestra un dry-run y pide escribir el ref. `NEXT_PUBLIC_PERZE_ENV=dev`
+marca la app como TEST (franja, título, ícono y manifest), y en `pnpm dev` habilita el login con
+contraseña para los usuarios de `pnpm db:seed`. Los previews de Vercel usan TEST. Detalle en
+`docs/self-hosting.md` § "Dos proyectos: producción y TEST".
+
 El proyecto remoto del plan gratuito **se pausa a la semana sin actividad**. Cuando `db push` falle por conexión después de unos días sin tocar el proyecto, el problema casi seguro es ese y se despausa desde el panel — no persigas un bug de red.
 
 ---
