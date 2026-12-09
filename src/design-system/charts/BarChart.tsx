@@ -1,4 +1,7 @@
+"use client";
+
 import type { CSSProperties } from "react";
+import { BarTooltip, useBarTooltip } from "./bar-tooltip";
 
 export interface BarDatum {
   label: string;
@@ -7,6 +10,8 @@ export interface BarDatum {
   color?: string | undefined;
   /** Valor formateado, se dibuja solo en la barra máxima. */
   display?: string | undefined;
+  /** Período completo para el tooltip; por defecto `label`. */
+  tooltipLabel?: string | undefined;
 }
 
 export interface BarChartProps {
@@ -19,11 +24,13 @@ export interface BarChartProps {
   labelExtremes?: boolean | undefined;
   /** D12/auditoría: resumen para lectores de pantalla. Sin esto el SVG es mudo o se lee fragmento por fragmento. Por defecto se arma de `data` (label + value); pasá esto para un resumen mejor con contexto que el componente no tiene (unidad, período). */
   ariaLabel?: string | undefined;
+  /** Opt-in: tooltip con período y `display` de cada barra (hover, tap, foco por teclado; Escape o tap afuera cierra). */
+  tooltip?: boolean | undefined;
   style?: CSSProperties | undefined;
 }
 
 /** Gráfico de barras: extremos redondeados de 4px anclados a la baseline, grilla recesiva, sin fondo de gráfico. */
-export function BarChart({ data = [], height = 130, color = "var(--data-1)", gridLines = 3, labelExtremes = true, ariaLabel, style }: BarChartProps) {
+export function BarChart({ data = [], height = 130, color = "var(--data-1)", gridLines = 3, labelExtremes = true, ariaLabel, tooltip = false, style }: BarChartProps) {
   const w = 320;
   const h = height;
   const base = h - 30;
@@ -34,8 +41,13 @@ export function BarChart({ data = [], height = 130, color = "var(--data-1)", gri
   const maxDatum = data[maxIdx];
   const summary = ariaLabel ?? data.map((d) => `${d.label}: ${d.display ?? d.value}`).join(", ");
 
-  return (
-    <svg role="img" aria-label={summary} viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto", display: "block", ...style }}>
+  const { activeIdx: activeBar, setWrapperEl, setTipEl, sizes, handlers } = useBarTooltip();
+  const active = tooltip && activeBar !== null ? data[activeBar] : undefined;
+  const activeIdx = activeBar ?? 0;
+  const anchorY = active ? base - (active.value / max) * (base - 20) : 0;
+
+  const svg = (
+    <svg role={tooltip ? "group" : "img"} aria-label={summary} viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto", display: "block", ...style }}>
       {Array.from({ length: gridLines }, (_, i) => {
         const y = base - ((i + 1) / (gridLines + 1)) * base;
         return <line key={i} x1="0" y1={y} x2={w} y2={y} stroke="var(--gridline)" strokeWidth="1" />;
@@ -59,6 +71,42 @@ export function BarChart({ data = [], height = 130, color = "var(--data-1)", gri
           {maxDatum.display ?? ""}
         </text>
       ) : null}
+      {tooltip && active ? <rect x={activeIdx * slot} y={0} width={slot} height={h} rx="4" fill="none" stroke="var(--primary-ink)" strokeWidth="2" pointerEvents="none" /> : null}
+      {tooltip
+        ? data.map((d, i) => (
+            <rect
+              key={`hit-${i}`}
+              role="img"
+              tabIndex={0}
+              aria-label={`${d.tooltipLabel ?? d.label}: ${d.display ?? d.value}`}
+              x={i * slot}
+              y={0}
+              width={slot}
+              height={h}
+              fill="transparent"
+              style={{ outline: "none" }}
+              {...handlers(i)}
+            />
+          ))
+        : null}
     </svg>
+  );
+
+  if (!tooltip) return svg;
+  return (
+    <div ref={setWrapperEl} style={{ position: "relative" }}>
+      {svg}
+      {active ? (
+        <BarTooltip
+          text={`${active.tooltipLabel ?? active.label} · ${active.display ?? active.value}`}
+          centerX={activeIdx * slot + slot / 2}
+          anchorY={anchorY}
+          viewWidth={w}
+          containerWidth={sizes.container}
+          tipWidth={sizes.tip}
+          setTipEl={setTipEl}
+        />
+      ) : null}
+    </div>
   );
 }
