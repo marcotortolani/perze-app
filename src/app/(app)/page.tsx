@@ -69,8 +69,8 @@ export default function HomePage() {
     <div className="scroll-fade-bottom" data-scroll-overflow={overflowing} style={{ "--scroll-fade-inset-right": "8px", height: "100%", minHeight: 0 } as CSSProperties}>
       <div
         ref={scrollerRef}
-        className="pb-[calc(var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right"
-        style={{ height: "100%", minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", paddingTop: 8 }}
+        className="pb-[calc(var(--chrome-bottom)_+_var(--block-gap)_+_18px)] lg:pb-8 scroll-gutter-right"
+        style={{ height: "100%", minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", paddingTop: "calc(var(--chrome-top) + 8px)" }}
       >
       {/* `AnimatedBanner`: los 5 banners de acá abajo aparecían con su
           propia animación de montaje pero desaparecían de golpe (mismo

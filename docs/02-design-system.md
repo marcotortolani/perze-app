@@ -313,6 +313,14 @@ export const spring = {
 export const ease = { micro: 120, fast: 180, base: 240, slow: 320 } as const;
 ```
 
+**Tokens de CSS nuevos (#120)** — en `globals.css`:
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` | Desplazamientos de chrome (tab bar y header mobile): ease-in-out suave, sin el arranque brusco de `--ease-out-expo`. |
+| `--chrome-top` | `calc(var(--safe-top) + 12px + var(--header-height))`; `0px` ≥ 1024 px | Alto que el header mobile superpuesto reserva arriba (§ 8). |
+| `--chrome-bottom` | `var(--tabbar-total-height)`; `0px` ≥ 1024 px | Alto que el tab bar mobile superpuesto reserva abajo (§ 8). |
+
 **Ninguna transición de interfaz supera 320 ms.** Una transición de interfaz es la que el usuario tiene que *esperar* para seguir operando: abrir una pantalla, un sheet, un tab, un estado.
 
 Hay exactamente **cuatro excepciones documentadas**, todas de tipo "celebración o lectura", ninguna bloqueante — la UI ya es interactiva mientras corren:
@@ -415,9 +423,11 @@ Tab bar (5 slots, el central es el FAB)
 - **Cuarto slot** — configurable por el usuario (ver abajo). Default: **Análisis**
 - **Más** — índice de secciones, nunca un menú hamburguesa
 
-**Tab bar mobile (< 1024 px): se oculta con el scroll** (#112). Baja más de 12 px acumulados → se oculta; sube más de 8 → vuelve. El "+" central va con la barra. El slot se colapsa en el flujo (a `--safe-bottom`), así que lo que se apoya sobre la barra (el botón "Nueva factura", la barra de selección) baja solo con ella. Siempre visible: en los primeros 64 px, al llegar al final, en contenido corto (rango scrolleable < 2 × alto de la barra), al cambiar de ruta y cuando el foco del teclado entra a la barra. Con un campo de texto enfocado (teclado abierto) queda quieta. No usa `inert` ni `aria-hidden`. Motion: 240 ms `--ease-out-expo`; Reducida 120 ms; Mínima, solo un fundido de 100 ms sin desplazamiento (§ 5.4). Desktop (≥ 1024 px) no cambia.
+**Tab bar y header mobile (< 1024 px): se ocultan con el scroll, superpuestos al contenido** (#112, #115, #120). Un solo detector para ambos: bajar más de 48 px acumulados los oculta; subir más de 24 los vuelve (que un temblor del dedo no los traiga). Van **encima** de `<main>`, con alto fijo: el sitio que ocupan se reserva con `padding` fijo (`--chrome-top` arriba, `--chrome-bottom` abajo, 0 en desktop), así que ocultar o mostrar **no mueve el contenido ni cambia el alto del scroller**. Ocultar es solo un `transform`: el tab bar se traslada entero con su safe area (sin franja; el contenido se ve por detrás del indicador de inicio) y el "+" central va con él; el header sube por detrás de la franja de safe area superior, que queda siempre sólida `--page` (legibilidad de la hora/el notch, decisión #115). Siempre visibles: en los primeros 64 px, en contenido corto (rango scrolleable < alto de las barras), al cambiar de ruta y cuando el foco del teclado entra en ellas. Bajar hasta el final los deja ocultos (sin regla de "final"). Con un campo de texto enfocado (teclado abierto) quedan quietos. No usan `inert` ni `aria-hidden`. Los slots (`.tabbar-slot`, `.header-slot`) tienen `pointer-events: none`; solo la barra y la franja los reciben.
 
-**Header mobile (< 1024 px): se oculta junto con el tab bar** (#115). Mismo estado del hook de #112 (un solo detector): se ocultan y vuelven a la vez, con los mismos umbrales, zonas de "siempre visible" y motion (240 ms `--ease-out-expo`; Reducida 120 ms; Mínima, fundido de 100 ms sin desplazamiento). Misma técnica que la barra: el slot (`.header-slot`) sigue en el flujo y colapsa su alto, el contenido se desplaza con `transform`. La safe area superior (notch / barra de estado) queda siempre cubierta por un fondo sólido `--page`: oculto, solo queda esa franja. El foco del teclado dentro del header lo vuelve a mostrar. Desktop no cambia.
+Dónde vive la reserva: en pantallas sin scroller propio, el `padding` de `<main>`. En las de scroller propio (`OWN_SCROLLER_ROUTES` en `app-shell.tsx`), en el padding interno de SU scroller (`paddingTop` con `--chrome-top`, `pb` con `--chrome-bottom`): la lista pasa por detrás de ambas barras y al ocultarlas no queda ninguna franja. Lo que en desktop va fijo arriba de la lista (totales de Cuentas, filtros de Movimientos, buscador de Facturas) en mobile es el primer contenido DENTRO del scroller y scrollea con ella; la franja de totales de Movimientos solo se pega (`sticky`) en desktop. Lo apoyado al pie usa `.chrome-follow-bottom`: bloque sólido (la barra de selección de /transactions, sticky; el botón "Nueva factura", absoluto al pie en mobile para que el scroller llegue al borde) que se sube `--chrome-bottom` para apoyarse en el tab bar y baja a `--safe-bottom` cuando se oculta.
+
+Motion: 320 ms (`--duration-slow`, el techo) con `--ease-standard` (`cubic-bezier(0.4, 0, 0.2, 1)`, sin el arranque brusco de `--ease-out-expo`); Reducida 120 ms; Mínima, solo un fundido de 100 ms sin desplazamiento (§ 5.4). Desktop (≥ 1024 px) no cambia.
 
 Los módulos apagados no aparecen en ningún lado, y su código no llega al bundle.
 

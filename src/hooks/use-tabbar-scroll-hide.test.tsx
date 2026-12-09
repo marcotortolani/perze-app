@@ -82,14 +82,14 @@ describe("useTabBarScrollHide", () => {
     const { result } = render(fx);
     scrollTo(fx.scroller, 500);
     runFrame();
-    scrollTo(fx.scroller, 520);
+    scrollTo(fx.scroller, 550);
     runFrame();
     expect(result.current.hidden).toBe(true);
 
     nowMs += LOCK + 1;
-    scrollTo(fx.scroller, 520);
+    scrollTo(fx.scroller, 550);
     runFrame();
-    scrollTo(fx.scroller, 505);
+    scrollTo(fx.scroller, 520);
     runFrame();
     expect(result.current.hidden).toBe(false);
   });
@@ -99,7 +99,7 @@ describe("useTabBarScrollHide", () => {
     const { result } = render(fx);
     scrollTo(fx.scroller, 500);
     runFrame();
-    scrollTo(fx.scroller, 520);
+    scrollTo(fx.scroller, 550);
     runFrame();
     expect(result.current.hidden).toBe(true);
     nowMs += 50; // dentro del bloqueo de 320 ms
@@ -108,15 +108,15 @@ describe("useTabBarScrollHide", () => {
     expect(result.current.hidden).toBe(false);
   });
 
-  it("con el alto de tab bar + header (#115) no oculta cerca del final", () => {
+  it("bajar hasta el final la deja oculta", () => {
     const fx = mount();
     const { result } = render(fx, { measureTabBar: () => 132 });
-    // máx = 4400; a 130 px del final (< 132 + 12) no se oculta.
-    scrollTo(fx.scroller, 4250);
+    // máx = 4400.
+    scrollTo(fx.scroller, 4300);
     runFrame();
-    scrollTo(fx.scroller, 4270);
+    scrollTo(fx.scroller, 4400);
     runFrame();
-    expect(result.current.hidden).toBe(false);
+    expect(result.current.hidden).toBe(true);
   });
 
   it("un solo estado para ambas barras: reveal() muestra todo", () => {
@@ -124,7 +124,7 @@ describe("useTabBarScrollHide", () => {
     const { result } = render(fx);
     scrollTo(fx.scroller, 500);
     runFrame();
-    scrollTo(fx.scroller, 520);
+    scrollTo(fx.scroller, 550);
     runFrame();
     expect(result.current.hidden).toBe(true);
     act(() => result.current.reveal());
@@ -146,7 +146,7 @@ describe("useTabBarScrollHide", () => {
     scrollTo(fx.scroller, 500);
     runFrame();
     const before = renders;
-    const reads = vi.fn(() => 520);
+    const reads = vi.fn(() => 550);
     Object.defineProperty(fx.scroller, "scrollTop", { get: reads, configurable: true });
     for (let i = 0; i < 10; i++) fx.scroller.dispatchEvent(new Event("scroll"));
     expect(frameCallbacks).toHaveLength(1);
@@ -172,7 +172,7 @@ describe("useTabBarScrollHide", () => {
     for (const el of [outside, inner]) {
       scrollTo(el, 500);
       runFrame();
-      scrollTo(el, 540);
+      scrollTo(el, 560);
       runFrame();
     }
     expect(frameCallbacks).toHaveLength(0);
@@ -191,9 +191,9 @@ describe("useTabBarScrollHide", () => {
     runFrame();
     expect(result.current.hidden).toBe(false);
     input.blur();
-    scrollTo(fx.scroller, 560);
+    scrollTo(fx.scroller, 570);
     runFrame();
-    scrollTo(fx.scroller, 580);
+    scrollTo(fx.scroller, 620);
     runFrame();
     expect(result.current.hidden).toBe(true);
   });
@@ -214,7 +214,7 @@ describe("useTabBarScrollHide", () => {
     const { result } = render(fx);
     scrollTo(fx.scroller, 500);
     runFrame();
-    scrollTo(fx.scroller, 520);
+    scrollTo(fx.scroller, 550);
     runFrame();
     expect(result.current.hidden).toBe(true);
     act(() => result.current.reveal());
@@ -234,7 +234,7 @@ describe("useTabBarScrollHide", () => {
     );
     scrollTo(fx.scroller, 500);
     runFrame();
-    scrollTo(fx.scroller, 520);
+    scrollTo(fx.scroller, 550);
     runFrame();
     expect(result.current.hidden).toBe(true);
     key = "/accounts";

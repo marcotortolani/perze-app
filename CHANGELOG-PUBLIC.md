@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.38 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En el celular, la barra de arriba y la de abajo ahora se esconden con una animación más suave, y al esconderse el contenido ya no salta ni queda una franja abajo. Tampoco reaparecen solas al llegar al final de la pantalla.
+
 ## 0.58.37 — 9 de diciembre de 2026
 
 ### Mejorado
