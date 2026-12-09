@@ -84,7 +84,7 @@ export function CategorySheet({ target, onClose, onSave, onArchive, onRestore, o
     // se estira para llenar ese ancho — una sola fila larguísima por grupo,
     // con los íconos separados por huecos enormes, en vez de un grid
     // compacto que envuelve en varias filas como en mobile.
-    <Sheet open={target !== null} title={title} onClose={onClose} height="auto" style={{ maxWidth: "var(--content-max-width)" }}>
+    <Sheet open={target !== null} title={title} onClose={onClose} height="auto">
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         <Input label={t("capture.category.editName")} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus={target?.mode === "create"} />
         <div>

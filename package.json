@@ -1,6 +1,6 @@
 {
   "name": "personal-finances-app",
-  "version": "0.58.45",
+  "version": "0.58.46",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.12.3",

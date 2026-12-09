@@ -682,7 +682,7 @@ function CategoryManagerForm({
       />
       {/* Único lugar donde el módulo de 3 opciones reaparece después de la
           primera vez — bajo demanda, nunca como bloque permanente. */}
-      <Sheet open={changeTemplateOpen} title={t("categoryTemplate.changeTemplateTitle")} onClose={() => setChangeTemplateOpen(false)} height="auto" style={{ maxWidth: "var(--content-max-width)" }}>
+      <Sheet open={changeTemplateOpen} title={t("categoryTemplate.changeTemplateTitle")} onClose={() => setChangeTemplateOpen(false)} height="auto">
         <TemplatePicker choice={choice} onChoice={setChoice} onApply={() => void handleSaveTemplate()} applying={savingTemplate} applyVariant="primary" />
       </Sheet>
     </div>

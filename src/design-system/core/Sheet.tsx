@@ -1,4 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { Overlay } from "./Overlay";
 
 export interface SheetProps {
@@ -25,12 +26,14 @@ export interface SheetProps {
  */
 export function Sheet({ open = true, title, children, onClose, height = "auto", style }: SheetProps) {
   const titleId = useId();
+  const isDesktop = useIsDesktop();
   return (
     <Overlay open={open} onClose={onClose ?? (() => {})} variant="sheet" height={height} style={style} labelledBy={title ? titleId : undefined}>
       {/* Agarradera + título: fuera del área que scrollea, ver el comentario
           de `overflow` en `Overlay` — quedan fijos arriba sea cual sea el
           contenido de abajo. */}
-      <div style={{ flexShrink: 0, width: 36, height: 4, borderRadius: 999, background: "var(--border)", margin: "0 auto 14px" }} />
+      {/* Sin agarradera en desktop: ahí es un diálogo centrado, no se arrastra. */}
+      {isDesktop ? null : <div style={{ flexShrink: 0, width: 36, height: 4, borderRadius: 999, background: "var(--border)", margin: "0 auto 14px" }} />}
       {title ? (
         <h2
           id={titleId}

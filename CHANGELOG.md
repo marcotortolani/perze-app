@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.46] — 2026-12-09
+
+### Sheets en desktop: diálogo centrado de 560 px (#127)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Mobile no cambia.
+
+- **`Overlay` (variant `sheet`)** desde `lg` (`useIsDesktop`): centrado vertical y horizontal, `width: 100%` + `maxWidth: 560`, `--radius-sheet` en las cuatro esquinas, `maxHeight: 85dvh`, padding inferior sin safe-area, fundido + escala 0.96 → 1 (la transición de la variant `dialog`, 240 ms; 0 con intensidad Mínima). Reemplaza el parche de v0.9.30 (`width: 90%`, `maxWidth: 1500`, ~1296 px a 1440) que estiraba inputs, filas y keypad en 61 de 70 `<Sheet>`. La auditoría midió 31 de 42 overlays estirados.
+- **Sin agarradera ni franja de arrastre en desktop** (`Sheet` y `Overlay`).
+- Se sacan los 9 `style={{ maxWidth: "var(--content-max-width)" }}` de callers (categories, `CategorySheet`, recurring edit, `CollectSheet`, `InvoiceDateSheet`, `PayLiabilitySheet` x4): quedan redundantes.
+- Docs: `02-design-system.md` § 5.2 y ficha de `Sheet` en `contrato-componentes.md`.
+- No se toca `src/components/modal.tsx` (pantalla completa en desktop: decisión aparte).
+
 ## [0.58.45] — 2026-12-09
 
 ### Filtros de movimientos: desplegables inline por grupo (#128)

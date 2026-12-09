@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.46 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En la computadora, las hojas de opciones (elegir cuenta, categoría, fecha, filtros y demás) ahora se abren como una ventana centrada y angosta, en vez de ocupar casi todo el ancho de la pantalla.
+
 ## 0.58.45 — 9 de diciembre de 2026
 
 ### Mejorado
