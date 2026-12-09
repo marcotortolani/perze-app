@@ -300,6 +300,14 @@ export function periodStartFor(preset: DatePreset, now: Date, periodStartDay = 1
       return { from: localMidnightIso(y, m, d - 6) };
     case "last-30":
       return { from: localMidnightIso(y, m, d - 29) };
+    // Año CALENDARIO (1 ene – 31 dic), no el período del hogar: el día de cierre mueve "el mes", no el año.
+    // Cerrado en `to` (1 ene del año siguiente, exclusivo) para que "Este año" no se cuele en el año próximo
+    // con un movimiento fechado a futuro (hasta +31 días).
+    case "this-year":
+      return { from: localMidnightIso(y, 0, 1), to: localMidnightIso(y + 1, 0, 1) };
+    case "last-year":
+      return { from: localMidnightIso(y - 1, 0, 1), to: localMidnightIso(y, 0, 1) };
+    // "custom" no tiene rango propio: lo mandan `from`/`to` de la URL (ver `custom-range.ts`).
     default:
       return {};
   }

@@ -407,3 +407,34 @@ describe("paridad resumen de la lista vs. fila en curso del Historial (#117)", (
     expect(current?.net).toBe(income - expense);
   });
 });
+
+describe("periodStartFor: Este año / Año pasado (#123)", () => {
+  const mid = (y: number, m: number, d: number) => new Date(y, m, d).toISOString();
+
+  it("es el año calendario, con bordes en medianoche local (UTC−3: 03:00Z)", () => {
+    const now = new Date(2026, 8, 15, 12);
+    expect(periodStartFor("this-year", now)).toEqual({ from: "2026-01-01T03:00:00.000Z", to: "2027-01-01T03:00:00.000Z" });
+    expect(periodStartFor("last-year", now)).toEqual({ from: "2025-01-01T03:00:00.000Z", to: "2026-01-01T03:00:00.000Z" });
+  });
+
+  it("no depende del día de cierre del hogar", () => {
+    const now = new Date(2026, 8, 15, 12);
+    expect(periodStartFor("this-year", now, 25)).toEqual(periodStartFor("this-year", now, 1));
+  });
+
+  it("en el borde: 1 ene y 31 dic caen en el año correcto", () => {
+    const jan1 = new Date(2026, 0, 1, 0, 30);
+    const dec31 = new Date(2026, 11, 31, 23, 30);
+    expect(periodStartFor("this-year", jan1).from).toBe(mid(2026, 0, 1));
+    expect(periodStartFor("this-year", dec31).to).toBe(mid(2027, 0, 1));
+    expect(periodStartFor("last-year", jan1)).toEqual({ from: mid(2025, 0, 1), to: mid(2026, 0, 1) });
+    // 23:30 local del 31 dic ya es 02:30Z del 1 ene en UTC−3: el filtro NO debe moverlo al año siguiente.
+    const lateNight = new Date(2026, 11, 31, 23, 30).toISOString();
+    const { from, to } = periodStartFor("this-year", dec31);
+    expect(lateNight >= from! && lateNight < to!).toBe(true);
+  });
+
+  it("custom no trae rango propio: lo manda la URL", () => {
+    expect(periodStartFor("all", new Date(2026, 8, 15))).toEqual({});
+  });
+});

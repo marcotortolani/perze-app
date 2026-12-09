@@ -465,7 +465,15 @@
     "thisMonth": "Este mes",
     "lastMonth": "Mes pasado",
     "last7": "Últimos 7 días",
-    "last30": "Últimos 30 días"
+    "last30": "Últimos 30 días",
+    "thisYear": "Este año",
+    "lastYear": "Año pasado",
+    "custom": "Personalizado",
+    "from": "Desde",
+    "to": "Hasta",
+    "pick": "Elegir fecha",
+    "fromTitle": "Elegí la fecha de inicio",
+    "toTitle": "Elegí la fecha de fin"
    },
    "kindAll": "Todo",
    "tags": "Etiquetas",

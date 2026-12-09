@@ -32,6 +32,7 @@ import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-tr
 import { countActiveFilters, defaultMovementsFilters, MovementsFiltersSheet, type MovementsFilters } from "@/features/movements/MovementsFiltersSheet";
 import { dayKeyOf, noonUtc, periodStartFor } from "@/features/movements/calendar-scope";
 import { matchesNonDateFilters } from "@/features/movements/filter-predicate";
+import { dayRangeFromParams, dayRangeToParams, formatDayRange, type DayRange } from "@/features/movements/custom-range";
 import { formatDateMedium } from "@/i18n/formatting";
 import { periodLabel } from "./history-labels";
 import { periodBoundsAt } from "@/lib/analytics/history";
@@ -508,7 +509,26 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
           "last-month": periodLabel(locale, periodBoundsAt(periodStartDay, now, -1), periodStartDay),
         };
   const dateOwnedByView = calendarOpen || (historyOpen && fromParam !== null);
-  const activeFilterCount = countActiveFilters(filters, dateOwnedByView);
+  // Rango personalizado (#123): `from`/`to` de la URL que son días completos y no son ni el día del
+  // calendario ni un período del hogar (esos ya tienen su propio chip). Sobrevive al recargar.
+  const customRange = calendar.scope.day || history.selectedPeriod ? null : dayRangeFromParams(fromParam, toParam);
+  const activeFilterCount = countActiveFilters(filters, dateOwnedByView, customRange !== null);
+  // Mantiene el resto de los params (`?kind=`, `?category=`…) igual que el calendario y el historial.
+  const writeCustomRange = (range: DayRange | null) => {
+    const next = new URLSearchParams(searchParams);
+    const params = range ? dayRangeToParams(range) : null;
+    if (params) {
+      next.set("from", params.from);
+      next.set("to", params.to);
+    } else if (range === null && customRange !== null) {
+      next.delete("from");
+      next.delete("to");
+    } else {
+      return;
+    }
+    const query = next.toString();
+    router.push(query ? `/transactions?${query}` : "/transactions", { scroll: false });
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, paddingTop: 12 }}>
@@ -652,6 +672,31 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
             }}
           >
             {periodLabel(locale, history.selectedPeriod, history.periodStartDay)}
+            <Icon name="close" size={14} color="var(--text-secondary)" />
+          </button>
+        ) : null}
+        {/* Rango personalizado: quitarlo borra `from`/`to` y la lista vuelve a mandar con su preset. */}
+        {customRange && !calendarOpen ? (
+          <button
+            type="button"
+            aria-label={t("transactions.list.clearPeriod")}
+            onClick={() => writeCustomRange(null)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              background: "var(--surface-2)",
+              border: 0,
+              borderRadius: "var(--radius-chip)",
+              padding: "8px 14px",
+              cursor: "pointer",
+              color: "var(--text-secondary)",
+              fontSize: 13,
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+          >
+            {formatDayRange(locale, customRange, now.getFullYear())}
             <Icon name="close" size={14} color="var(--text-secondary)" />
           </button>
         ) : null}
@@ -944,6 +989,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         resultCount={filtered.length}
         baseCurrency={baseCurrency}
         dateOwnedByCalendar={dateOwnedByView}
+        customRange={customRange}
+        onCustomRange={writeCustomRange}
         {...(datePresetLabels && { datePresetLabels })}
       />
     </div>

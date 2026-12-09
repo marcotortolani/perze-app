@@ -1,12 +1,19 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { Button, Chip, Sheet, Switch } from "@/design-system";
+import { Fragment, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Button, Chip, Icon, ListRow, Sheet, Switch } from "@/design-system";
+import { MonthCalendar } from "@/design-system/charts";
+import { formatMonthYearHeading, type Locale } from "@/i18n/formatting";
+import { shiftMonth } from "@/lib/dates/capture-date";
+import { todayIso } from "@/lib/dates/today";
+import { useWeekStartsOn } from "@/stores/format-preferences-store";
 import type { AccountRow, CategoryRow, RecurringRuleRow, TagRow } from "@/lib/db/schema";
 import { useCategoryLabel } from "@/hooks/use-category-label";
+import { formatDayWithYear, orderDayRange, type DayRange } from "./custom-range";
 import { groupAccountsByCurrency, groupCategoriesByParent, groupCategoryIds, hasCategoryHierarchy, toggleAll } from "./group-filter-options";
 
-export type DatePreset = "all" | "today" | "this-month" | "last-month" | "last-7" | "last-30";
+export type DatePreset = "all" | "today" | "this-month" | "last-month" | "last-7" | "last-30" | "this-year" | "last-year";
 export type KindFilter = "all" | "expense" | "income" | "investing" | "transfer" | "adjustment";
 
 export interface MovementsFilters {
@@ -37,9 +44,10 @@ export function defaultMovementsFilters(): MovementsFilters {
  * de `defaultMovementsFilters()` — no "all". Contar "all" como inactivo
  * mostraría el badge encendido apenas se abre la pantalla.
  */
-export function countActiveFilters(f: MovementsFilters, dateOwnedByCalendar = false): number {
+export function countActiveFilters(f: MovementsFilters, dateOwnedByCalendar = false, customRangeActive = false): number {
   let n = 0;
-  if (!dateOwnedByCalendar && f.datePreset !== "this-month") n += 1;
+  // Un rango personalizado vive en la URL y le gana al preset: cuenta como un filtro de fecha activo (#123).
+  if (!dateOwnedByCalendar && (f.datePreset !== "this-month" || customRangeActive)) n += 1;
   if (f.kind !== "all") n += 1;
   if (f.accountIds.length > 0) n += 1;
   if (f.categoryIds.length > 0) n += 1;
@@ -72,6 +80,54 @@ export interface MovementsFiltersSheetProps {
    * pantalla pasa el rango ya formateado ("25 nov – 24 dic") para mostrarlo en el chip (#117).
    */
   datePresetLabels?: Partial<Record<"this-month" | "last-month", string>>;
+  /**
+   * Rango personalizado vigente (días inclusivos), leído de `from`/`to` en la URL; `null` si no hay.
+   * Con rango puesto ningún preset figura elegido, porque la URL le gana al preset.
+   */
+  customRange?: DayRange | null;
+  /** Escribe (o con `null` borra) el rango personalizado en la URL. Lo llama también cualquier preset: elegir uno lo reemplaza. */
+  onCustomRange?: (range: DayRange | null) => void;
+}
+
+/**
+ * "Desde"/"Hasta": calendario de mes en un `Sheet` propio, sin límite al pasado y hasta hoy (un rango
+ * de reporte no mira el futuro). Mismo patrón que "Otra fecha" de `DetailsSheet`; no se reutiliza ese
+ * componente porque está atado al tope de captura (hoy + 31) y a sus textos.
+ */
+function RangeDateSheet({ open, onClose, title, value, onSelect }: { open: boolean; onClose: () => void; title: string; value: string; onSelect: (day: string) => void }) {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const weekStartsOn = useWeekStartsOn();
+  const today = todayIso();
+  const [month, setMonth] = useState(value.slice(0, 7));
+  // Cada apertura arranca en el mes de la fecha actual de la fila, no en el último que se navegó.
+  useEffect(() => {
+    // Sincronización genuina con la apertura, no derivable del render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open) setMonth(value.slice(0, 7));
+    // `value` se lee solo al abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const [y, m] = month.split("-").map(Number);
+  const nextMonth = shiftMonth(month, 1);
+  const canNext = nextMonth <= today.slice(0, 7);
+  const arrowStyle = { minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: 0, color: "var(--text-primary)" } as const;
+  return (
+    <Sheet open={open} title={title} onClose={onClose} height={520}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <button type="button" aria-label={t("capture.details_sheet.prevMonth")} onClick={() => setMonth(shiftMonth(month, -1))} style={{ ...arrowStyle, cursor: "pointer" }}>
+          <Icon name="chevron-left" size={20} />
+        </button>
+        <span aria-live="polite" style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>
+          {formatMonthYearHeading(locale, new Date(y!, m! - 1, 1))}
+        </span>
+        <button type="button" aria-label={t("capture.details_sheet.nextMonth")} disabled={!canNext} onClick={() => setMonth(nextMonth)} style={{ ...arrowStyle, cursor: canNext ? "pointer" : "not-allowed", opacity: canNext ? 1 : 0.35 }}>
+          <Icon name="chevron" size={20} />
+        </button>
+      </div>
+      <MonthCalendar month={month} value={value} weekStartsOn={weekStartsOn} isDisabled={(day) => day > today} onSelect={onSelect} />
+    </Sheet>
+  );
 }
 
 function toggle<T>(list: T[], value: T): T[] {
@@ -87,8 +143,13 @@ function toggle<T>(list: T[], value: T): T[] {
  * dibuja debajo de categorías, y solo si el household ya tiene alguna —
  * sin eso, la sección quedaría siempre vacía.
  */
-export function MovementsFiltersSheet({ open, onClose, filters, onChange, accounts, categories, tags, rules, resultCount, baseCurrency, dateOwnedByCalendar = false, datePresetLabels }: MovementsFiltersSheetProps) {
+export function MovementsFiltersSheet({ open, onClose, filters, onChange, accounts, categories, tags, rules, resultCount, baseCurrency, dateOwnedByCalendar = false, datePresetLabels, customRange = null, onCustomRange }: MovementsFiltersSheetProps) {
   const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const today = todayIso();
+  const currentYear = Number(today.slice(0, 4));
+  const [customOpen, setCustomOpen] = useState(false);
+  const [editing, setEditing] = useState<"from" | "to" | null>(null);
   const categoryLabel = useCategoryLabel();
   const accountGroups = groupAccountsByCurrency(accounts, baseCurrency);
   const categoryGroups = groupCategoriesByParent(categories);
@@ -103,8 +164,23 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
     { id: "last-month", label: datePresetLabels?.["last-month"] ?? t("movements.filters.date.lastMonth") },
     { id: "last-7", label: t("movements.filters.date.last7") },
     { id: "last-30", label: t("movements.filters.date.last30") },
+    { id: "this-year", label: t("movements.filters.date.thisYear") },
+    { id: "last-year", label: t("movements.filters.date.lastYear") },
     { id: "all", label: t("movements.filters.date.all") },
   ];
+
+  const showCustom = customOpen || customRange !== null;
+  const pickPreset = (id: DatePreset) => {
+    setCustomOpen(false);
+    onCustomRange?.(null);
+    onChange({ ...filters, datePreset: id });
+  };
+  const pickEdge = (edge: "from" | "to", day: string) => {
+    // Sin rango todavía, el primer día toca ambos extremos (un día): la URL siempre queda completa.
+    const base = customRange ?? { from: day, to: day };
+    onCustomRange?.(edge === "from" ? orderDayRange(day, base.to) : orderDayRange(base.from, day));
+    setEditing(null);
+  };
 
   const KIND_PRESETS: Array<{ id: KindFilter; label: string }> = [
     { id: "all", label: t("movements.filters.kindAll") },
@@ -131,11 +207,35 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
             </p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {DATE_PRESETS.map((p) => (
-                <Chip key={p.id} selected={filters.datePreset === p.id} onClick={() => onChange({ ...filters, datePreset: p.id })}>
-                  {p.label}
-                </Chip>
+                <Fragment key={p.id}>
+                  {/* Personalizado va antes de "Todo": los rangos acotados juntos y el "sin límite" al final. */}
+                  {p.id === "all" && onCustomRange ? (
+                    <Chip selected={showCustom} onClick={() => setCustomOpen(true)}>
+                      {t("movements.filters.date.custom")}
+                    </Chip>
+                  ) : null}
+                  <Chip selected={!showCustom && filters.datePreset === p.id} onClick={() => pickPreset(p.id)}>
+                    {p.label}
+                  </Chip>
+                </Fragment>
               ))}
             </div>
+            {showCustom && onCustomRange ? (
+              <div style={{ marginTop: 8 }}>
+                <ListRow
+                  label={t("movements.filters.date.from")}
+                  variant="value"
+                  value={customRange ? formatDayWithYear(locale, customRange.from, currentYear) : t("movements.filters.date.pick")}
+                  onClick={() => setEditing("from")}
+                />
+                <ListRow
+                  label={t("movements.filters.date.to")}
+                  variant="value"
+                  value={customRange ? formatDayWithYear(locale, customRange.to, currentYear) : t("movements.filters.date.pick")}
+                  onClick={() => setEditing("to")}
+                />
+              </div>
+            ) : null}
           </div>
         )}
 
@@ -253,7 +353,14 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
         </div>
 
         <div style={{ display: "flex", gap: 12, marginTop: 20, flexShrink: 0 }}>
-          <Button variant="secondary" onClick={() => onChange(defaultMovementsFilters())} style={{ flex: 1 }}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setCustomOpen(false);
+              onCustomRange?.(null);
+              onChange(defaultMovementsFilters());
+            }} style={{ flex: 1 }}
+          >
             {t("movements.filters.clearAll")}
           </Button>
           <Button onClick={onClose} style={{ flex: 2 }}>
@@ -261,6 +368,13 @@ export function MovementsFiltersSheet({ open, onClose, filters, onChange, accoun
           </Button>
         </div>
       </div>
+      <RangeDateSheet
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === "to" ? t("movements.filters.date.toTitle") : t("movements.filters.date.fromTitle")}
+        value={(editing === "to" ? customRange?.to : customRange?.from) ?? today}
+        onSelect={(day) => editing && pickEdge(editing, day)}
+      />
     </Sheet>
   );
 }
