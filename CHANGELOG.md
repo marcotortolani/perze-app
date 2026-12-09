@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.41] — 2026-12-09
+
+### Movimientos: Filtros → Período suma "Este año", "Año pasado" y rango personalizado (#123)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **Presets:** "Este año" y "Año pasado" son el año CALENDARIO (1 ene – 31 dic, no el día de cierre del hogar), con medianoche local serializada a UTC vía `localMidnightIso` (UTC-3: `03:00Z`). Cerrados en `to` (1 ene del año siguiente, exclusivo), a diferencia de "Este mes", que queda abierto. Orden: Hoy, Este mes, Mes pasado, Últimos 7, Últimos 30, Este año, Año pasado, Personalizado, Todo.
+- **Personalizado:** chip que muestra dos filas Desde/Hasta (`ListRow`) con un `Sheet` + `MonthCalendar` (sin límite al pasado, hasta hoy; mismo patrón que "Otra fecha" de la captura). Escribe `from`/`to` en la URL (medianoche local de Desde y del día siguiente a Hasta), así sobrevive al recargar y le gana al preset. El primer día elegido fija ambos extremos; un Hasta anterior al Desde se invierte solo. Elegir un preset o "Limpiar todo" borra el rango.
+- **Chip activo** en la fila de filtros ("3 mar – 20 jun", con año en los dos extremos si alguno no es el actual) que lo quita. Cuenta como filtro activo en el badge. Lista y resumen ya derivaban de `from`/`to`.
+- **Lógica pura:** `custom-range.ts` (orden, ida y vuelta días↔params, parseo tolerante de la URL, etiqueta) + tests de bordes de año, rango invertido y parseo. i18n es/en/pt. e2e nuevos en `transactions-history.spec.ts` (sin correr).
+
 ## [0.58.37] — 2026-12-09
 
 ### Movimientos: el sheet de Filtros agrupa categorías por padre y cuentas por moneda (#119)
