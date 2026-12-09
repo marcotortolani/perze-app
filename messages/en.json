@@ -681,6 +681,7 @@
    "adjustmentNotEditable": "A reconciliation adjustment can't be edited: delete it and reconcile the account again."
   },
   "collection": {
+   "ofTotal": "of {total}",
    "bare": "Invoice",
    "breakdown": {
     "title": "Invoice collection",

@@ -26,12 +26,13 @@ export function RecentTransactionsBlock() {
       <div>
         {recentTransactions.map((item) => {
           if (item.type === "collection") {
-            // #113 — un cobro de factura es una sola fila por el total; no se edita ni se borra desde acá.
+            // #113 — un cobro de factura es una sola fila con la parte propia (#122); no se edita ni se borra desde acá.
             const collectionCategory = item.categoryId ? categoryById.get(item.categoryId) : undefined;
             return (
               <CollectionRow
                 key={item.key}
                 collection={item}
+                amount="own"
                 clientName={collectionClientName(item, tagNamesByTx)}
                 accountName={accountById.get(item.accountId)?.name}
                 categoryLabel={collectionCategory ? categoryLabel(collectionCategory) : undefined}

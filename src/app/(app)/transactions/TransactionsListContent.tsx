@@ -849,6 +849,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                     >
                       <CollectionRow
                         collection={item.collection}
+                        amount="own"
                         clientName={collectionClientName(item.collection, tagNamesByTx)}
                         accountName={accountById.get(item.collection.accountId)?.name}
                         categoryLabel={categoryLabelOf(item.collection.categoryId)}
