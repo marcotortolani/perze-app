@@ -2319,7 +2319,7 @@
    "badgePending": "Pendiente",
    "badgePendingAge": "Pendiente · {days, plural, one {# día} other {# días}} sin cobrar",
    "badgeCollected": "Cobrada el {date}",
-   "badgeVoid": "Anulada el {date}",
+   "badgeVoid": "Anulada",
    "badgeDraft": "Borrador · falta {fields}",
    "subtitleIssued": "{client} · emitida el {date}",
    "subtitleClient": "{client}",

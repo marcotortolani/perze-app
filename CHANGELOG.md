@@ -68,6 +68,7 @@ Sin cambios de esquema, RLS ni dependencias. **Se aparta del diseño M1** (`docs
 
 - **`InvoicesListContent.tsx`:** la sección "A pagar" sale del flujo de secciones de facturas y va en `<Card surface={2} padding={16}>` justo debajo del héroe, sin borde. Mismas filas y mismo `PayLiabilityButton` secundario: el único violeta sigue siendo "Nueva factura" (presupuesto de ruido).
 - Sin tests nuevos: es solo composición de componentes existentes.
+- **QA (375 px):** cada fila de "A pagar" apila el botón "Pagar" (ancho completo) debajo de la fila, para que título y subtítulo usen todo el ancho; en el split de desktop queda como estaba.
 
 ---
 
@@ -83,6 +84,7 @@ Sin cambios de esquema, RLS ni dependencias: el borrado ya era soft delete (`del
 - **`invoice-list.ts`:** `canDeleteInvoice(status)`: solo borrador y anulada. Una emitida primero se anula (queda el rastro) y una cobrada primero deshace el cobro. Las patas de una anulada ya están soft-borradas por `undoCollect`, así que el guard del servidor tampoco se activa.
 - **i18n:** `invoicing.detail.deleteInvoice` e `invoiceDeleted` en es/en/pt.
 - Tests: `canDeleteInvoice` y dos casos en `invoices-repo.test.ts` (anulada: eliminar + restaurar; cobrar → deshacer → anular → eliminar sin patas vivas).
+- **QA:** el badge de una anulada dice solo "Anulada" (`badgeVoid` sin fecha): no hay columna `voided_at` y `updated_at` cambia también con eliminar/restaurar, así que mostrar la fecha de emisión como si fuera la de anulación era engañoso; agregarla pide esquema y queda fuera. Al eliminar se llama a `toast.dismiss()` antes del toast de deshacer para que "Factura X anulada" no se apile.
 
 ---
 
