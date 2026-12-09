@@ -149,6 +149,18 @@ silencio. Con las legacy todavía activas:
 
 1. Creá las keys nuevas (Settings → API Keys → "Create new API keys"). No afecta nada.
 2. Desplegá las 8 Edge Functions: `supabase functions deploy`. Aceptan las keys legacy **y** las nuevas.
+   La legacy se acepta solo si el valor de Vault es **idéntico, carácter por carácter**, al
+   `SUPABASE_SERVICE_ROLE_KEY` que Supabase inyecta en las funciones. Puede ser otro JWT
+   `service_role` válido y no coincidir: en TEST pasó, y los crons ya daban `401` antes de este
+   cambio. Para comprobarlo sin ver ningún valor, compará el hash que muestra
+   `supabase secrets list` para `SUPABASE_SERVICE_ROLE_KEY` con:
+
+   ```sql
+   select encode(extensions.digest(decrypted_secret, 'sha256'), 'hex')
+   from vault.decrypted_secrets where name = 'perze_service_role_key';
+   ```
+
+   Si no coinciden, hacé el paso 4 inmediatamente después de este: entre los dos, los crons dan `401`.
 3. Verificá: `bash scripts/db/check-functions-auth.sh --prod` (o sin `--prod` contra tu proyecto de
    TEST) debe dar `401` sin credencial y con un JWT inválido.
 4. Cambiá el secret `perze_service_role_key` de Vault por tu `sb_secret_…` y comprobá con
