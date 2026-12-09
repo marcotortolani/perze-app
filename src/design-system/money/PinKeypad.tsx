@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { KeypadKey, VISUALLY_HIDDEN_STYLE } from "./KeypadKey";
+import { useKeypadKeyboard } from "./useKeypadKeyboard";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "backspace"];
 
@@ -25,9 +26,14 @@ export interface PinKeypadProps {
  */
 export function PinKeypad({ length, maxLength = 6, onKey, style }: PinKeypadProps) {
   const t = useTranslations();
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Sin separador (no hay coma) ni Enter (el PIN se confirma solo al
+  // completarse), y sin auto-repeat: mantener apretada una tecla no debe
+  // tipear el PIN entero.
+  const flashKey = useKeypadKeyboard({ containerRef, onKey, allowRepeat: false });
 
   return (
-    <div style={style}>
+    <div ref={containerRef} style={style}>
       <div role="status" aria-live="polite" style={VISUALLY_HIDDEN_STYLE}>
         {t("pinKeypad.progress", { current: length, total: maxLength })}
       </div>
@@ -47,7 +53,7 @@ export function PinKeypad({ length, maxLength = 6, onKey, style }: PinKeypadProp
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8 }}>
         {KEYS.map((k, i) =>
-          k === "" ? <span key={i} /> : <KeypadKey key={k} label={k} fontSize={26} iconSize={22} onPress={onKey} ariaLabel={k === "backspace" ? t("ds.keypad.backspace") : undefined} />
+          k === "" ? <span key={i} /> : <KeypadKey key={k} label={k} fontSize={26} iconSize={22} onPress={onKey} flash={flashKey === k} ariaLabel={k === "backspace" ? t("ds.keypad.backspace") : undefined} />
         )}
       </div>
     </div>

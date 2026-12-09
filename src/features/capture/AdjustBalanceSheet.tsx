@@ -119,7 +119,7 @@ export function AdjustBalanceSheet({ open, onClose, account, debit }: AdjustBala
             </p>
           ) : null}
         </div>
-        <Keypad onKey={(k) => setExpr((s) => (k === "backspace" ? s.slice(0, -1) : s + (k === "," ? "," : k)))} onClear={() => setExpr("")} />
+        <Keypad onKey={(k) => setExpr((s) => (k === "backspace" ? s.slice(0, -1) : s + (k === "," ? "," : k)))} onClear={() => setExpr("")} onSubmit={canConfirm ? handleConfirm : undefined} />
         {/* Pegado al pie del área que scrollea: a 375×667 el keypad no entra
             junto con el resto, y "Crear ajuste" no puede quedar cortado. */}
         <div style={{ position: "sticky", bottom: 0, background: "var(--surface-2)", paddingTop: 8 }}>

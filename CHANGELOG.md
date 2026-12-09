@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.47] — 2026-12-09
+
+### Keypad y PinKeypad aceptan el teclado físico (#130)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias.
+
+- **`useKeypadKeyboard`** (`design-system/money/`): un listener en `window` que llama a la misma `onKey` que el tap. Dígitos 0-9 (fila superior y numpad), Backspace, `,`/`.` → separador de Formato (`Keypad`) y Enter → `onSubmit` (nueva prop opcional de `Keypad`; el caller la pasa solo con la acción primaria habilitada). Esc queda para el contenedor.
+- **Cuándo escucha:** keypad visible y en la capa de arriba (nuevo `isInTopLayer` en `Overlay`, sobre su pila de capas), foco fuera de input/textarea/select/contenteditable, sin meta/ctrl/alt. Con dos keypads visibles en la misma capa, solo el último montado. `preventDefault` en las teclas manejadas (evita re-tocar la tecla enfocada y el back con Backspace). Enter respeta un botón/link enfocado fuera del keypad.
+- **`PinKeypad`:** dígitos y Backspace, sin auto-repeat; el `aria-live` no anuncia dígitos.
+- **`KeypadKey`:** prop `flash` para el estado presionado ~100 ms.
+- **Enter conectado en:** captura (`AmountStep`: toca Siguiente/Guardar), ajustar saldo y pagar tarjeta. El resto de los keypads aceptan dígitos, separador y Backspace sin Enter.
+- Tests: 14 unitarios del hook; e2e en `expense-2-taps.spec.ts` (tipear `1234,5`, Backspace, Enter deshabilitado y Enter guardando una transferencia).
+
 ## [0.58.46] — 2026-12-09
 
 ### Sheets en desktop: diálogo centrado de 560 px (#127)

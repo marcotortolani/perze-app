@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as m from "motion/react-m";
@@ -162,6 +162,11 @@ export function AmountStep({
   footerButton,
 }: AmountStepProps) {
   const t = useTranslations();
+  // Enter = tocar el botón de Siguiente/Guardar: un solo camino (el mismo
+  // `MorphButton` con su animación). `click()` sobre un botón deshabilitado
+  // no dispara nada, así que "solo si está habilitado" sale gratis.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const submitFromKeyboard = () => footerRef.current?.querySelector("button")?.click();
   const locale = useLocale() as Locale;
   const numberLocale = numberLocaleForUiLocale(locale);
   const decimalSeparator = decimalSeparatorForLocale(locale);
@@ -614,7 +619,7 @@ export function AmountStep({
       )}
 
       <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
-        <Keypad onKey={onAmountKey} onClear={() => onAmountKey("clear")} announceValue={formatAmount(hero, { showSign: false })} />
+        <Keypad onKey={onAmountKey} onSubmit={submitFromKeyboard} onClear={() => onAmountKey("clear")} announceValue={formatAmount(hero, { showSign: false })} />
         {/* "=" + el botón de Siguiente/Guardar comparten fila para ahorrar
             el alto de una fila entera de keypad. 1:3 en reposo, 2:2
             mientras hay una cuenta pendiente (más lugar para confirmarla) —
@@ -636,7 +641,7 @@ export function AmountStep({
               }}
             />
           </m.div>
-          <m.div animate={{ flex: pending ? 2 : 3 }} transition={{ duration: 0.24, ease: [0.24, 1.05, 0.32, 1] }} style={{ minWidth: 0 }}>
+          <m.div ref={footerRef} animate={{ flex: pending ? 2 : 3 }} transition={{ duration: 0.24, ease: [0.24, 1.05, 0.32, 1] }} style={{ minWidth: 0 }}>
             {footerButton}
           </m.div>
         </div>
