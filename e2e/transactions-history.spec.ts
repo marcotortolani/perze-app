@@ -185,7 +185,9 @@ test.describe("historial de movimientos (#116)", () => {
   test("Limpiar todo borra el rango personalizado (#123)", async ({ page }) => {
     await page.goto("/transactions?range=custom&from=2026-03-03T03:00:00.000Z&to=2026-06-21T03:00:00.000Z");
     await page.getByRole("button", { name: /^Filtros/ }).click();
-    await page.getByRole("button", { name: "Limpiar todo" }).click();
+    // `dispatchEvent`: en dev el indicador de Next (`nextjs-portal`, abajo a la izquierda) tapa "Limpiar todo" y
+    // `click()` real se queda reintentando; el evento llega igual al botón (mismo recurso que `tabbar-scroll.spec.ts`).
+    await page.getByRole("button", { name: "Limpiar todo" }).dispatchEvent("click");
     await expect(page).not.toHaveURL(/from=|to=|range=/);
   });
 });
