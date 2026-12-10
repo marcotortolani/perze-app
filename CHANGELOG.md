@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.54] — 2026-12-10
+
+### `20261210090000_recurring_archived_guard` aplicada en producción
+
+Sin cambios de código. Marco aplicó la migración de 0.58.53 con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 108 migraciones, el trigger `transactions_recurring_archived_guard` existe y `dispatch_due_notifications()` filtra `archived_at IS NULL` en los dos.
+
+- **`supabase/MIGRACIONES.md`**: fila 108 con ✅ en producción, entrada nueva en Verificaciones y Pendientes vacía.
+
+---
+
 ## [0.58.53] — 2026-12-10
 
 ### Recurrente archivada: control en el servidor y push diario

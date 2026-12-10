@@ -38,10 +38,11 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | Fecha | Resultado |
 | --- | --- |
 | 2026-12-10 | Producción y TEST tienen las mismas 107 migraciones, idénticas a `supabase/migrations/` (de `20260801010000_extensions` a `20261208110000_admin_purge_single_owner`). Control estructural del esquema `public` igual en los dos: 50 tablas, 71 funciones, 105 políticas RLS, 41 triggers y 13 jobs de `pg_cron`. |
+| 2026-12-10 | Marco aplicó `20261210090000_recurring_archived_guard` en producción. Producción y TEST tienen las mismas 108 migraciones, idénticas a `supabase/migrations/`; en los dos existe el trigger `transactions_recurring_archived_guard` y `dispatch_due_notifications()` filtra `archived_at IS NULL`. |
 
 ## Pendientes
 
-- `20261210090000_recurring_archived_guard` (#108): aplicada en TEST el 2026-12-10, pendiente en producción. La aplica Marco con `pnpm db:push:prod`, y después se marca ✅ en la columna Producción y se borra esta entrada.
+Ninguna.
 
 ## Migraciones
 
@@ -154,4 +155,4 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | 105 | `20261208090000` | card_cycle_after_confirm | ✅ | ✅ |
 | 106 | `20261208100000` | stablecoin_decimals_2 | ✅ | ✅ |
 | 107 | `20261208110000` | admin_purge_single_owner | ✅ | ✅ |
-| 108 | `20261210090000` | recurring_archived_guard | — | ✅ |
+| 108 | `20261210090000` | recurring_archived_guard | ✅ | ✅ |
