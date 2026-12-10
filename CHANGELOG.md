@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.50] — 2026-12-10
+
+### Registro de migraciones por entorno
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Solo documentación y un mensaje en el script de push.
+
+- **Verificación (solo lectura)** de `supabase_migrations.schema_migrations` en producción y TEST: los dos tienen las mismas 107 migraciones, idénticas a `supabase/migrations/` (#098, #099 y #100 incluidas en producción). Conteos del esquema `public` iguales: 50 tablas, 71 funciones, 105 políticas RLS, 41 triggers y 13 jobs de `pg_cron`.
+- **`supabase/MIGRACIONES.md`** nuevo: tabla de migraciones con una columna ✅ por entorno, la regla de actualizarlo cada vez que se aplica una migración, la consulta para verificarlo sin escribir nada y un historial de verificaciones.
+- **`CLAUDE.md`** ("Cómo trabajar"): la misma regla, junto a la de migraciones append-only.
+- **`scripts/db/push.sh`**: después de `pnpm db:push` y `pnpm db:push:prod` recuerda marcar el ✅ en la columna del entorno.
+
+---
+
 ## [0.58.49] — 2026-12-09
 
 ### Botón al pie sin hueco cuando se oculta la barra (#138)

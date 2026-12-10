@@ -17,6 +17,7 @@ cd "$DB_GUARD_ROOT"
 if [[ "${1:-}" != "--prod" ]]; then
   db_guard_require_not_prod
   supabase db push --linked
+  echo "📝 Si se aplicó alguna migración, marcala ✅ en la columna TEST de supabase/MIGRACIONES.md."
   exit 0
 fi
 
@@ -37,3 +38,4 @@ confirm=""
 read -r -p "Para aplicar en PRODUCCIÓN, escribí el ref del proyecto ($prod): " confirm || true
 [[ "$confirm" == "$prod" ]] || db_guard_fail "Cancelado."
 supabase db push --linked --workdir "$workdir"
+echo "📝 Si se aplicó alguna migración, marcala ✅ en la columna Producción de supabase/MIGRACIONES.md."
