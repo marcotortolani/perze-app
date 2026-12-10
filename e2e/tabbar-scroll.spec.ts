@@ -409,6 +409,15 @@ test.describe("mobile", () => {
     await scrollDownUntilHidden(page);
     // El botón (`chrome-follow-bottom`) baja con la barra, trasladado `--tabbar-height` (64 px).
     await expect.poll(async () => (await newInvoice.boundingBox())!.y).toBeGreaterThan(yVisible + 20);
+    // #138 — oculta la barra, el botón apoya en el margen estándar (`--screen-padding`, 20 px,
+    // sobre la safe area, que en Playwright es 0): antes quedaba 26 px arriba (el despeje del FAB).
+    const vh = page.viewportSize()!.height;
+    await expect
+      .poll(async () => {
+        const b = (await newInvoice.boundingBox())!;
+        return Math.round(vh - (b.y + b.height));
+      })
+      .toBe(20);
 
     await scrollUpUntilVisible(page, 30);
     await expect.poll(async () => Math.abs((await newInvoice.boundingBox())!.y - yVisible)).toBeLessThan(2);

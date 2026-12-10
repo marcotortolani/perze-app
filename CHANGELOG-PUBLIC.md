@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.49 — 9 de diciembre de 2026
+
+- Al bajar en Facturas, el botón "Nueva factura" ya no queda flotando con la lista asomando por debajo: se apoya en el borde inferior.
+
 ## 0.58.48 — 9 de diciembre de 2026
 
 ### Mejorado

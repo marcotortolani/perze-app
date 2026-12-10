@@ -225,7 +225,7 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
 
       {/* #111/#120 — mobile: el botón va absoluto al pie (el scroller llega al borde y pasa por detrás) y sube `--chrome-bottom` sobre el tab bar. <main> no reserva la banda de despeje del FAB. El FAB del tab bar sube
           18px sobre el borde (`translateY(-18px)`), así que en mobile el botón se separa 18px + 8px de aire y no más. */}
-      <div className="chrome-follow-bottom absolute inset-x-0 bottom-0 pb-[26px] pt-2 lg:static lg:shrink-0 lg:pb-4">
+      <div className="chrome-follow-bottom absolute inset-x-0 bottom-0 pb-[26px] pt-2 [--follow-gap:26px] lg:static lg:shrink-0 lg:pb-4">
         {/* Un solo violeta: en desktop, con el detalle abierto el primario es "Se cobró" y esta baja a secundaria. */}
         <Button size="lg" variant={isSplit && activeId ? "secondary" : "primary"} onClick={goNew}>
           {t("invoicing.list.newInvoice")}

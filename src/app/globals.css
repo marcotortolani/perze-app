@@ -1126,15 +1126,32 @@ html[data-backdrop-intensity="vivid"] {
  * baja hasta `--safe-bottom` (sobre el indicador de inicio). Fondo sólido y por
  * encima del scroller, que pasa por detrás. `data-chrome` / `data-motion` los pone
  * el shell en `.app-shell-column`. Desktop: `--chrome-bottom` vale 0.
- * Necesita `position` (sticky o absolute) puesta por quien lo usa.
+ * Necesita `position` (sticky o absolute) puesta por quien lo usa, y `--follow-gap`
+ * igual a su padding inferior (sin él, el botón queda más bajo que el margen).
  */
 @utility chrome-follow-bottom {
   z-index: 1;
   background: var(--page);
   transform: translateY(calc(-1 * var(--chrome-bottom)));
   transition: transform var(--duration-slow) var(--ease-standard);
+  /*
+   * #138 — con la barra oculta el botón quedaba flotando: subía solo `--safe-bottom`
+   * y conservaba el despeje del FAB (`--follow-gap`, el padding inferior que pone
+   * quien lo usa), así que quedaban ~26 px de más y el scroller se veía por debajo.
+   * Ahora baja hasta el margen estándar de los flujos de pantalla completa
+   * (`--screen-padding` sobre la safe area) y `::after` pinta el fondo hasta el borde.
+   */
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: var(--chrome-bottom);
+    background: inherit;
+    pointer-events: none;
+  }
   [data-chrome="hidden"] & {
-    transform: translateY(calc(-1 * var(--safe-bottom)));
+    transform: translateY(calc(var(--follow-gap, 0px) - var(--screen-padding) - var(--safe-bottom)));
   }
   [data-motion="reduced"] & {
     transition-duration: var(--duration-micro);
