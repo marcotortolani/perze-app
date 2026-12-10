@@ -20,7 +20,7 @@ Sirve para detectar enseguida una migración que quedó aplicada solo en TEST (o
 
 ### Cómo verificar (solo lectura)
 
-Desde la raíz del repo (el CLI toma el token de acceso de PERZE solo si corre desde ahí):
+Desde la raíz del repo: el CLI de Supabase toma `SUPABASE_ACCESS_TOKEN` del archivo de entorno local del repo solo si corre desde ahí. Desde otra carpeta usa el token guardado en el llavero de macOS, que es de otra cuenta, y falla con 403 sobre los proyectos de Perze.
 
 ```bash
 Q="select version, name from supabase_migrations.schema_migrations order by version"
