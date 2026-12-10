@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.51] — 2026-12-10
+
+### `MIGRACIONES.md`: aclara de dónde sale el token del CLI
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Solo documentación.
+
+- La sección "Cómo verificar" nombraba un "token de acceso de PERZE" sin definirlo (observación R2-001 de la revisión de 0.58.50). Ahora dice que el CLI toma `SUPABASE_ACCESS_TOKEN` del archivo de entorno local del repo solo si corre desde la raíz, y que desde otra carpeta usa el token del llavero de macOS (otra cuenta) y falla con 403.
+
+---
+
 ## [0.58.50] — 2026-12-10
 
 ### Registro de migraciones por entorno
