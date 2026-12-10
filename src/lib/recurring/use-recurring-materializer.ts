@@ -9,7 +9,9 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { useInvalidateTransactions } from "@/hooks/use-transactions";
 import { todayIso } from "@/lib/dates/today";
+import { useSyncActivityStore } from "@/stores/sync-activity-store";
 import { materializeDueRecurring } from "./materialize";
+import { selectRecurringAnnouncement } from "./announce";
 
 const THROTTLE_META_KEY = "recurringMaterializedAt";
 const ANNOUNCED_META_KEY = "recurringAnnouncedAt";
@@ -28,19 +30,27 @@ async function setMeta(key: string, value: string): Promise<void> {
  * cron (§ F): una ventana de 5s que arranca cuando el movimiento se crea
  * mientras el usuario no está mirando la app no es una promesa que se
  * pueda cumplir, así que acá se redefine CUÁNDO arranca la ventana — 5s
- * desde que se avisa, no desde que la fila existe. Se dispara al montar
- * (después del primer pull, para ver lo que ya materializó el cron) y al
- * volver de background, con throttle de una hora vía Dexie `meta`.
+ * desde que se avisa, no desde que la fila existe.
+ *
+ * No corre hasta que `useSyncLoop` terminó un pull exitoso del hogar activo
+ * en esta sesión (`pulledHouseholdId`): con la copia local de las reglas sin
+ * refrescar puede materializar una regla que otro dispositivo ya archivó, y
+ * además el pull trae lo que el cron ya materializó. Offline sin pull no
+ * materializa en el cliente — eso lo cubre el cron del servidor. Destrabado,
+ * se dispara una vez y al volver de background, con throttle de una hora vía
+ * Dexie `meta`.
  */
 export function useRecurringMaterializer(): void {
   const t = useTranslations();
   const { data: household } = useCurrentHousehold();
   const userId = useEffectiveUserId();
   const invalidateTransactions = useInvalidateTransactions(household?.id);
+  const pulledHouseholdId = useSyncActivityStore((s) => s.pulledHouseholdId);
+  const pulled = !!household && pulledHouseholdId === household.id;
   const ranRef = useRef(false);
 
   useEffect(() => {
-    if (!household || !userId) return;
+    if (!household || !userId || !pulled) return;
 
     async function run() {
       // D10 — `todayIso()`, no `new Date().toISOString().slice(0, 10)`: ese
@@ -57,21 +67,18 @@ export function useRecurringMaterializer(): void {
       // Anuncio agregado — incluye tanto lo que este motor acaba de crear
       // como lo que el cron haya materializado desde el último aviso (se ve
       // recién ahora porque el pull de `useSyncLoop` lo trajo a Dexie).
+      // Fuera del aviso: lo borrado y lo de reglas archivadas o ausentes (S2).
       const announcedAt = await getMeta(ANNOUNCED_META_KEY);
-      const rows = await getDb()
+      const candidates = await getDb()
         .transactions.where("householdId")
         .equals(household!.id)
-        .filter((tx) => tx.source === "recurring" && (!announcedAt || tx.createdAt > announcedAt))
+        .filter((tx) => tx.source === "recurring")
         .toArray();
+      const rules = await getDb().recurringRules.where("householdId").equals(household!.id).toArray();
+      const { ids, singleName } = selectRecurringAnnouncement(candidates, new Map(rules.map((r) => [r.id, r])), announcedAt);
       await setMeta(ANNOUNCED_META_KEY, new Date().toISOString());
-      if (rows.length === 0) return;
+      if (ids.length === 0) return;
 
-      const ids = rows.map((r) => r.id);
-      let singleName = "";
-      if (rows.length === 1 && rows[0]!.recurringId) {
-        const rule = await getDb().recurringRules.get(rows[0]!.recurringId);
-        singleName = rule?.name ?? "";
-      }
       const message = ids.length === 1 ? t("recurringPage.autoPosted", { name: singleName }) : t("recurringPage.autoPostedMany", { count: ids.length });
       toast(message, {
         duration: 5000,
@@ -98,5 +105,5 @@ export function useRecurringMaterializer(): void {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [household?.id, userId]);
+  }, [household?.id, userId, pulled]);
 }

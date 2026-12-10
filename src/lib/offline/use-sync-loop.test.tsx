@@ -42,7 +42,21 @@ describe("useSyncLoop -> pulls", () => {
     mocks.pull.mockReset();
     mocks.refreshDemo.mockClear();
     mocks.demo.mockReturnValue(false);
-    useSyncActivityStore.setState({ pulls: 0 });
+    useSyncActivityStore.setState({ pulls: 0, pulledHouseholdId: null });
+  });
+
+  it("un pull exitoso marca el hogar como sincronizado", async () => {
+    mocks.pull.mockResolvedValue({});
+    renderHook(() => useSyncLoop(), { wrapper });
+    await waitFor(() => expect(useSyncActivityStore.getState().pulledHouseholdId).toBe("hh-1"));
+  });
+
+  it("un pull que falla no marca el hogar", async () => {
+    mocks.pull.mockRejectedValue(new Error("network"));
+    renderHook(() => useSyncLoop(), { wrapper });
+    await waitFor(() => expect(mocks.pull).toHaveBeenCalled());
+    await waitFor(() => expect(pulls()).toBe(0));
+    expect(useSyncActivityStore.getState().pulledHouseholdId).toBeNull();
   });
 
   it("hay pull en curso mientras corre y vuelve a 0 al terminar", async () => {
@@ -96,5 +110,7 @@ describe("useSyncLoop -> pulls", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(mocks.pull).not.toHaveBeenCalled();
     expect(pulls()).toBe(0);
+    // demo: los datos locales son la verdad, el hogar queda listo sin pull
+    expect(useSyncActivityStore.getState().pulledHouseholdId).toBe("hh-1");
   });
 });

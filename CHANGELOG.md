@@ -6,6 +6,79 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.57] — 2026-12-10
+
+### `20261210100000_recurring_archived_guard_scope` aplicada en producción
+
+Sin cambios de código. Marco aplicó la migración de 0.58.56 con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 109 migraciones y `guard_recurring_archived_insert()` filtra por hogar y corta en UTC.
+
+- **`supabase/MIGRACIONES.md`**: fila 109 con ✅ en producción, entrada en Verificaciones y Pendientes vacía.
+
+---
+
+## [0.58.56] — 2026-12-10
+
+### Guard de recurrentes archivadas: scope por hogar y corte en UTC
+
+Migración de corrección `20261210100000_recurring_archived_guard_scope.sql`, aplicada solo en TEST; en producción la aplica Marco (`pnpm db:push:prod`). `20261210090000` no se toca. Spec: `odd/tasks/recurrente-archivada.md` (T4, S7-S8). Seguimiento de la revisión de 0.58.53 (R1, R4-002).
+
+- **`guard_recurring_archived_insert()`** (`CREATE OR REPLACE`, trigger sin cambios): busca la regla con `household_id = NEW.household_id` (una función `SECURITY DEFINER` ya no revela si una regla de otro hogar está archivada); el DETAIL ya no incluye la fecha de archivado; el corte es `(archived_at AT TIME ZONE 'UTC')::date`, igual que el `current_date` UTC del cron, sin depender del TimeZone de la sesión. Queda aceptado el borde de un día para archivados de noche en UTC-3 (S1 ya evita el camino del dispositivo viejo). `PZ001`, mensaje, `search_path = ''` y REVOKE iguales.
+- **`supabase/MIGRACIONES.md`**: fila 109 (✅ TEST, — producción) y entrada en Pendientes.
+- Tests: pgTAP `40_recurring_archived_guard_scope` (6: misma regla del hogar sigue rechazada, DETAIL sin fecha, regla de otro hogar no bloquea, sesión en `Pacific/Kiritimati` usa el día UTC, día del archivado entra, sin EXECUTE para anon/authenticated); `39` sigue 10/10.
+
+---
+
+## [0.58.55] — 2026-12-10
+
+### El cliente descarta al primer intento un movimiento recurrente rechazado con `PZ001`
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Spec: `odd/tasks/recurrente-archivada.md` (T3, S6). Seguimiento de la revisión de 0.58.53 (R3, R4-001).
+
+- **`syncOne`** (`sync-worker.ts`): si el insert de un movimiento con `recurringId` vuelve con `PZ001` (regla archivada, trigger `guard_recurring_archived_insert`), descarta el movimiento local con `transactionsRepo.discardLocal` (revierte su efecto en el saldo) y la entrada sale del outbox, igual que la carrera 23505 de recurrentes. Antes reintentaba con backoff ~10 min hasta `dead`. Otro `PZ001` u otros códigos siguen el camino de siempre.
+- Límite conocido, igual que en 23505: si el movimiento se editó offline, las entradas posteriores del outbox para él no se limpian.
+- Tests (`sync-worker-recurring-archived.test.ts`, nuevo): `PZ001` descarta y restaura el saldo en un drain; un error genérico sigue en `failed` con backoff; la carrera 23505 de recurrentes sigue descartando.
+
+---
+
+## [0.58.54] — 2026-12-10
+
+### `20261210090000_recurring_archived_guard` aplicada en producción
+
+Sin cambios de código. Marco aplicó la migración de 0.58.53 con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 108 migraciones, el trigger `transactions_recurring_archived_guard` existe y `dispatch_due_notifications()` filtra `archived_at IS NULL` en los dos.
+
+- **`supabase/MIGRACIONES.md`**: fila 108 con ✅ en producción, entrada nueva en Verificaciones y Pendientes vacía.
+
+---
+
+## [0.58.53] — 2026-12-10
+
+### Recurrente archivada: control en el servidor y push diario
+
+Migración nueva `20261210090000_recurring_archived_guard.sql`, aplicada solo en TEST; en producción la aplica Marco (`pnpm db:push:prod`). Sin cambios de RLS, auth ni dependencias. Spec: `odd/tasks/recurrente-archivada.md` (T2, S3-S5).
+
+- **`guard_recurring_archived_insert()`** + trigger `transactions_recurring_archived_guard` (`BEFORE INSERT`): rechaza con `PZ001` un movimiento `source='recurring'` cuya regla está archivada y cuya `recurring_occurrence_date` es posterior a `archived_at::date`. Las ocurrencias del día del archivado o anteriores (dispositivo offline que sube tarde) siguen entrando; solo INSERT, así que el deshacer (soft-delete) no cambia. `SECURITY DEFINER`, `search_path = ''`, EXECUTE revocado.
+- **`dispatch_due_notifications()`**: copia exacta de la versión de `20260815220000` con una sola línea nueva, `AND rr.archived_at IS NULL` en el bucle `recurring_reminders`.
+- **Cliente ante `PZ001`**: sin manejo especial; el outbox reintenta con backoff y a los 8 intentos (~10 min) la entrada queda `dead` y el movimiento local en `rejected`. Con el fix de 0.58.52 el caso debería ser raro; queda como seguimiento descartarlo al primer intento.
+- **`supabase/MIGRACIONES.md`**: fila 108 (✅ TEST, — producción) y entrada en Pendientes.
+- Tests: pgTAP `39_recurring_archived_guard` (10 checks: rechazo como owner y como miembro, sin filas residuales, día del archivado y anterior entran, deshacer, regla activa, `source='manual'`, push solo para reglas activas). Suite completa verde en TEST.
+
+---
+
+## [0.58.52] — 2026-12-10
+
+### Recurrente archivada que se vuelve a cargar: motor cliente y aviso
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Spec: `odd/tasks/recurrente-archivada.md` (T1, S1-S2).
+
+Caso real: "Monotributo Pau" archivada el 2026-10-20 se materializó el 2026-12-10 (ocurrencia 2026-11-20) desde el dispositivo de otro miembro, que tenía en Dexie la regla sin archivar: el motor cliente corría antes del primer pull. El aviso "se cargó solo" lo anunció igual.
+
+- **`useSyncActivityStore`**: `pulledHouseholdId` + `markPulled(householdId)`. `useSyncLoop` lo marca después de un `pullFromRemote` exitoso (y en demo local, sin pull que esperar).
+- **`useRecurringMaterializer`**: solo corre cuando `pulledHouseholdId === household.id`. Sin pull (offline) no materializa en el cliente; lo cubre el cron del servidor. Throttle de una hora y `visibilitychange` sin cambios.
+- **`selectRecurringAnnouncement`** (`lib/recurring/announce.ts`, nuevo): la selección del aviso excluye movimientos con `deletedAt` y los de reglas archivadas o ausentes en Dexie; el nombre del aviso sale de la misma selección.
+- Tests: 9 de `announce`, 3 del hook (no materializa antes del pull, ni con el pull de otro hogar, ni al volver de background), y `useSyncLoop` marca el hogar solo con pull exitoso.
+
+---
+
 ## [0.58.51] — 2026-12-10
 
 ### `MIGRACIONES.md`: aclara de dónde sale el token del CLI

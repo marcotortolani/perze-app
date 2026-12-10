@@ -354,6 +354,16 @@ async function syncOne(
       await transactionsRepo.discardLocal(entry.entityId);
       return;
     }
+    if (error && error.code === "PZ001" && entry.table === "transactions" && payload.recurringId) {
+      // S6 (`odd/tasks/recurrente-archivada.md`) — el trigger
+      // `guard_recurring_archived_insert` rechaza una ocurrencia posterior al
+      // archivado de su regla. Reintentar no lo arregla nunca (la regla sigue
+      // archivada): igual que la carrera 23505 de arriba, la fila local se
+      // descarta al primer intento, con su efecto de saldo revertido, y la
+      // entrada sale del outbox sin pasar por backoff ni quedar `dead`.
+      await transactionsRepo.discardLocal(entry.entityId);
+      return;
+    }
     const isLiabilityInsert = entry.table === "accounts" && payload.kind === "payable";
     if (error && error.code === "23505") {
       // La idempotencia asume que el 23505 es "ya sincronizada por un
