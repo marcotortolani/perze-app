@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.49] — 2026-12-09
+
+### Botón al pie sin hueco cuando se oculta la barra (#138)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Solo mobile (en desktop `--chrome-bottom` vale 0).
+
+- **`chrome-follow-bottom`** (`globals.css`): con la barra oculta subía solo `--safe-bottom` y conservaba el padding inferior de quien lo usa (26 px de despeje del FAB en "Nueva factura"), así que el botón quedaba ~26 px más alto que el margen y el scroller se veía por debajo. Ahora la traslación oculta es `--follow-gap − --screen-padding − --safe-bottom`: el botón apoya en el margen estándar de los flujos de pantalla completa (`--screen-padding` sobre la safe area), y un `::after` de alto `--chrome-bottom` pinta `--page` hasta el borde. Sigue siendo solo `transform`.
+- **`--follow-gap`** nuevo: lo declara quien usa la utility, igual a su padding inferior. `InvoicesListContent` (26 px) y la barra de selección de `TransactionsListContent` (12 px; su `style` pasó a clases).
+- **e2e** `tabbar-scroll`: "Nueva factura" queda a 20 px del borde con la barra oculta.
+
+---
+
 ## [0.58.48] — 2026-12-09
 
 ### `Modal` como ventana centrada en desktop (#129)
