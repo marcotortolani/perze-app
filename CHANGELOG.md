@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.52] — 2026-12-10
+
+### Recurrente archivada que se vuelve a cargar: motor cliente y aviso
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Spec: `odd/tasks/recurrente-archivada.md` (T1, S1-S2).
+
+Caso real: "Monotributo Pau" archivada el 2026-10-20 se materializó el 2026-12-10 (ocurrencia 2026-11-20) desde el dispositivo de otro miembro, que tenía en Dexie la regla sin archivar: el motor cliente corría antes del primer pull. El aviso "se cargó solo" lo anunció igual.
+
+- **`useSyncActivityStore`**: `pulledHouseholdId` + `markPulled(householdId)`. `useSyncLoop` lo marca después de un `pullFromRemote` exitoso (y en demo local, sin pull que esperar).
+- **`useRecurringMaterializer`**: solo corre cuando `pulledHouseholdId === household.id`. Sin pull (offline) no materializa en el cliente; lo cubre el cron del servidor. Throttle de una hora y `visibilitychange` sin cambios.
+- **`selectRecurringAnnouncement`** (`lib/recurring/announce.ts`, nuevo): la selección del aviso excluye movimientos con `deletedAt` y los de reglas archivadas o ausentes en Dexie; el nombre del aviso sale de la misma selección.
+- Tests: 9 de `announce`, 3 del hook (no materializa antes del pull, ni con el pull de otro hogar, ni al volver de background), y `useSyncLoop` marca el hogar solo con pull exitoso.
+
+---
+
 ## [0.58.51] — 2026-12-10
 
 ### `MIGRACIONES.md`: aclara de dónde sale el token del CLI

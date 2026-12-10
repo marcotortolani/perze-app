@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.52 — 10 de diciembre de 2026
+
+- Un gasto recurrente que eliminaste ya no se vuelve a cargar solo ni te avisa que se cargó, aunque otra persona del hogar abra la app con datos viejos.
+
 ## 0.58.49 — 9 de diciembre de 2026
 
 - Al bajar en Facturas, el botón "Nueva factura" ya no queda flotando con la lista asomando por debajo: se apoya en el borde inferior.

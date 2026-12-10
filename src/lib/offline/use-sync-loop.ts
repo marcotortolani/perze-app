@@ -67,6 +67,10 @@ export function useSyncLoop(): void {
           await refreshDemoDbFlag();
           if (isLocalDemoData()) {
             await clearDemoOutboxLeftovers();
+            // En demo los datos locales son la única verdad: no hay pull que
+            // esperar para que el motor de recurrentes pueda correr.
+            const demoHouseholdId = (await getDb().meta.get(CURRENT_HOUSEHOLD_META_KEY))?.value as string | undefined;
+            if (demoHouseholdId) useSyncActivityStore.getState().markPulled(demoHouseholdId);
             return;
           }
         }
@@ -107,6 +111,7 @@ export function useSyncLoop(): void {
             inFlight.add(release);
             try {
               const result = await pullFromRemote(householdId);
+              useSyncActivityStore.getState().markPulled(householdId);
               if (!cancelled) invalidateAfterPull(queryClient, result);
             } finally {
               release();
