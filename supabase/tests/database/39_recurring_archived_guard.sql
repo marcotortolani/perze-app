@@ -7,7 +7,12 @@
 -- dispositivo offline que sube tarde algo que sí correspondía.
 -- S4: `dispatch_due_notifications()` no manda el recibo `recurring_reminders`
 -- de un movimiento de una regla archivada.
+--
+-- Las fechas se anclan al día UTC (`(now() AT TIME ZONE 'UTC')::date`), que
+-- es el corte del guard desde 20261210100000; la sesión corre en una zona
+-- lejos de UTC a propósito para que el test no dependa del TimeZone.
 BEGIN;
+SET LOCAL timezone = 'Pacific/Kiritimati';
 SELECT tests.reset_log();
 SELECT tests.log(plan(10));
 
@@ -29,14 +34,14 @@ SELECT tests.stash('ra_archived_rule_id', gen_random_uuid());
 INSERT INTO public.recurring_rules (id, household_id, name, kind, category_id, account_id, expected_amount, currency_code, frequency, anchor_date, day_of_month, auto_post, archived_at, created_by)
 VALUES (
   tests.get('ra_archived_rule_id'), tests.get('ra_household_id'), 'Monotributo archivado', 'expense', tests.get('ra_category_id'), tests.get('ra_account_id'), 50000, 'ARS',
-  'monthly', current_date - interval '3 months', extract(day FROM current_date)::int, false, now(), tests.get('ra_profile_id')
+  'monthly', (now() AT TIME ZONE 'UTC')::date - interval '3 months', extract(day FROM (now() AT TIME ZONE 'UTC')::date)::int, false, now(), tests.get('ra_profile_id')
 );
 
 SELECT tests.stash('ra_active_rule_id', gen_random_uuid());
 INSERT INTO public.recurring_rules (id, household_id, name, kind, category_id, account_id, expected_amount, currency_code, frequency, anchor_date, day_of_month, auto_post, created_by)
 VALUES (
   tests.get('ra_active_rule_id'), tests.get('ra_household_id'), 'Alquiler activo', 'expense', tests.get('ra_category_id'), tests.get('ra_account_id'), 500000, 'ARS',
-  'monthly', current_date - interval '3 months', extract(day FROM current_date)::int, false, tests.get('ra_profile_id')
+  'monthly', (now() AT TIME ZONE 'UTC')::date - interval '3 months', extract(day FROM (now() AT TIME ZONE 'UTC')::date)::int, false, tests.get('ra_profile_id')
 );
 
 -- Inserta un movimiento recurrente con la ocurrencia y el `source` dados.
@@ -56,7 +61,7 @@ GRANT EXECUTE ON FUNCTION tests.ra_insert_sql(uuid, uuid, date, text, timestampt
 
 -- S3 — ocurrencia posterior al archivado: rechazada.
 SELECT tests.log(throws_ok(
-  tests.ra_insert_sql(gen_random_uuid(), tests.get('ra_archived_rule_id'), current_date + 1, 'recurring', now() + interval '1 day'),
+  tests.ra_insert_sql(gen_random_uuid(), tests.get('ra_archived_rule_id'), (now() AT TIME ZONE 'UTC')::date + 1, 'recurring', now() + interval '1 day'),
   'PZ001', 'La regla recurrente está archivada: no se cargan ocurrencias posteriores a su archivado',
   'un movimiento recurrente de una regla archivada con ocurrencia posterior al archivado se rechaza'
 ));
@@ -64,7 +69,7 @@ SELECT tests.log(throws_ok(
 -- El mismo rechazo vale para el camino de la app (PostgREST, rol authenticated).
 SELECT tests.authenticate_as(tests.get('ra_profile_id'));
 SELECT tests.log(throws_ok(
-  tests.ra_insert_sql(gen_random_uuid(), tests.get('ra_archived_rule_id'), current_date + 31, 'recurring', now() + interval '31 days'),
+  tests.ra_insert_sql(gen_random_uuid(), tests.get('ra_archived_rule_id'), (now() AT TIME ZONE 'UTC')::date + 31, 'recurring', now() + interval '31 days'),
   'PZ001', 'La regla recurrente está archivada: no se cargan ocurrencias posteriores a su archivado',
   'el rechazo también aplica a un miembro autenticado que sube desde la app'
 ));
@@ -79,13 +84,13 @@ SELECT tests.log(is(
 -- S3 — ocurrencias anteriores o del mismo día del archivado: entran.
 SELECT tests.stash('ra_archived_today_tx_id', gen_random_uuid());
 SELECT tests.log(lives_ok(
-  tests.ra_insert_sql(tests.get('ra_archived_today_tx_id'), tests.get('ra_archived_rule_id'), current_date, 'recurring', now()),
+  tests.ra_insert_sql(tests.get('ra_archived_today_tx_id'), tests.get('ra_archived_rule_id'), (now() AT TIME ZONE 'UTC')::date, 'recurring', now()),
   'la ocurrencia del mismo día del archivado se inserta'
 ));
 
 SELECT tests.stash('ra_archived_before_tx_id', gen_random_uuid());
 SELECT tests.log(lives_ok(
-  tests.ra_insert_sql(tests.get('ra_archived_before_tx_id'), tests.get('ra_archived_rule_id'), current_date - 30, 'recurring', now() - interval '30 days'),
+  tests.ra_insert_sql(tests.get('ra_archived_before_tx_id'), tests.get('ra_archived_rule_id'), (now() AT TIME ZONE 'UTC')::date - 30, 'recurring', now() - interval '30 days'),
   'una ocurrencia anterior al archivado (dispositivo offline que sube tarde) se inserta'
 ));
 
@@ -98,13 +103,13 @@ SELECT tests.log(lives_ok(
 -- Regla activa: ocurrencia futura entra.
 SELECT tests.stash('ra_active_tx_id', gen_random_uuid());
 SELECT tests.log(lives_ok(
-  tests.ra_insert_sql(tests.get('ra_active_tx_id'), tests.get('ra_active_rule_id'), current_date, 'recurring', now()),
+  tests.ra_insert_sql(tests.get('ra_active_tx_id'), tests.get('ra_active_rule_id'), (now() AT TIME ZONE 'UTC')::date, 'recurring', now()),
   'una regla activa sigue insertando sus ocurrencias'
 ));
 
 -- `source` distinto de 'recurring' (carga manual vinculada a la regla): no aplica el guard.
 SELECT tests.log(lives_ok(
-  tests.ra_insert_sql(gen_random_uuid(), tests.get('ra_archived_rule_id'), current_date + 62, 'manual', now() + interval '62 days'),
+  tests.ra_insert_sql(gen_random_uuid(), tests.get('ra_archived_rule_id'), (now() AT TIME ZONE 'UTC')::date + 62, 'manual', now() + interval '62 days'),
   'un movimiento manual vinculado a una regla archivada no se rechaza'
 ));
 
