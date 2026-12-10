@@ -41,7 +41,7 @@ supabase db query --linked --workdir $W -o csv "$Q"
 
 ## Pendientes
 
-Ninguna.
+- `20261210090000_recurring_archived_guard` (#108): aplicada en TEST el 2026-12-10, pendiente en producción. La aplica Marco con `pnpm db:push:prod`, y después se marca ✅ en la columna Producción y se borra esta entrada.
 
 ## Migraciones
 
@@ -154,3 +154,4 @@ Ninguna.
 | 105 | `20261208090000` | card_cycle_after_confirm | ✅ | ✅ |
 | 106 | `20261208100000` | stablecoin_decimals_2 | ✅ | ✅ |
 | 107 | `20261208110000` | admin_purge_single_owner | ✅ | ✅ |
+| 108 | `20261210090000` | recurring_archived_guard | — | ✅ |

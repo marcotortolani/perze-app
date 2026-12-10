@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.53] — 2026-12-10
+
+### Recurrente archivada: control en el servidor y push diario
+
+Migración nueva `20261210090000_recurring_archived_guard.sql`, aplicada solo en TEST; en producción la aplica Marco (`pnpm db:push:prod`). Sin cambios de RLS, auth ni dependencias. Spec: `odd/tasks/recurrente-archivada.md` (T2, S3-S5).
+
+- **`guard_recurring_archived_insert()`** + trigger `transactions_recurring_archived_guard` (`BEFORE INSERT`): rechaza con `PZ001` un movimiento `source='recurring'` cuya regla está archivada y cuya `recurring_occurrence_date` es posterior a `archived_at::date`. Las ocurrencias del día del archivado o anteriores (dispositivo offline que sube tarde) siguen entrando; solo INSERT, así que el deshacer (soft-delete) no cambia. `SECURITY DEFINER`, `search_path = ''`, EXECUTE revocado.
+- **`dispatch_due_notifications()`**: copia exacta de la versión de `20260815220000` con una sola línea nueva, `AND rr.archived_at IS NULL` en el bucle `recurring_reminders`.
+- **Cliente ante `PZ001`**: sin manejo especial; el outbox reintenta con backoff y a los 8 intentos (~10 min) la entrada queda `dead` y el movimiento local en `rejected`. Con el fix de 0.58.52 el caso debería ser raro; queda como seguimiento descartarlo al primer intento.
+- **`supabase/MIGRACIONES.md`**: fila 108 (✅ TEST, — producción) y entrada en Pendientes.
+- Tests: pgTAP `39_recurring_archived_guard` (10 checks: rechazo como owner y como miembro, sin filas residuales, día del archivado y anterior entran, deshacer, regla activa, `source='manual'`, push solo para reglas activas). Suite completa verde en TEST.
+
+---
+
 ## [0.58.52] — 2026-12-10
 
 ### Recurrente archivada que se vuelve a cargar: motor cliente y aviso
