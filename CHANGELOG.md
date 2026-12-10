@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.57] — 2026-12-10
+
+### `20261210100000_recurring_archived_guard_scope` aplicada en producción
+
+Sin cambios de código. Marco aplicó la migración de 0.58.56 con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 109 migraciones y `guard_recurring_archived_insert()` filtra por hogar y corta en UTC.
+
+- **`supabase/MIGRACIONES.md`**: fila 109 con ✅ en producción, entrada en Verificaciones y Pendientes vacía.
+
+---
+
 ## [0.58.56] — 2026-12-10
 
 ### Guard de recurrentes archivadas: scope por hogar y corte en UTC

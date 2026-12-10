@@ -19,7 +19,7 @@ Rama: `fix-recurrente-archivada`. Alcance elegido por Marco: A + B + C + D.
 - T1 S1, S2 — cliente (worker) — commit: e06cdc9 (v0.58.52) — hecho; 70 tests focales verdes, suite 2623 verde (worker)
 - T2 S3, S4, S5 — migración + pgTAP (worker, Risk item 1/3) — commit: ver Log L5 (v0.58.53) — hecho; aplicada solo en TEST, pgTAP 39 10/10, suite verde
 - T3 S6 — cliente sync-worker (worker) — commit: v0.58.55 (ver git log) — hecho; 47 tests de sync-worker verdes, suite 2626 verde (worker)
-- T4 S7, S8 — migración de corrección + pgTAP (worker, Risk item 1) — commit: v0.58.56 (ver git log) — hecho; verificado S7/S8 pass, pgTAP 39 10/10 y 40 6/6 en TEST; pendiente en producción
+- T4 S7, S8 — migración de corrección + pgTAP (worker, Risk item 1) — commit: v0.58.56 (ver git log) — hecho; verificado S7/S8 pass, pgTAP 39 10/10 y 40 6/6 en TEST; revisión nativa aprobada (review-08f84085edbe58c2); aplicada en producción por Marco y verificada (v0.58.57)
 
 ## Log
 
