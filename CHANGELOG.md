@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.55] — 2026-12-10
+
+### El cliente descarta al primer intento un movimiento recurrente rechazado con `PZ001`
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Spec: `odd/tasks/recurrente-archivada.md` (T3, S6). Seguimiento de la revisión de 0.58.53 (R3, R4-001).
+
+- **`syncOne`** (`sync-worker.ts`): si el insert de un movimiento con `recurringId` vuelve con `PZ001` (regla archivada, trigger `guard_recurring_archived_insert`), descarta el movimiento local con `transactionsRepo.discardLocal` (revierte su efecto en el saldo) y la entrada sale del outbox, igual que la carrera 23505 de recurrentes. Antes reintentaba con backoff ~10 min hasta `dead`. Otro `PZ001` u otros códigos siguen el camino de siempre.
+- Límite conocido, igual que en 23505: si el movimiento se editó offline, las entradas posteriores del outbox para él no se limpian.
+- Tests (`sync-worker-recurring-archived.test.ts`, nuevo): `PZ001` descarta y restaura el saldo en un drain; un error genérico sigue en `failed` con backoff; la carrera 23505 de recurrentes sigue descartando.
+
+---
+
 ## [0.58.54] — 2026-12-10
 
 ### `20261210090000_recurring_archived_guard` aplicada en producción

@@ -10,11 +10,16 @@ Rama: `fix-recurrente-archivada`. Alcance elegido por Marco: A + B + C + D.
 - S3 (C) El servidor rechaza insertar un movimiento `source='recurring'` cuya regla está archivada y cuya `recurring_occurrence_date` es posterior a la fecha de archivado. Las ocurrencias anteriores al archivado (dispositivo offline que sube tarde) siguen entrando.
 - S4 (D) El push diario `recurring_reminders` (`dispatch_due_notifications`) no avisa de movimientos de reglas archivadas.
 - S5 Migración aplicada solo en TEST; producción la aplica Marco (`pnpm db:push:prod`). `supabase/MIGRACIONES.md` actualizado.
+- S6 (seguimiento R3/R4-001) Cuando el servidor rechaza con `PZ001` un insert de movimiento recurrente, el cliente no reintenta: descarta el movimiento local al primer intento (igual que el caso 23505 de carrera de recurrentes) y saca la entrada del outbox.
+- S7 (seguimiento R1) El trigger solo mira reglas del mismo hogar del movimiento (`household_id = NEW.household_id`) y el error no expone la fecha de archivado.
+- S8 (seguimiento R4-002) El corte del trigger usa la fecha de archivado en la misma zona horaria que usa el cron de recurrentes para "hoy", no la de la sesión (UTC).
 
 ## Tasks
 
 - T1 S1, S2 — cliente (worker) — commit: e06cdc9 (v0.58.52) — hecho; 70 tests focales verdes, suite 2623 verde (worker)
 - T2 S3, S4, S5 — migración + pgTAP (worker, Risk item 1/3) — commit: ver Log L5 (v0.58.53) — hecho; aplicada solo en TEST, pgTAP 39 10/10, suite verde
+- T3 S6 — cliente sync-worker (worker) — commit: v0.58.55 (ver git log) — hecho; 47 tests de sync-worker verdes, suite 2626 verde (worker)
+- T4 S7, S8 — migración de corrección + pgTAP (worker, Risk item 1) — commit: pendiente
 
 ## Log
 
@@ -29,3 +34,5 @@ Rama: `fix-recurrente-archivada`. Alcance elegido por Marco: A + B + C + D.
   - Migraciones append-only: archivo nuevo con versión posterior a `20261208110000`.
 - L5 Verificación independiente (gentle-ai-verify): S1-S5 pass. Seguimiento propuesto (fuera de spec): `sync-worker.ts` trata `PZ001` como error genérico (~10 min de reintentos hasta `dead`, fila local `rejected`); descartarla al primer intento como el caso 23505. Advisory: `archived_at::date` en UTC (borde de un día); `ranRef` no se resetea al cambiar de hogar (preexistente). Commit de T2 en la rama `fix-recurrente-archivada` (v0.58.53).
 - L6 Marco (verbatim): "listo, migracion aplicada, pero anotala vos en la fila 108 y el resto". Verificado en producción (solo lectura): 108 migraciones iguales a TEST, trigger presente y push filtrando archivadas. `MIGRACIONES.md` actualizado (v0.58.54).
+- L8 Decisión técnica (parent) para S8: el cron materializa con `current_date` en UTC y no hay zona horaria del hogar guardada en el servidor (`profiles.timezone` no se escribe; CLAUDE.md: la zona es la del dispositivo). Corte = `(archived_at AT TIME ZONE 'UTC')::date`, coherente con el cron y sin depender del TimeZone de la sesión. Queda aceptado el borde de un día para archivados de noche en UTC-3; S1 ya evita el camino del dispositivo con datos viejos.
+- L7 Marco: "ambas cosas" — hacer los tres seguimientos de la revisión (S6-S8) y fusionar la rama en `main`.
