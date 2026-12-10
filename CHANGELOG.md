@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.56] — 2026-12-10
+
+### Guard de recurrentes archivadas: scope por hogar y corte en UTC
+
+Migración de corrección `20261210100000_recurring_archived_guard_scope.sql`, aplicada solo en TEST; en producción la aplica Marco (`pnpm db:push:prod`). `20261210090000` no se toca. Spec: `odd/tasks/recurrente-archivada.md` (T4, S7-S8). Seguimiento de la revisión de 0.58.53 (R1, R4-002).
+
+- **`guard_recurring_archived_insert()`** (`CREATE OR REPLACE`, trigger sin cambios): busca la regla con `household_id = NEW.household_id` (una función `SECURITY DEFINER` ya no revela si una regla de otro hogar está archivada); el DETAIL ya no incluye la fecha de archivado; el corte es `(archived_at AT TIME ZONE 'UTC')::date`, igual que el `current_date` UTC del cron, sin depender del TimeZone de la sesión. Queda aceptado el borde de un día para archivados de noche en UTC-3 (S1 ya evita el camino del dispositivo viejo). `PZ001`, mensaje, `search_path = ''` y REVOKE iguales.
+- **`supabase/MIGRACIONES.md`**: fila 109 (✅ TEST, — producción) y entrada en Pendientes.
+- Tests: pgTAP `40_recurring_archived_guard_scope` (6: misma regla del hogar sigue rechazada, DETAIL sin fecha, regla de otro hogar no bloquea, sesión en `Pacific/Kiritimati` usa el día UTC, día del archivado entra, sin EXECUTE para anon/authenticated); `39` sigue 10/10.
+
+---
+
 ## [0.58.55] — 2026-12-10
 
 ### El cliente descarta al primer intento un movimiento recurrente rechazado con `PZ001`
