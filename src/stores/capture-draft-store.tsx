@@ -94,6 +94,8 @@ interface CaptureDraftState {
   /** Reinicia todo salvo lo que el modo ráfaga preserva (cuenta, fecha). */
   resetForBurst: () => void;
   reset: () => void;
+  /** #129 — reemplaza el borrador entero (deshacer el descarte de la captura). */
+  replaceDraft: (draft: CaptureDraft) => void;
 }
 
 function emptyDraft(): CaptureDraft {
@@ -174,6 +176,7 @@ function createCaptureDraftStateStore(initial?: Partial<CaptureDraft>): StoreApi
     },
 
     reset: () => set({ draft: emptyDraft(), parked: null }),
+    replaceDraft: (draft) => set({ draft, parked: null }),
   }));
 }
 

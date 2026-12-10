@@ -481,6 +481,22 @@ html[data-backdrop-intensity="vivid"] {
   --border-hairline: 1px;
 }
 
+/* #129 — captura en la ventana de desktop (`AmountStep`, clase `capture-window`).
+   Con la ventana de `min(800px, 90dvh)` a 1024×768 (691 px) el keypad de 64 px
+   tapa VOZ y DETALLES: con alto de pantalla ≤ 800 las teclas bajan a 56 px
+   (`--primary-button-height`, el mismo alto que el botón de al lado) y se
+   compactan los espacios. Solo dentro de la ventana: mobile y la ruta dura
+   `/add` no cambian. */
+.capture-window {
+  --capture-window-gap: 20px;
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .capture-window {
+    --keypad-key-height: 56px;
+    --capture-window-gap: 10px;
+  }
+}
+
 /* #120 — en desktop las barras van en el flujo (sidebar + header en su lugar): nada que reservar. */
 @media (min-width: 1024px) {
   :root {

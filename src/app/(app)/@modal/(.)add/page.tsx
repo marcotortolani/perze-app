@@ -1,7 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Modal, useModalClose } from "@/components/modal";
+import { Modal, useModalClose, type ModalDismissHandler, type ModalDismissRef } from "@/components/modal";
 import { CaptureFlow } from "@/features/capture/CaptureFlow";
 import { useOnboardingStore } from "@/stores/onboarding-store";
 import { advanceFirstTx, type FirstTxStep } from "@/lib/onboarding/first-tx-machine";
@@ -17,9 +18,11 @@ export default function InterceptedAddPage() {
   const router = useRouter();
   const firstTxStep = useOnboardingStore((s) => s.draft.firstTxStep);
   const setOnboardingField = useOnboardingStore((s) => s.setField);
+  // La política de cierre la define `CaptureFlow` (dueño del borrador): este ref es el puente.
+  const dismissRef = useRef<ModalDismissHandler>(() => "close");
   return (
-    <Modal>
-      <InterceptedAddInner router={router} firstTxStep={firstTxStep} setOnboardingField={setOnboardingField} />
+    <Modal height="fixed" onDismiss={(source) => dismissRef.current(source)}>
+      <InterceptedAddInner router={router} firstTxStep={firstTxStep} setOnboardingField={setOnboardingField} dismissRef={dismissRef} />
     </Modal>
   );
 }
@@ -34,14 +37,17 @@ function InterceptedAddInner({
   router,
   firstTxStep,
   setOnboardingField,
+  dismissRef,
 }: {
   router: ReturnType<typeof useRouter>;
   firstTxStep: FirstTxStep | null;
   setOnboardingField: (key: "firstTxStep", value: FirstTxStep | null) => void;
+  dismissRef: ModalDismissRef;
 }) {
   const closeModal = useModalClose();
   return (
     <CaptureFlow
+      dismissRef={dismissRef}
       onClose={(result) => {
         const { next, route } = advanceFirstTx(firstTxStep, result.saved ? { type: "saved", kind: result.kind } : { type: "cancelled" });
         if (next !== firstTxStep) setOnboardingField("firstTxStep", next);

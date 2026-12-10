@@ -38,6 +38,25 @@ export function isInTopLayer(el: Element): boolean {
   return el.closest('[aria-modal="true"]') === null;
 }
 
+/**
+ * Entra a la misma pila que usa `Overlay`. Lo usa `Modal` (ventana de
+ * desktop, #129): con un Sheet abierto encima, Escape tiene que cerrar solo
+ * el Sheet, y `isInTopLayer` tiene que ver al `Modal` como capa de arriba
+ * cuando no hay nada sobre él (si no, el teclado físico del keypad que vive
+ * adentro se apaga).
+ */
+export function registerOverlay(panel: HTMLElement | null): { isTop: () => boolean; unregister: () => void } {
+  const id = Symbol("modal-window");
+  overlayStack.push({ id, panel });
+  return {
+    isTop: () => overlayStack[overlayStack.length - 1]?.id === id,
+    unregister: () => {
+      const at = overlayStack.findIndex((o) => o.id === id);
+      if (at !== -1) overlayStack.splice(at, 1);
+    },
+  };
+}
+
 type Phase = "closed" | "entering" | "open" | "leaving";
 
 export interface OverlayProps {

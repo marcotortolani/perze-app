@@ -6,6 +6,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.48] — 2026-12-09
+
+### `Modal` como ventana centrada en desktop (#129)
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Mobile y las rutas duras (`/add`, `/accounts/new` fuera del interceptor) no cambian.
+
+- **`Modal`** (`components/modal.tsx`) desde `lg` (`useIsDesktop`): ventana centrada `min(560px, 100vw − 48px)`, scrim, `--radius-sheet`, `--shadow-sheet`, header de 56 px con X a la derecha, `z-index` 150 (debajo de `Overlay`), cuerpo con scroll interno, escala 0.96 → 1 + fundido en 240 ms (reducida: fundido de 120 ms; mínima: 0). Foco a la ventana, trap de Tab y Esc solo para la capa de arriba: entra a la pila de `Overlay` con el nuevo `registerOverlay` (así `isInTopLayer` sigue habilitando el teclado físico del keypad).
+- **Props nuevas:** `height: "auto" | "fixed"` (`fixed` = `min(800px, 90dvh)`) y `onDismiss(source: "backdrop" | "esc" | "close") => "close" | "block"`. Sin `size`. `useModalWindow()` avisa a `ScreenShell` (ahora cliente; llena la ventana sin `min-height: 100svh`) y a los flujos que están en la ventana.
+- **Captura** (`height="fixed"`): el click afuera nunca cierra; Esc o la X con borrador (`isDraftDirty`, contra el borrador inicial) cierran y muestran "Borrador descartado · Deshacer" (`showUndoToast`), que reabre `/add` con el borrador restaurado (`discarded-draft.ts`, vence a los 10 s; se aplica en el efecto de `pathname` porque `<Activity>` remonta el flujo al ocultar). Sin borrador, cierra directo. Keypad de 440 px como máximo; keypad y botón primario fijos al pie (`sticky`). La X y el "volver" internos de `CaptureFlow` dejan lugar a la X de `Modal`.
+- **Nueva cuenta** (`height="fixed"`, título "Nueva cuenta" en el header, skeleton mientras carga el hogar): el click afuera no cierra si se tocó algún campo (firma de campos contra la inicial); Esc y X cierran sin toast. Botón de guardar `sticky`.
+- **Detalles** (movimiento, cuenta, factura, usuario admin, inversiones): ventana solo entre 1024 y 1279 px (desde 1280 siguen en split), alto según contenido con tope 85dvh, los tres cierres cierran. Se pasan títulos nuevos (solo en desktop, para no tocar la cabecera mobile).
+- **i18n:** `ds.modal.close`, `ds.modal.dialog`, `capture.draftDiscarded`, `transactions.detail.windowTitle` (es/en/pt).
+- **Docs:** ficha de `Modal` en `contrato-componentes.md`; en `02-design-system.md` la sombra deja de ser exclusiva de sheets y FAB y se agrega la fila "Modal en desktop".
+- **Ajustes de QA visual:** el trap de foco ignora controles deshabilitados / ocultos (con "Siguiente" deshabilitado Tab se escapaba al fondo); en la captura, con alto de pantalla ≤ 800 las teclas bajan a 56 px, se compactan los espacios (`.capture-window` en `globals.css`) y un fundido sobre el keypad fijo avisa que hay más para scrollear; el detalle de movimiento deja de topear a 420 px dentro de la ventana (queda a todo el ancho, como cuenta y factura).
+- Tests: 6 de `Modal` en desktop (fuente del cierre, bloqueo con `"block"`, Esc con otra capa encima, trap de foco), política de cierre de la captura + deshacer, `isDraftDirty`.
+
 ## [0.58.47] — 2026-12-09
 
 ### Keypad y PinKeypad aceptan el teclado físico (#130)

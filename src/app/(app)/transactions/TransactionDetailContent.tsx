@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Amount, Button, EmptyState, FxEditor, Keypad, ListRow, Sheet, Skeleton, StatusBadge } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
+import { useModalWindow } from "@/components/modal";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
@@ -78,6 +79,7 @@ const FX_SOURCE_MESSAGE_KEY = {
  */
 export function TransactionDetailContent({ id }: { id: string }) {
   const t = useTranslations();
+  const inWindow = useModalWindow();
   const locale = useLocale() as Locale;
   const dateFormat = useDateFormatPreference();
   const categoryLabel = useCategoryLabel();
@@ -270,7 +272,10 @@ export function TransactionDetailContent({ id }: { id: string }) {
       // grid cambie de geometría según el ocupante daría un salto al abrir un
       // movimiento desde el calendario. Mismo criterio que ya está escrito en
       // `(app)/app-shell.tsx` sobre el ancho de lectura de cada pantalla.
-      <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingTop: 16, paddingBottom: 24, maxWidth: 420 }}>
+      // Dentro de la ventana de `Modal` (1024-1279, #129) el ancho ya lo pone
+      // la ventana (520 útiles): con el tope la columna quedaba pegada a la
+      // izquierda y la cifra héroe descentrada, a diferencia de cuenta y factura.
+      <div style={{ display: "flex", flexDirection: "column", gap: 24, paddingTop: 16, paddingBottom: 24, maxWidth: inWindow ? undefined : 420 }}>
       <div style={{ textAlign: "center" }}>
         {/* Lo que te cobraron, en la moneda en que te lo cobraron. Va ARRIBA
             del héroe porque respeta el orden en que pasaron las cosas: te

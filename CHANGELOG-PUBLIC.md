@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.58.48 — 9 de diciembre de 2026
+
+### Mejorado
+
+- En la computadora, cargar un gasto y crear una cuenta ahora se abren en una ventana centrada en vez de ocupar toda la pantalla. Si cerrás con Esc o con la X con un gasto a medias, te avisamos y podés deshacerlo; tocar afuera no cierra nada.
+- En pantallas de computadora más angostas, el detalle de un movimiento, cuenta, factura o usuario también se abre en una ventana centrada.
+
 ## 0.58.47 — 9 de diciembre de 2026
 
 ### Nuevo

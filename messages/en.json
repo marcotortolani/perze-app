@@ -71,6 +71,10 @@
   "insightCard": {
    "dismiss": "Dismiss"
   },
+  "modal": {
+   "close": "Close",
+   "dialog": "Window"
+  },
   "appHeader": {
    "back": "Back",
    "search": "Search"
@@ -322,6 +326,7 @@
  },
  "capture": {
   "close": "Close",
+   "draftDiscarded": "Draft discarded",
   "back": "Back",
   "burstCount": "{count} added",
   "kind": {
@@ -639,6 +644,7 @@
    "loadErrorNext": "Your transactions are still saved on this device."
   },
   "detail": {
+   "windowTitle": "Transaction",
    "selectPrompt": "Pick a transaction from the list to see its detail here.",
    "categoryRadarTitle": "Spending by category · last period",
    "categoryRadarTitleCurrent": "Spending by category · this period",

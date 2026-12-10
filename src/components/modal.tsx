@@ -2,15 +2,58 @@
 
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/design-system/core/Icon";
+import { IconButton } from "@/design-system/core/IconButton";
+import { registerOverlay } from "@/design-system/core/Overlay";
 import { useMotionIntensity } from "@/components/motion";
+import { useIsDesktop } from "@/hooks/use-is-desktop";
 
 /** Mismo `--duration-base` que `Overlay` (`src/design-system/core/Overlay.tsx`) — la otra primitiva de portal a `document.body` de la app, misma sensación de "hoja que entra". */
 const TRANSITION_MS = 240;
 
+/** Mismo `--duration-reduced` que usa el resto del sistema para "solo fundido". */
+const REDUCED_TRANSITION_MS = 120;
+
 const ModalCloseContext = createContext<(() => void) | null>(null);
+
+/** `true` cuando el `Modal` se dibuja como ventana centrada (desktop ≥ 1024 px). Los flujos lo leen para no duplicar la X ni el `min-height: 100svh` de `ScreenShell`. */
+const ModalWindowContext = createContext(false);
+export function useModalWindow(): boolean {
+  return useContext(ModalWindowContext);
+}
+
+/** De dónde viene el pedido de cierre: click en el scrim, Escape o la X / chevron del propio `Modal`. */
+export type ModalDismissSource = "backdrop" | "esc" | "close";
+/** `"block"` deja la ventana abierta (p. ej. borrador sucio). Sin `onDismiss`, siempre `"close"`. */
+export type ModalDismissResult = "close" | "block";
+export type ModalDismissHandler = (source: ModalDismissSource) => ModalDismissResult;
+
+/**
+ * Los flujos (`CaptureFlow`, `AccountFormFlow`) son dueños del estado que
+ * decide si se puede cerrar, pero `onDismiss` se pasa en el `page.tsx` que
+ * renderiza `<Modal>` — por encima de ellos. El page guarda el handler en un
+ * ref y el flujo lo reemplaza; así no hace falta subir el store del borrador.
+ */
+export type ModalDismissRef = RefObject<ModalDismissHandler>;
+
+/** Ventana de flujo (captura, nueva cuenta): alto fijo para que no salte entre pasos. */
+const FIXED_HEIGHT = "min(800px, 90dvh)";
+const AUTO_MAX_HEIGHT = "85dvh";
+const FOCUSABLE = 'input, button, [href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Controles a los que Tab realmente llega: el `first`/`last` del trap salen de
+ * acá. Sin filtrar, un botón deshabilitado como último (el "Siguiente" de la
+ * captura con el monto vacío) nunca recibe el foco y Tab se escapa de la
+ * ventana hacia el fondo.
+ */
+function tabbableIn(panel: HTMLElement): HTMLElement[] {
+  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.matches(':disabled, [tabindex="-1"]') && el.closest("[hidden]") === null && el.getClientRects().length > 0
+  );
+}
 
 /**
  * El `onClose`/`onCancel` que `CaptureFlow`/`AccountFormFlow` reciben desde
@@ -75,12 +118,30 @@ export function useModalClose(): () => void {
  * salvo el gesto de swipe del sistema. Las pantallas con `ScreenShell`
  * (`contained` en false) no lo necesitan: traen su propio header.
  */
-export function Modal({ children, contained = false, title }: { children: ReactNode; contained?: boolean; title?: string | undefined }) {
+export function Modal({
+  children,
+  contained = false,
+  title,
+  height = "auto",
+  onDismiss,
+}: {
+  children: ReactNode;
+  contained?: boolean;
+  title?: string | undefined;
+  /** Solo desktop: `"fixed"` = `min(800px, 90dvh)`; `"auto"` crece con el contenido hasta 85dvh. */
+  height?: "auto" | "fixed";
+  /** Puede vetar el cierre (`"block"`). El cierre desde adentro del flujo (`useModalClose`, p. ej. al guardar) no pasa por acá. */
+  onDismiss?: ModalDismissHandler | undefined;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations();
   const intensity = useMotionIntensity();
-  const duration = intensity === "minimal" ? 0 : TRANSITION_MS;
+  const isDesktop = useIsDesktop();
+  // Desktop con intensidad "reducida": solo fundido, más corto (§ 5.4 del DS).
+  const duration = intensity === "minimal" ? 0 : isDesktop && intensity === "reduced" ? REDUCED_TRANSITION_MS : TRANSITION_MS;
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   // Mismo problema que resolvía `Overlay` antes de su máquina de fases: sin
   // esto la pantalla interceptada aparecía de golpe (montaba ya en su
@@ -149,6 +210,7 @@ export function Modal({ children, contained = false, title }: { children: ReactN
   // Android) no pasa por acá y cierra sin animar: es el mismo límite que
   // documenta `Overlay` para cualquier cierre que no dispare el propio JS.
   function close() {
+    if (closing) return;
     if (duration === 0) {
       router.back();
       return;
@@ -157,7 +219,144 @@ export function Modal({ children, contained = false, title }: { children: ReactN
     setTimeout(() => router.back(), duration);
   }
 
+  function requestDismiss(source: ModalDismissSource) {
+    if (onDismiss?.(source) === "block") return;
+    close();
+  }
+
+  // Esc y trap de foco de la ventana de desktop. El handler de teclado lee
+  // `requestDismiss` por ref: se re-crea en cada render y el efecto no debe
+  // re-ejecutarse (volvería a robar el foco) — mismo motivo que `onCloseRef`
+  // en `Overlay`.
+  const dismissRef = useRef(requestDismiss);
+  useEffect(() => {
+    dismissRef.current = requestDismiss;
+  });
+  useEffect(() => {
+    if (!isDesktop) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const previouslyFocused = document.activeElement;
+    // El foco va a la ventana, no a un input ni a la X: Enter no debe cerrar
+    // sin querer y el teclado físico del keypad tiene que funcionar de entrada.
+    panel.focus();
+    const originalOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    const layer = registerOverlay(panel);
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (!layer.isTop() || !panel) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        dismissRef.current("esc");
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = tabbableIn(panel);
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      layer.unregister();
+      document.documentElement.style.overflow = originalOverflow;
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+    };
+  }, [isDesktop]);
+
   const shown = visible && !closing;
+  const content = (
+    <ModalCloseContext.Provider value={close}>
+      <Fragment key={openId}>{children}</Fragment>
+    </ModalCloseContext.Provider>
+  );
+
+  if (isDesktop) {
+    const scale = intensity === "full";
+    const transition =
+      intensity === "minimal"
+        ? "none"
+        : scale
+          ? `transform ${duration}ms var(--ease-spring-snappy), opacity ${duration}ms var(--ease-spring-snappy)`
+          : `opacity ${duration}ms var(--ease-spring-snappy)`;
+    const windowEl = (
+      <div
+        role="presentation"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) requestDismiss("backdrop");
+        }}
+        style={{
+          position: "fixed",
+          inset: 0,
+          // Encima del chrome del shell, debajo de `Overlay` (200): un Sheet abierto desde adentro queda arriba.
+          zIndex: 150,
+          background: "var(--scrim)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: shown ? 1 : 0,
+          transition: intensity === "minimal" ? "none" : `opacity ${duration}ms var(--ease-spring-snappy)`,
+        }}
+      >
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? titleId : undefined}
+          aria-label={title ? undefined : t("ds.modal.dialog")}
+          tabIndex={-1}
+          style={{
+            width: "min(var(--content-max-width), calc(100vw - 48px))",
+            height: height === "fixed" ? FIXED_HEIGHT : undefined,
+            maxHeight: height === "fixed" ? FIXED_HEIGHT : AUTO_MAX_HEIGHT,
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            outline: "none",
+            background: "var(--page)",
+            borderRadius: "var(--radius-sheet)",
+            boxShadow: "var(--shadow-sheet)",
+            opacity: shown ? 1 : 0,
+            transform: scale ? (shown ? "scale(1)" : "scale(0.96)") : "none",
+            transition,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--header-height)", flexShrink: 0, paddingLeft: 20, paddingRight: 6 }}>
+            <span id={titleId} className="t-body min-w-0 truncate font-semibold text-text-primary">
+              {title}
+            </span>
+            <IconButton icon="close" ariaLabel={t("ds.modal.close")} onClick={() => requestDismiss("close")} />
+          </div>
+          <div
+            style={{
+              flex: "1 1 auto",
+              minHeight: 0,
+              overflowY: "auto",
+              overscrollBehavior: "contain",
+              display: "flex",
+              flexDirection: "column",
+              paddingInline: contained ? "var(--screen-padding)" : 0,
+              paddingBottom: contained ? 20 : 0,
+            }}
+          >
+            <ModalWindowContext.Provider value>{content}</ModalWindowContext.Provider>
+          </div>
+        </div>
+      </div>
+    );
+    return createPortal(windowEl, document.body);
+  }
+
   const transform = `translateY(${shown ? "0" : "100%"})`;
   const transition = `transform ${duration}ms var(--ease-spring-snappy)`;
 
@@ -176,7 +375,7 @@ export function Modal({ children, contained = false, title }: { children: ReactN
         transition,
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (e.target === e.currentTarget) requestDismiss("backdrop");
       }}
     >
       {contained ? (
@@ -184,7 +383,7 @@ export function Modal({ children, contained = false, title }: { children: ReactN
           <div style={{ display: "flex", alignItems: "center", height: "var(--header-height)", paddingTop: "var(--safe-top)", paddingInline: "var(--screen-padding)", flexShrink: 0 }}>
             <button
               type="button"
-              onClick={close}
+              onClick={() => requestDismiss("close")}
               aria-label={t("ds.appHeader.back")}
               style={{ width: 44, height: 44, marginLeft: -12, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: 0, cursor: "pointer" }}
             >
@@ -194,11 +393,11 @@ export function Modal({ children, contained = false, title }: { children: ReactN
             {title ? <span className="t-body ml-1 min-w-0 truncate font-semibold text-text-primary">{title}</span> : null}
           </div>
           <div style={{ width: "100%", maxWidth: "var(--content-max-width)", margin: "0 auto", paddingInline: "var(--screen-padding)", paddingBottom: "var(--safe-bottom)" }}>
-            <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>
+            {content}
           </div>
         </>
       ) : (
-        <ModalCloseContext.Provider value={close}><Fragment key={openId}>{children}</Fragment></ModalCloseContext.Provider>
+        content
       )}
     </div>
   );
