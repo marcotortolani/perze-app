@@ -1,3 +1,5 @@
+"use client";
+
 import type { CSSProperties, MouseEventHandler, ReactNode } from "react";
 import { useModalWindow } from "@/components/modal";
 

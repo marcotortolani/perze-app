@@ -90,15 +90,8 @@ export interface CaptureFlowProps {
  */
 export function CaptureFlow({ onClose, dismissRef }: CaptureFlowProps) {
   const searchParams = useSearchParams();
-  // "Deshacer" del toast de descarte reabre la captura con el borrador
-  // restaurado (`discarded-draft.ts`); si no hay, el de siempre (URL).
-  const [restored] = useState(() => peekDiscardedDraft());
-  const [initialDraft] = useState(() => restored ?? draftFromSearchParams(searchParams));
-  // Un borrador restaurado trae cuenta y destino ya elegidos: se trata como precargado.
-  const preloaded = restored !== null || isPreloadedDraft(initialDraft);
-  useEffect(() => {
-    clearDiscardedDraft();
-  }, []);
+  const [initialDraft] = useState(() => draftFromSearchParams(searchParams));
+  const preloaded = isPreloadedDraft(initialDraft);
   return (
     <CaptureDraftProvider initial={initialDraft}>
       <CaptureFlowInner onClose={onClose} dismissRef={dismissRef} preloaded={preloaded} />
@@ -180,6 +173,17 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
     setStep("amount");
     setSheet("none");
   }, [pathname]);
+
+  // #129 — "Deshacer" del toast de descarte reabre `/add` con el borrador
+  // restaurado. Se aplica acá y no al montar: con `<Activity>` el flujo se
+  // remonta al OCULTAR la ruta (ver `Modal`), antes de que nadie pida deshacer,
+  // y lo que sí se repite en cada apertura es este efecto atado a `pathname`.
+  const replaceDraft = useCaptureDraftStore((s) => s.replaceDraft);
+  useEffect(() => {
+    const restored = peekDiscardedDraft();
+    if (!restored) return;
+    replaceDraft(restored);
+  }, [pathname, replaceDraft]);
 
   // Cuenta por defecto: la del último movimiento CARGADO (`createdAt`, no
   // `occurredAt`) — `lastUsedAccount()` (`lib/analytics/account-usage.ts`),
@@ -435,6 +439,7 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
   });
 
   const handleAfterSaveComplete = () => {
+    clearDiscardedDraft();
     // #031 — el ingreso que cubría el gasto ya se guardó: vuelve el gasto
     // estacionado, con todo su borrador, y la captura sigue abierta.
     // Red de seguridad: cualquier guardado con un gasto estacionado lo
@@ -491,6 +496,8 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
     if (!dismissRef) return;
     dismissRef.current = (source) => {
       const state = draftStoreApi.getState();
+      // Un cierre de verdad cierra la ventana del deshacer anterior (el click afuera no cierra nada).
+      if (source !== "backdrop") clearDiscardedDraft();
       return captureDismissPolicy(source, state.parked ?? state.draft, initialSnapshot, (discarded) =>
         showUndoToast(
           t("capture.draftDiscarded"),
@@ -515,6 +522,7 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
       resumeParked();
       return;
     }
+    clearDiscardedDraft();
     reset();
     onClose?.(lastSavedKind.current ? { saved: true, kind: lastSavedKind.current } : { saved: false });
   };
