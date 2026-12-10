@@ -598,7 +598,8 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
 
   return (
     <ScreenShell
-      style={{ padding: "16px var(--screen-padding) calc(var(--screen-padding) + env(safe-area-inset-bottom))", gap: 16 }}
+      // En la ventana de desktop el header de `Modal` ya da aire arriba y el pie fijo trae su propio padding: cada px cuenta a 1024×768 (#129).
+      style={{ padding: inWindow ? "0 var(--screen-padding)" : "16px var(--screen-padding) calc(var(--screen-padding) + env(safe-area-inset-bottom))", gap: 16 }}
       onClick={(e) => e.stopPropagation()}
     >
       {/* En la ventana de desktop la X es la de `Modal`: acá queda solo el

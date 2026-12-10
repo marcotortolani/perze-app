@@ -19,6 +19,7 @@ Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Mobile y las rut
 - **Detalles** (movimiento, cuenta, factura, usuario admin, inversiones): ventana solo entre 1024 y 1279 px (desde 1280 siguen en split), alto según contenido con tope 85dvh, los tres cierres cierran. Se pasan títulos nuevos (solo en desktop, para no tocar la cabecera mobile).
 - **i18n:** `ds.modal.close`, `ds.modal.dialog`, `capture.draftDiscarded`, `transactions.detail.windowTitle` (es/en/pt).
 - **Docs:** ficha de `Modal` en `contrato-componentes.md`; en `02-design-system.md` la sombra deja de ser exclusiva de sheets y FAB y se agrega la fila "Modal en desktop".
+- **Ajustes de QA visual:** el trap de foco ignora controles deshabilitados / ocultos (con "Siguiente" deshabilitado Tab se escapaba al fondo); en la captura, con alto de pantalla ≤ 800 las teclas bajan a 56 px, se compactan los espacios (`.capture-window` en `globals.css`) y un fundido sobre el keypad fijo avisa que hay más para scrollear; el detalle de movimiento deja de topear a 420 px dentro de la ventana (queda a todo el ancho, como cuenta y factura).
 - Tests: 6 de `Modal` en desktop (fuente del cierre, bloqueo con `"block"`, Esc con otra capa encima, trap de foco), política de cierre de la captura + deshacer, `isDraftDirty`.
 
 ## [0.58.47] — 2026-12-09

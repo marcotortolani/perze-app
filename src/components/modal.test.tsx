@@ -142,4 +142,39 @@ describe("Modal como ventana de desktop", () => {
     await act(async () => fireEvent.keyDown(document, { key: "Tab" }));
     expect(screen.getByRole("button", { name: "ds.modal.close" })).toHaveFocus();
   });
+
+  it("el trap ignora los controles deshabilitados: con el último botón disabled, Tab desde el último habilitado vuelve al primero", async () => {
+    desktop = true;
+    render(
+      <Modal height="fixed" title="Ventana">
+        <button type="button">uno</button>
+        <button type="button">dos</button>
+        <button type="button" disabled>
+          siguiente
+        </button>
+      </Modal>
+    );
+    screen.getByRole("button", { name: "dos" }).focus();
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    await act(async () => {
+      document.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByRole("button", { name: "ds.modal.close" })).toHaveFocus();
+  });
+
+  it("Shift+Tab desde el primero va al último habilitado, no al deshabilitado", async () => {
+    desktop = true;
+    render(
+      <Modal height="fixed" title="Ventana">
+        <button type="button">uno</button>
+        <button type="button" disabled>
+          siguiente
+        </button>
+      </Modal>
+    );
+    screen.getByRole("button", { name: "ds.modal.close" }).focus();
+    await act(async () => fireEvent.keyDown(document, { key: "Tab", shiftKey: true }));
+    expect(screen.getByRole("button", { name: "uno" })).toHaveFocus();
+  });
 });

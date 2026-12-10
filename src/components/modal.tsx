@@ -44,6 +44,18 @@ const AUTO_MAX_HEIGHT = "85dvh";
 const FOCUSABLE = 'input, button, [href], [tabindex]:not([tabindex="-1"])';
 
 /**
+ * Controles a los que Tab realmente llega: el `first`/`last` del trap salen de
+ * acá. Sin filtrar, un botón deshabilitado como último (el "Siguiente" de la
+ * captura con el monto vacío) nunca recibe el foco y Tab se escapa de la
+ * ventana hacia el fondo.
+ */
+function tabbableIn(panel: HTMLElement): HTMLElement[] {
+  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.matches(':disabled, [tabindex="-1"]') && el.closest("[hidden]") === null && el.getClientRects().length > 0
+  );
+}
+
+/**
  * El `onClose`/`onCancel` que `CaptureFlow`/`AccountFormFlow` reciben desde
  * cada `page.tsx` interceptado llama a esto en vez de `router.back()`
  * directo — si no, la salida animada de `Modal` (ver más abajo) solo
@@ -240,7 +252,7 @@ export function Modal({
         return;
       }
       if (e.key !== "Tab") return;
-      const items = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
+      const items = tabbableIn(panel);
       if (items.length === 0) return;
       const first = items[0]!;
       const last = items[items.length - 1]!;
