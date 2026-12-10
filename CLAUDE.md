@@ -303,6 +303,7 @@ Antes de decir que una pantalla está lista, las ocho tienen que ser ciertas:
 
 - **Un bloque, una rama, un PR.** No mezclar bloques.
 - Las migraciones son **append-only** una vez pusheadas. Corregir con una nueva, nunca editando la anterior.
+- **Cada vez que se aplica una migración (TEST o producción), se actualiza `supabase/MIGRACIONES.md`** en el mismo cambio: fila nueva y ✅ en el entorno donde se aplicó. Una migración con ✅ en un solo entorno está pendiente en el otro.
 - Los tipos de Supabase se regeneran con `pnpm db:types`. **Nunca editarlos a mano.**
 - Toda pantalla que aporte un patrón nuevo entra en `/dev/components`.
 - Si el diseño y lo que se puede programar no coinciden, **decilo** en vez de desviarte en silencio.
