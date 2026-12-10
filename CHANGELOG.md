@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.58.58] — 2026-12-10
+
+### Test pgTAP 39 independiente del TimeZone de la sesión
+
+Sin cambios de esquema, RLS, migraciones, auth ni dependencias. Solo un test. Observación R3-001 de la revisión del rango publicado en 0.58.57.
+
+- **`39_recurring_archived_guard.sql`**: las fechas se anclan a `(now() AT TIME ZONE 'UTC')::date` en vez de `current_date`, que es el corte del guard desde `20261210100000`. La sesión corre con `SET LOCAL timezone = 'Pacific/Kiritimati'` para fijarlo: con `current_date` fallaba el caso "mismo día del archivado" (9/10); ahora 10/10, y `40` sigue 6/6.
+
+---
+
 ## [0.58.57] — 2026-12-10
 
 ### `20261210100000_recurring_archived_guard_scope` aplicada en producción
