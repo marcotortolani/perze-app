@@ -588,6 +588,29 @@
   }
  },
  "transactions": {
+  "review": {
+   "title": "Para revisar",
+   "entry": "{count} para revisar",
+   "listLabel": "Movimentações para revisar",
+   "empty": "Nada para revisar. O que entrar pelo atalho, pela leitura de recibo ou pelo MCP aparece aqui antes de contar nos seus saldos.",
+   "emptyAction": "Ir para movimentações",
+   "hint": "Uma movimentação para revisar não conta nos saldos nem nas análises até você confirmar.",
+   "confirm": "Confirmar",
+   "edit": "Editar",
+   "discard": "Descartar",
+   "confirmed": "Movimentação confirmada",
+   "badge": "Para revisar",
+   "source": {
+    "manual": "Manual",
+    "shortcut": "Atalho",
+    "ocr": "Leitura de recibo",
+    "mcp": "MCP",
+    "voice": "Voz",
+    "import": "Importação",
+    "recurring": "Recorrente",
+    "rule": "Regra"
+   }
+  },
   "list": {
    "filters": "Filtros",
    "calendar": "Calendário",

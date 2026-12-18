@@ -17,6 +17,7 @@ import { useHouseholdMembers } from "@/hooks/use-household-members";
 import { useEffectiveUserId } from "@/hooks/use-current-user";
 import { useInvalidateAfterTransactionWrite, useTransaction, useTransactions } from "@/hooks/use-transactions";
 import { useCategoryLabel } from "@/hooks/use-category-label";
+import { useConfirmDraft } from "@/hooks/use-draft-transactions";
 import { useRecurringRule } from "@/hooks/use-recurring-rules";
 import { useTrade } from "@/hooks/use-investments";
 import { isCreditCardAccount } from "@/lib/analytics/card-cycle";
@@ -100,6 +101,7 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const { data: householdTransactions = [] } = useTransactions(transaction?.invoiceId != null ? household?.id : undefined);
   const invalidateTransactions = useInvalidateAfterTransactionWrite(household?.id);
   const deleteTransaction = useDeleteTransactionWithUndo(household?.id);
+  const confirmDraft = useConfirmDraft(household?.id);
   const noticeIfGenerated = useGeneratedLockNotice();
   const decimalSeparator = decimalSeparatorForLocale(locale);
   // Splits/shares: hasta saberlo no se ofrece "Convertir en ajuste".
@@ -315,6 +317,23 @@ export function TransactionDetailContent({ id }: { id: string }) {
                 {formatRateLine(transaction.fxRate, transaction.currencyCode, household.baseCurrency, locale)}
               </span>
             ) : null}
+          </div>
+        ) : null}
+        {/* #087 — un borrador (atajo, OCR, MCP) no cuenta en saldos ni análisis hasta que se confirma. */}
+        {transaction.status === "draft" ? (
+          <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8, alignItems: "center" }}>
+            <StatusBadge status="neutral">{t("transactions.review.badge")}</StatusBadge>
+            <Button
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onClick={async () => {
+                await confirmDraft(transaction.id);
+                toast(t("transactions.review.confirmed"));
+              }}
+            >
+              {t("transactions.review.confirm")}
+            </Button>
           </div>
         ) : null}
         {!breakdown && (transaction.kind === "transfer" || transaction.kind === "adjustment" || transaction.kind === "investing") ? (

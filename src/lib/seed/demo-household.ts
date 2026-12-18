@@ -463,6 +463,42 @@ export async function seedDemoHousehold(): Promise<{ householdId: string }> {
       source: "manual",
     });
 
+    // #087 — un borrador que "entró solo" (atajo de iOS): el demo muestra la bandeja "Por revisar" y su badge. No cuenta en saldos hasta confirmarse.
+    await transactionsRepo.create({
+      householdId: household.id,
+      createdBy: USER_ID,
+      kind: "expense",
+      occurredAt: daysAgoIso(0),
+      accountId: checking.id,
+      counterAccountId: null,
+      amount: 32_000n,
+      currencyCode: "UYU",
+      originalAmount: null,
+      originalCurrency: null,
+      originalRate: null,
+      fxRate: rateFromInteger(1),
+      fxSource: "identity",
+      fxProvider: null,
+      fxQuoteKind: null,
+      fxResolvedAt: nowIso(),
+      amountBase: 32_000n,
+      counterAmount: null,
+      counterCurrencyCode: null,
+      counterFxRate: null,
+      categoryId: expenseCategories[0]!.id,
+      payeeId: null,
+      note: "Café",
+      attachments: [],
+      location: null,
+      status: "draft",
+      visibility: "household",
+      recurringId: null,
+      installmentGroupId: null,
+      installmentNumber: null,
+      installmentTotal: null,
+      source: "shortcut",
+    });
+
     return { householdId: household.id };
   });
   // #052 — recién ahora la base es "de demo": se marca para cortar la red.

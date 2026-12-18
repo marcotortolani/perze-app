@@ -40,6 +40,7 @@ import { todayIso } from "@/lib/dates/today";
 import { useCalendarView, useHistoryView } from "./use-calendar-view";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
+import { ReviewEntry } from "@/features/movements/ReviewEntry";
 import type { AccountRow, TransactionRow as TransactionRecord } from "@/lib/db/schema";
 import { isEditableKind } from "@/features/movements/editable-kind";
 import { collapseInvoiceCollections, type CollectionItem } from "@/features/movements/invoice-collection-rows";
@@ -798,6 +799,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                 orden entre ellos. */}
             {calendarSlot ? <div style={{ paddingBottom: 16 }}>{calendarSlot}</div> : null}
             {historySlot ? <div style={{ paddingBottom: 16 }}>{historySlot}</div> : null}
+            {/* #087 — "N por revisar": entrada a la bandeja de borradores; sin borradores no dibuja nada. */}
+            <ReviewEntry style={{ paddingBottom: 12 }} />
 
             {/* La franja de totales sí queda pegada: es una línea, sobrevive
                 en cualquier alto y mantiene visible a qué corresponden los

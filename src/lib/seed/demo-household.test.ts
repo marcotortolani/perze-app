@@ -23,8 +23,16 @@ describe("seedDemoHousehold", () => {
     expect(accounts.length).toBe(5);
 
     const transactions = await transactionsRepo.list(householdId);
-    // 34 gastos + sueldo + gasto USD + gasto ARS + transferencia
+    // 34 gastos + sueldo + gasto USD + gasto ARS + transferencia (el borrador no está en `list`)
     expect(transactions.length).toBe(38);
+  });
+
+  it("incluye un borrador por revisar que no mueve saldos (#087)", async () => {
+    const { householdId } = await seedDemoHousehold();
+    const drafts = await transactionsRepo.listDrafts(householdId);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.status).toBe("draft");
+    expect(drafts[0]!.source).toBe("shortcut");
   });
 
   it("todas las cuentas tienen saldo consistente (ninguna quedó en NaN/undefined)", async () => {

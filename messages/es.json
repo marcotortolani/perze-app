@@ -588,6 +588,29 @@
   }
  },
  "transactions": {
+  "review": {
+   "title": "Por revisar",
+   "entry": "{count} por revisar",
+   "listLabel": "Movimientos por revisar",
+   "empty": "No tenés nada por revisar. Lo que entre por el atajo, el escaneo o MCP aparece acá antes de contar en tus saldos.",
+   "emptyAction": "Ir a movimientos",
+   "hint": "Un movimiento por revisar no cuenta en saldos ni en análisis hasta que lo confirmes.",
+   "confirm": "Confirmar",
+   "edit": "Editar",
+   "discard": "Descartar",
+   "confirmed": "Movimiento confirmado",
+   "badge": "Por revisar",
+   "source": {
+    "manual": "Manual",
+    "shortcut": "Atajo",
+    "ocr": "Escaneo",
+    "mcp": "MCP",
+    "voice": "Voz",
+    "import": "Importación",
+    "recurring": "Recurrente",
+    "rule": "Regla"
+   }
+  },
   "list": {
    "filters": "Filtros",
    "calendar": "Calendario",

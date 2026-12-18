@@ -13,6 +13,7 @@ import { useCategoryLabel } from "@/hooks/use-category-label";
 import { budgetClosureKey } from "@/stores/budget-closure-banner-store";
 import { HomeDataProvider, useHomeDataState } from "@/features/home/home-data";
 import { HomeBlocksLayout } from "@/features/home/HomeBlocksLayout";
+import { ReviewEntry } from "@/features/movements/ReviewEntry";
 
 /** Home real — Bloque B, Fase 6: hero de patrimonio, cuentas, estado del mes, insight, últimos movimientos. */
 export default function HomePage() {
@@ -142,6 +143,9 @@ export default function HomePage() {
           />
         </AnimatedBanner>
       ) : null}
+
+      {/* #087 — "N por revisar": borradores que entraron solos (atajo, OCR, MCP); nada si no hay. */}
+      <ReviewEntry style={{ paddingBottom: 12 }} />
 
       <HomeDataProvider data={data}>
         <HomeBlocksLayout />
