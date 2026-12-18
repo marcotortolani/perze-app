@@ -19,6 +19,8 @@ export interface NotificationPreferences {
   householdJoined: boolean;
   /** Fase 4 auditoría — "llevás $X pendiente con Juan", una vez por cierre de período (`trigger_settle_up_reminders()`). */
   settleUpReminders: boolean;
+  /** #089 — "entró un gasto": borrador nuevo (atajo de Wallet) en "Por revisar". */
+  draftReceived: boolean;
 }
 
 const DEFAULTS = {
@@ -29,6 +31,7 @@ const DEFAULTS = {
   cardStatementDue: true,
   householdJoined: true,
   settleUpReminders: true,
+  draftReceived: true,
 };
 
 /**
@@ -41,7 +44,7 @@ export const notificationPreferencesRepo = {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("notification_preferences")
-      .select("id, household_id, profile_id, budget_alerts, monthly_summary_email, recurring_reminders, insights, card_statement_due, household_joined, settle_up_reminders")
+      .select("id, household_id, profile_id, budget_alerts, monthly_summary_email, recurring_reminders, insights, card_statement_due, household_joined, settle_up_reminders, draft_received")
       .eq("household_id", householdId)
       .eq("profile_id", profileId)
       .maybeSingle();
@@ -58,6 +61,7 @@ export const notificationPreferencesRepo = {
       cardStatementDue: data.card_statement_due,
       householdJoined: data.household_joined,
       settleUpReminders: data.settle_up_reminders,
+      draftReceived: data.draft_received,
     };
   },
 
@@ -74,6 +78,7 @@ export const notificationPreferencesRepo = {
       card_statement_due: prefs.cardStatementDue,
       household_joined: prefs.householdJoined,
       settle_up_reminders: prefs.settleUpReminders,
+      draft_received: prefs.draftReceived,
     };
     const { error } = await supabase.from("notification_preferences").upsert(row as never, { onConflict: "household_id,profile_id" });
     if (error) throw error;

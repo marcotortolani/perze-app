@@ -30,7 +30,7 @@ import webpush from "npm:web-push@3";
 import { z } from "npm:zod@4";
 import { authorize, getAdminKey } from "../_shared/auth.ts";
 
-const HOUSEHOLD_KINDS = ["budget_alerts", "weekly_summary", "recurring_reminders", "insights", "card_statement_due", "household_joined", "settle_up_reminder"] as const;
+const HOUSEHOLD_KINDS = ["budget_alerts", "weekly_summary", "recurring_reminders", "insights", "card_statement_due", "household_joined", "settle_up_reminder", "draft_received"] as const;
 const PROFILE_KINDS = ["household_invite", "app_update"] as const;
 
 const requestSchema = z.object({
@@ -59,6 +59,7 @@ const HOUSEHOLD_PREFERENCE_COLUMN: Record<(typeof HOUSEHOLD_KINDS)[number], stri
   card_statement_due: "card_statement_due",
   household_joined: "household_joined",
   settle_up_reminder: "settle_up_reminders",
+  draft_received: "draft_received",
 };
 
 const PROFILE_PREFERENCE_COLUMN: Record<(typeof PROFILE_KINDS)[number], string> = {

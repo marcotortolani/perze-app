@@ -159,3 +159,4 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | 108 | `20261210090000` | recurring_archived_guard | ✅ | ✅ |
 | 109 | `20261210100000` | recurring_archived_guard_scope | ✅ | ✅ |
 | 110 | `20261211090000` | transactions_draft | — | — |
+| 111 | `20261212090000` | wallet_capture | — | — |
