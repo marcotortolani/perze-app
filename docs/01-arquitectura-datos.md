@@ -331,7 +331,10 @@ transactions (
   attachments jsonb default '[]',           -- [{path, mime, size, thumb}]
   location jsonb NULL,                      -- {lat, lng, label}
 
-  status text CHECK (status IN ('cleared','pending','scheduled','void')) default 'cleared',
+  -- 'draft' = "Por revisar" (#087): entró solo (atajo, OCR, MCP) y no cuenta en
+  -- saldos, resúmenes ni alertas hasta que el usuario lo confirma (draft -> cleared).
+  -- Un movimiento confirmado no vuelve a 'draft' (trigger transactions_draft_guard).
+  status text CHECK (status IN ('cleared','pending','scheduled','void','draft')) default 'cleared',
   visibility text CHECK (visibility IN ('private','household')) default 'household',
 
   recurring_id uuid NULL,
@@ -346,7 +349,7 @@ transactions (
   created_at timestamptz default now(), updated_at timestamptz default now(),
   deleted_at timestamptz NULL,
   client_rev int default 1,
-  source text default 'manual',             -- 'manual','voice','import','recurring','rule'
+  source text default 'manual',             -- 'manual','voice','import','recurring','rule','shortcut','ocr','mcp'
 
   -- Facturación (§ 2.10): las patas del cobro apuntan a su factura. Las dos o ninguna.
   invoice_id uuid NULL REFERENCES invoices (id),
