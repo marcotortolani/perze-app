@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.61.0] — 2026-12-18
+
+### Token personal y endpoint de captura (#088)
+
+Toca esquema y auth: migración `20261212090000_capture_tokens` (sin aplicar; depende de `20261211090000_transactions_draft`; la aplica Marco). Sin dependencias nuevas.
+
+- **Esquema**: tabla `capture_tokens` (solo el sha256 del token y un prefijo; `authenticated` lee sus propios tokens sin el hash). RPCs `create_capture_token` y `revoke_capture_token` (`authenticated`) y `capture_draft` (`anon`, la única puerta del endpoint): valida token no revocado y membresía con escritura, rate limit de 30 por minuto por token, cuenta del mismo hogar y visible, e inserta un gasto `status = 'draft'`. Rollback documentado en la migración; test pgTAP `42_capture_tokens.sql`.
+- **`POST /api/capture`** (`Authorization: Bearer perze_…`): `{amount, currency, merchant, date?, account_id?, source?}` → 201 `{id}`; 400 payload malo, 401 sin token / inválido / revocado, 403 cuenta de otro hogar, 422 rechazo de la RPC (moneda distinta de la cuenta, sin cuenta en esa moneda), 429 con `Retry-After`. Sin service role y sin lectura de datos.
+- **UI**: Más › Seguridad › Tokens de captura: crear con nombre (el token se muestra una sola vez), listar y revocar.
+
+---
+
 ## [0.60.0] — 2026-12-11
 
 ### Voz multi-gasto: varios gastos en una frase (#085)

@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.61.0 — 18 de diciembre de 2026
+
+- En Más → Seguridad podés crear tokens de captura para que el atajo del iPhone u otra herramienta te carguen gastos en "Por revisar". Cada token solo crea borradores, no ve tus datos, y lo revocás cuando quieras.
+
 ## 0.60.0 — 11 de diciembre de 2026
 
 - Podés dictar varios gastos en una frase ("café 3.500 y nafta 20 mil con la Visa"): los revisás en una lista, ajustás monto, categoría o cuenta, y los guardás todos juntos, con deshacer.

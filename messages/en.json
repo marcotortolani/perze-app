@@ -1913,7 +1913,30 @@
   "biometricLock": "Biometric unlock",
   "biometricLockDescription": "Use Face ID, fingerprint, or another device sensor instead of the PIN",
   "biometricEnabled": "Biometric unlock turned on",
-  "biometricEnrollError": "Couldn't turn on the sensor — try again"
+  "biometricEnrollError": "Couldn't turn on the sensor — try again",
+  "captureTokens": {
+   "title": "Capture tokens",
+   "description": "For the iOS shortcut, a script or the MCP: they only create drafts in To review, without reading your data.",
+   "nameLabel": "Token name",
+   "namePlaceholder": "iPhone shortcut",
+   "create": "Create token",
+   "createError": "Couldn't create the token — try again",
+   "newTokenLabel": "Your new token",
+   "newTokenHint": "Copy it now: it won't be shown again.",
+   "copy": "Copy",
+   "copied": "Token copied",
+   "copyError": "Couldn't copy — select it and copy it by hand",
+   "done": "Done",
+   "empty": "You haven't created any token yet.",
+   "loadError": "Couldn't load the tokens",
+   "lastUsed": "Last used {date, date, medium}",
+   "neverUsed": "Never used",
+   "revoke": "Revoke",
+   "confirmRevoke": "Revoke? Tap again",
+   "revoked": "Token revoked",
+   "revokeError": "Couldn't revoke the token — try again",
+   "demoUnavailable": "Capture tokens aren't available in the demo."
+  }
  },
  "trendsPage": {
   "title": "Trends",

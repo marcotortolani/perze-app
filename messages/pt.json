@@ -1913,7 +1913,30 @@
   "biometricLock": "Desbloqueio biométrico",
   "biometricLockDescription": "Usar Face ID, digital ou outro sensor do dispositivo em vez do PIN",
   "biometricEnabled": "Desbloqueio biométrico ativado",
-  "biometricEnrollError": "Não foi possível ativar o sensor — tente de novo"
+  "biometricEnrollError": "Não foi possível ativar o sensor — tente de novo",
+  "captureTokens": {
+   "title": "Tokens de captura",
+   "description": "Para o atalho do iOS, um script ou o MCP: só criam rascunhos em Para revisar, sem ler seus dados.",
+   "nameLabel": "Nome do token",
+   "namePlaceholder": "Atalho do iPhone",
+   "create": "Criar token",
+   "createError": "Não foi possível criar o token — tente de novo",
+   "newTokenLabel": "Seu novo token",
+   "newTokenHint": "Copie agora: ele não será mostrado de novo.",
+   "copy": "Copiar",
+   "copied": "Token copiado",
+   "copyError": "Não foi possível copiar — selecione e copie manualmente",
+   "done": "Pronto",
+   "empty": "Você ainda não criou nenhum token.",
+   "loadError": "Não foi possível carregar os tokens",
+   "lastUsed": "Último uso {date, date, medium}",
+   "neverUsed": "Nunca usado",
+   "revoke": "Revogar",
+   "confirmRevoke": "Revogar? Toque de novo",
+   "revoked": "Token revogado",
+   "revokeError": "Não foi possível revogar o token — tente de novo",
+   "demoUnavailable": "Os tokens de captura não estão disponíveis no demo."
+  }
  },
  "trendsPage": {
   "title": "Tendências",
