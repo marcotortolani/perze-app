@@ -22,15 +22,15 @@ const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 // Un endpoint de Google colgado tiene que terminar en el aviso, no en una pantalla colgada.
 const TOKEN_TIMEOUT_MS = 10_000;
 
-function finish(origin: string, path: string): NextResponse {
+function finish(origin: string, path: string, keepCookie = false): NextResponse {
   const response = NextResponse.redirect(`${origin}${path}`);
   response.headers.set("Cache-Control", "no-store");
-  response.cookies.set(GOOGLE_OAUTH_COOKIE, "", { path: GOOGLE_OAUTH_COOKIE_PATH, maxAge: 0 });
+  if (!keepCookie) response.cookies.set(GOOGLE_OAUTH_COOKIE, "", { path: GOOGLE_OAUTH_COOKIE_PATH, maxAge: 0 });
   return response;
 }
 
-function failure(origin: string): NextResponse {
-  return finish(origin, "/onboarding?error=link_invalido");
+function failure(origin: string, keepCookie = false): NextResponse {
+  return finish(origin, "/onboarding?error=link_invalido", keepCookie);
 }
 
 function readCookie(request: Request, name: string): string | null {
@@ -79,7 +79,8 @@ export async function GET(request: Request) {
   if (!stored) return failure(origin);
 
   const state = searchParams.get("state");
-  if (!state || !safeEqual(state, stored.state)) return failure(origin);
+  // Un state ajeno no prueba nada sobre la cookie: puede ser de otro intento en curso, no se la borra.
+  if (!state || !safeEqual(state, stored.state)) return failure(origin, true);
   if (searchParams.get("error")) return failure(origin);
 
   const code = searchParams.get("code");

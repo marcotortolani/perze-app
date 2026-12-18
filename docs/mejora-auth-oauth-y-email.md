@@ -233,9 +233,16 @@ mano, una vez por entorno:
   tilda "Skip nonce checks" (`supabase/config.toml` lo deja en `false`).
 - Authentication → URL Configuration: **Site URL** del entorno
   (`https://perze.tortolani.cc` o `https://test.perze.tortolani.cc`) y en
-  **Redirect URLs**: `https://perze.tortolani.cc/**`,
-  `https://test.perze.tortolani.cc/**`, `http://localhost:3000/**` y el comodín
-  de los previews de Vercel (`https://*.vercel.app/**`).
+  **Redirect URLs**:
+  - **Proyecto de producción**: solo orígenes de producción
+    (`https://perze.tortolani.cc/**`, y `http://localhost:3000/**` si se
+    desarrolla contra él). **Nunca** `https://*.vercel.app/**`: ese patrón lo
+    cumple el deploy de cualquier cuenta de Vercel, no solo los tuyos.
+  - **Proyecto de TEST**: `https://test.perze.tortolani.cc/**`,
+    `http://localhost:3000/**` y, para los previews de PR, un patrón acotado a
+    este proyecto y equipo: `https://perze-app-*-<team-slug>.vercel.app/**`
+    (el team slug está en Vercel → Settings → General → Team URL / Team ID, o
+    en la URL de cualquier deploy del equipo).
 
 **3. Vercel** (Settings → Environment Variables):
 

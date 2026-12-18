@@ -66,6 +66,11 @@ describe("GET /auth/google/callback", () => {
     expect(mocks.signInWithIdToken).not.toHaveBeenCalled();
   });
 
+  it("state distinto: NO borra la cookie del otro intento en curso", async () => {
+    const res = await call("state=otro&code=abc");
+    expect(res.headers.get("set-cookie") ?? "").not.toContain("perze_google_oauth");
+  });
+
   it("sin cookie: link_invalido", async () => {
     const res = await call("state=st&code=abc", null);
     expect(res.headers.get("location")).toBe(FAIL);

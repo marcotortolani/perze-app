@@ -57,9 +57,21 @@ describe("GET /auth/google/start", () => {
     expect(res.headers.get("location")).toBe("https://ref.supabase.co/auth/v1/authorize?x=1");
     expect(mocks.signInWithOAuth).toHaveBeenCalledWith({
       provider: "google",
-      options: { redirectTo: `${ORIGIN}/auth/callback?next=/onboarding/profile`, skipBrowserRedirect: true },
+      options: { redirectTo: `${ORIGIN}/auth/callback?next=%2Fonboarding%2Fprofile`, skipBrowserRedirect: true },
     });
     expect(res.headers.get("set-cookie") ?? "").not.toContain("perze_google_oauth");
+  });
+
+  it("fallback: un `next` con & y # sobrevive en el redirectTo", async () => {
+    mocks.env.GOOGLE_CLIENT_SECRET = undefined;
+    mocks.signInWithOAuth.mockResolvedValue({ data: { url: "https://ref.supabase.co/auth/v1/authorize?x=1" }, error: null });
+
+    await GET(new Request(`${ORIGIN}/auth/google/start?next=${encodeURIComponent("/accounts?a=1&b=2#x")}`));
+
+    const redirectTo = (mocks.signInWithOAuth.mock.calls[0]![0] as { options: { redirectTo: string } }).options.redirectTo;
+    const parsed = new URL(redirectTo);
+    expect(parsed.origin + parsed.pathname).toBe(`${ORIGIN}/auth/callback`);
+    expect(parsed.searchParams.get("next")).toBe("/accounts?a=1&b=2#x");
   });
 
   it("el fallback falla: vuelve a /onboarding?error=link_invalido", async () => {

@@ -39,9 +39,12 @@ export async function GET(request: Request) {
 
   try {
     const supabase = await createClient();
+    // searchParams.set codifica `next`: un `&` o `#` en él no corta el query del callback.
+    const redirectTo = new URL("/auth/callback", origin);
+    redirectTo.searchParams.set("next", next);
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${origin}/auth/callback?next=${next}`, skipBrowserRedirect: true },
+      options: { redirectTo: redirectTo.toString(), skipBrowserRedirect: true },
     });
     const url = data?.url;
     if (!error && url && /^https?:\/\//i.test(url)) return NextResponse.redirect(url);
