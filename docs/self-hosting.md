@@ -8,8 +8,7 @@ deploy de este repo Next.js.
 
 1. Creá un proyecto en [supabase.com](https://supabase.com) (el free tier alcanza para uso
    personal/familiar) o levantá tu propio stack de self-host de Supabase — ver la
-   [documentación oficial de self-hosting de Supabase](https://supabase.com/docs/guides/self-hosting),
-   que trae su propio `docker-compose.yml` (no se bundlea en este repo).
+   [documentación oficial de self-hosting de Supabase](https://supabase.com/docs/guides/self-hosting).
 2. Instalá el [CLI de Supabase](https://supabase.com/docs/guides/cli) y logueate:
 
    ```bash
@@ -187,7 +186,7 @@ buscador de instrumentos como para el precio en vivo del detalle de una posició
 
    - **La app (Next.js)**, para el buscador de instrumentos (`/api/instruments/search`) y el
      precio en vivo (`/api/prices`): en `.env.local` para desarrollo, o como variable de
-     entorno en tu plataforma de deploy (Vercel, Docker, etc.) — mismo lugar que
+     entorno en tu plataforma de deploy (Vercel u otra) — mismo lugar que
      `NEXT_PUBLIC_SUPABASE_URL`.
 
      ```bash
@@ -226,7 +225,7 @@ pnpm install
 pnpm dev
 ```
 
-Abre en `http://localhost:3000`. No hace falta Docker para desarrollo: Supabase se usa contra
+Abre en `http://localhost:3000`. Supabase se usa contra
 tu proyecto remoto (local o cloud), enlazado con `supabase link`.
 
 ### Dos proyectos: producción y TEST
@@ -255,7 +254,7 @@ dejá el de producción solo para la app publicada:
 
 ## 4. Deploy en producción
 
-### Opción A — Vercel (o cualquier plataforma que soporte Next.js)
+### Vercel (o cualquier plataforma que soporte Next.js)
 
 Conectá el repo, configurá las mismas variables de entorno de `.env.example` en el dashboard
 de la plataforma, y deployá. `pnpm build && pnpm start` es el comando estándar.
@@ -265,18 +264,6 @@ Si usás dos proyectos de Supabase, separá los entornos de Vercel:
 - **Production:** URL y publishable key de producción, sin `NEXT_PUBLIC_PERZE_ENV`.
 - **Preview:** URL y publishable key de TEST, más `NEXT_PUBLIC_PERZE_ENV=dev`. Así cada preview
   de una rama muestra la franja TEST y nunca escribe en la base real.
-
-### Opción B — Docker
-
-```bash
-docker compose up --build
-```
-
-Con las variables de `.env.example` exportadas en tu shell o en un `.env` que Docker Compose
-lea automáticamente. **No probado contra un build real en el entorno donde se escribió este
-repo** (esa máquina de desarrollo no tiene Docker instalado, ver `CLAUDE.md`) — revisá el
-`Dockerfile` antes de confiar en él para producción, especialmente si el build de Next.js
-cambia de versión.
 
 ## 5. Datos de ejemplo
 
@@ -288,10 +275,6 @@ para sembrar un household de demostración (sin datos personales, ver
 `src/lib/seed/demo-household.ts`).
 
 ## Preguntas frecuentes
-
-**¿Necesito Docker para desarrollar?** No. Este repo se desarrolló sin Docker, contra un
-proyecto de Supabase remoto. Docker solo entra en juego si elegís deployar la app en un
-contenedor (Opción B arriba) o si vos mismo levantás el stack de self-host de Supabase.
 
 **¿Puedo usar mi propia moneda/país?** Sí — `currencies`/`countries`/`institutions` son
 catálogos globales sembrados por migración, pero cualquier household puede clonar y

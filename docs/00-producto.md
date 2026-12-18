@@ -357,7 +357,7 @@ Como en algún momento lo vas a liberar:
 - **Localización real**: separador decimal, formato de fecha, primer día de la semana, primer día del período (hay quien cierra el mes el día que cobra, no el 1).
 - **Sin dependencia de un país**: los presets de bancos/billeteras y las fuentes de FX vienen de una tabla de datos, no del código. Sumar Colombia = un JSON, no un PR al core.
 - **Sin lock-in**: export completo en un formato documentado. Import desde CSV genérico + mapeo de columnas guiado.
-- **Self-hostable**: migraciones de Supabase versionadas, `.env.example` completo, docker-compose para desarrollo local.
+- **Self-hostable**: migraciones de Supabase versionadas, `.env.example` completo.
 - **Accesibilidad**: contraste AA, `prefers-reduced-motion`, navegación por teclado en desktop, screen readers en los flujos críticos. Verde/rojo **nunca** como único portador de significado — siempre acompañado de signo o ícono.
 - **Privacidad**: cero analytics de terceros por defecto. Modo privacidad que difumina los montos (para abrir la app en el colectivo).
 - **Bloqueo por PIN o biometría: opcional y apagado por defecto.** Cuando está encendido, la **captura queda en zona pre-auth**: podés cargar un gasto desde el shortcut de la PWA, el share target o el widget sin desbloquear, pero ver saldos, movimientos o análisis lo pide. El criterio es que escribir no revela nada y leer sí. Sin esta separación, el bloqueo mata los 5 segundos y con ellos el hábito, que es lo único que sostiene una app de gastos.

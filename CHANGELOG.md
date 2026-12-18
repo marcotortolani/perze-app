@@ -6,6 +6,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.60.2] — 2026-12-18
+
+### Sin Docker
+
+- Se sacan `Dockerfile`, `docker-compose.yml` y `.dockerignore`: perze no se deploya con Docker (se deploya en Vercel). `docs/self-hosting.md` y `docs/00-producto.md` dejan de ofrecerlo.
+
 ## [0.60.0] — 2026-12-11
 
 ### Voz multi-gasto: varios gastos en una frase (#085)
