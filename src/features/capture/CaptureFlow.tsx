@@ -36,7 +36,8 @@ import { CategoryStep } from "./CategoryStep";
 import { DetailsSheet } from "./DetailsSheet";
 import { VoiceCaptureSheet } from "./VoiceCaptureSheet";
 import { computeExpenseDebitAmount, computeTransferDebitAmount, hasNonZeroAmount, resolveAmountCurrency, saveDraftWithDetails } from "./save-transaction";
-import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { LIABILITY_ACCOUNT_KINDS, isSpendableAccount } from "@/lib/analytics/balances";
+import { saveVoiceBatch, voiceBatchDraft, type VoiceBatchItem } from "./voice-batch";
 import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { buildNewCategoryInput } from "./create-category";
@@ -205,6 +206,8 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
   // tarjeta" y otros que ya traen destino o monto), donde el origen queda
   // vacío: de qué cuenta sale la plata sigue siendo decisión del usuario.
   const defaultAccount = lastUsedAccount(accounts, transactions ?? []);
+  // Mismo filtro que `AccountPickerSheet`: activas y gastables.
+  const voiceAccounts = accounts.filter((a) => a.archivedAt === null && isSpendableAccount(a));
   const account = accounts.find((a) => a.id === draft.accountId) ?? (draft.kind === "transfer" ? undefined : defaultAccount);
   const counterAccount = accounts.find((a) => a.id === draft.counterAccountId);
   // Mismo hook que usa `AmountStep` para el `FxEditor` — mismo `queryKey`,
@@ -430,6 +433,48 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
         },
       },
     });
+  };
+
+  // #085 — "Guardar N" de la voz multi-gasto: todo o nada (`saveVoiceBatch`
+  // deshace lo guardado si uno falla) y UN solo Deshacer para el lote.
+  const saveVoiceExpenses = async (items: VoiceBatchItem[]): Promise<boolean> => {
+    if (!household || !userId) return false;
+    const base = draftStoreApi.getState().draft;
+    const numberLocale = numberLocaleForUiLocale(locale);
+    try {
+      const accountFor = (accountId: string | null) => {
+        const found = accounts.find((a) => a.id === accountId);
+        if (!found) throw new Error("voice-batch-account-missing");
+        return found;
+      };
+      const drafts = items.map((item) => voiceBatchDraft(base, item, accountFor(item.accountId)));
+      const saved = await saveVoiceBatch(
+        drafts,
+        async (draft) => (await saveDraftWithDetails({ draft, household, userId, account: accountFor(draft.accountId), numberLocale })).transaction,
+        (id) => transactionsRepo.softDelete(id)
+      );
+      invalidateTransactions();
+      for (const tx of saved) {
+        recordSave(tx.id);
+        usePwaStore.getState().recordExpenseSaved();
+      }
+      showUndoToast(
+        t("capture.voice_sheet.multi.saved", { count: saved.length }),
+        t("capture.undo"),
+        async () => {
+          for (const tx of saved) await transactionsRepo.softDelete(tx.id);
+          invalidateTransactions();
+        },
+        t("common.undoFailed")
+      );
+      lastSavedKind.current = "expense";
+      handleAfterSaveComplete();
+      return true;
+    } catch {
+      invalidateTransactions();
+      toast.error(t("capture.saveFailed"));
+      return false;
+    }
   };
 
   // Un solo guardado a la vez (chip + botón comparten la guardia). Si falla,
@@ -756,6 +801,10 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
         categories={categories}
         tags={tags}
         localCurrencyCode={household?.baseCurrency ?? null}
+        accounts={voiceAccounts}
+        defaultAccountId={defaultAccount?.id ?? null}
+        numberLocale={numberLocaleForUiLocale(locale)}
+        onSaveMany={saveVoiceExpenses}
         onApply={({ amountExpression, payeeName, kind: voiceKind, categoryId, currencyCode, tagIds }) => {
           if (amountExpression) setField("amountExpression", amountExpression);
           if (payeeName) setField("payeeName", payeeName);

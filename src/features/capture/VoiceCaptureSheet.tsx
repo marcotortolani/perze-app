@@ -1,11 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import * as m from "motion/react-m";
 import { Button, Icon, Sheet } from "@/design-system";
 import { useMotionIntensity } from "@/components/motion/use-motion-intensity";
-import { matchVoiceCategory, matchVoiceTags, parseVoiceCapture, type VoiceCaptureKind, type VoiceCategoryMatch, type VoiceTagMatch } from "./parse-voice";
+import type { AccountRow } from "@/lib/db/schema";
+import type { NumberLocale } from "@/lib/money/parse";
+import { matchVoiceCategory, matchVoiceTags, parseVoiceCapture, parseVoiceExpenses, type VoiceCaptureKind, type VoiceCategoryMatch, type VoiceTagMatch } from "./parse-voice";
+import { voiceBatchItemReady, voiceBatchShortAccounts, type VoiceBatchItem } from "./voice-batch";
+import { VoiceExpenseList } from "./VoiceExpenseList";
 
 export interface VoiceCategoryOption {
   id: string;
@@ -28,6 +32,17 @@ export interface VoiceCaptureSheetProps {
   onApply: (result: { amountExpression: string; payeeName: string; kind: VoiceCaptureKind | null; categoryId: string | null; currencyCode: string | null; tagIds: string[] }) => void;
   /** Moneda base del household — desambigua un "pesos" dicho sin calificar (ver `parse-voice.ts`). */
   localCurrencyCode?: string | null;
+  /**
+   * #085 — varios gastos en una frase. Cuentas donde se puede cargar un gasto
+   * (activas, gastables): se reconocen por su nombre ("con la Visa") y se
+   * ofrecen para elegir en cada borrador.
+   */
+  accounts?: readonly AccountRow[];
+  /** Cuenta de un borrador que no nombró ninguna — la misma que usaría la captura de un gasto. */
+  defaultAccountId?: string | null;
+  numberLocale?: NumberLocale;
+  /** Guarda el lote entero (todo o nada). `true` si guardó: la hoja se cierra. */
+  onSaveMany?: (items: VoiceBatchItem[]) => Promise<boolean>;
 }
 
 type SpeechRecognitionResultLike = { isFinal: boolean; 0: { transcript: string } };
@@ -87,8 +102,10 @@ const ERROR_MESSAGE_KEY: Record<string, string> = {
   network: "capture.voice_sheet.errors.network",
 };
 
+const NO_ACCOUNTS: readonly AccountRow[] = [];
+
 /** C9 — captura por voz. Todo lo interpretado queda editable antes de confirmar; degrada limpio si el navegador no la soporta. */
-export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, localCurrencyCode = null }: VoiceCaptureSheetProps) {
+export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, localCurrencyCode = null, accounts = NO_ACCOUNTS, defaultAccountId = null, numberLocale = "es-UY", onSaveMany }: VoiceCaptureSheetProps) {
   const t = useTranslations();
   const intensity = useMotionIntensity();
   const [listening, setListening] = useState(false);
@@ -101,6 +118,9 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
   const [matchedCategory, setMatchedCategory] = useState<VoiceCategoryMatch | null>(null);
   const [matchedTags, setMatchedTags] = useState<VoiceTagMatch[]>([]);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [batch, setBatch] = useState<VoiceBatchItem[]>([]);
+  const [savingBatch, setSavingBatch] = useState(false);
+  const expenseCategories = useMemo(() => categories.filter((c) => c.kind === "expense"), [categories]);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   // Handlers de un reconocimiento ya cerrado no deben tocar el estado — sin esto, un
   // `onresult`/`onend` que llega tarde hace `setState` sobre un sheet cerrado/desmontado.
@@ -201,6 +221,19 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
       }
       setInterimTranscript("");
       setTranscript(text);
+      // #085 — dos o más gastos en la frase: lista de borradores. Con uno solo
+      // (o un ingreso/transferencia) sigue el camino de siempre, intacto.
+      const multi = onSaveMany ? parseVoiceExpenses(text, accounts, localCurrencyCode) : [];
+      setBatch(
+        multi.map((expense) => ({
+          amountExpression: expense.amountExpression,
+          payeeName: expense.payeeName ?? "",
+          categoryId: (matchVoiceCategory(expense.payeeName, expenseCategories) ?? matchVoiceCategory(expense.text, expenseCategories))?.categoryId ?? null,
+          accountId: expense.accountId ?? defaultAccountId ?? accounts[0]?.id ?? "",
+          currencyCode: expense.currencyCode,
+        }))
+      );
+      if (multi.length > 0) return;
       const parsed = parseVoiceCapture(text, localCurrencyCode);
       if (parsed.amountExpression) setAmountExpression(parsed.amountExpression);
       if (parsed.payeeName) setPayeeName(parsed.payeeName);
@@ -237,7 +270,7 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
       setListening(false);
       setErrorKey("capture.voice_sheet.errors.other");
     }
-  }, [categories, tags, stopRecognition, localCurrencyCode]);
+  }, [categories, tags, stopRecognition, localCurrencyCode, accounts, defaultAccountId, onSaveMany, expenseCategories]);
 
   // El sheet ya no se remonta por `key` — este efecto es la única puerta de
   // entrada/salida: al abrir, resetea todo lo interpretado de la vez anterior y arranca
@@ -260,6 +293,8 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
     setMatchedCategory(null);
     setMatchedTags([]);
     setErrorKey(null);
+    setBatch([]);
+    setSavingBatch(false);
     if (supported) startListening();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo debe correr al cambiar `open`, no en cada re-render de `startListening`
   }, [open]);
@@ -267,6 +302,8 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
   // "reduced" mantiene el pulso pero con amplitud atenuada, en vez de apagarlo entero (eso
   // lo hace "minimal", que ni siquiera monta este árbol).
   const amplitudeFactor = intensity === "reduced" ? 0.4 : 1;
+  const batchReady = batch.length > 0 && batch.every((item) => voiceBatchItemReady(item, accounts, numberLocale));
+  const shortAccounts = batch.length > 0 ? voiceBatchShortAccounts(batch, accounts, numberLocale) : [];
 
   return (
     <Sheet open={open} title={t("capture.voice_sheet.title")} onClose={onClose}>
@@ -321,7 +358,41 @@ export function VoiceCaptureSheet({ open, onClose, categories, tags, onApply, lo
           <p className="t-body" style={{ textAlign: "center", color: errorKey ? "var(--critical)" : "var(--text-secondary)" }}>
             {listening ? interimTranscript || t("capture.voice_sheet.listening") : errorKey ? (t as (key: string) => string)(errorKey) : transcript || t("capture.voice_sheet.prompt")}
           </p>
-          {transcript ? (
+          {transcript && batch.length > 0 ? (
+            <>
+              <VoiceExpenseList
+                items={batch}
+                onChange={(index, patch) => setBatch((cur) => cur.map((item, i) => (i === index ? { ...item, ...patch } : item)))}
+                categories={expenseCategories}
+                accounts={accounts}
+                numberLocale={numberLocale}
+              />
+              {shortAccounts.length > 0 ? (
+                <p role="status" className="t-label" style={{ color: "var(--text-secondary)", margin: 0 }}>
+                  {t("capture.voice_sheet.multi.insufficientFunds", { accounts: shortAccounts.map((id) => accounts.find((a) => a.id === id)?.name ?? "").join(", ") })}
+                </p>
+              ) : !batchReady ? (
+                <p className="t-label" style={{ color: "var(--text-muted)", margin: 0 }}>
+                  {t("capture.voice_sheet.multi.completeHint")}
+                </p>
+              ) : null}
+              <Button
+                disabled={!batchReady || shortAccounts.length > 0 || savingBatch}
+                onClick={() => {
+                  if (!onSaveMany) return;
+                  stopRecognition();
+                  setSavingBatch(true);
+                  void onSaveMany(batch).then((saved) => {
+                    if (!aliveRef.current) return;
+                    setSavingBatch(false);
+                    if (saved) onClose();
+                  });
+                }}
+              >
+                {t("capture.voice_sheet.multi.save", { count: batch.length })}
+              </Button>
+            </>
+          ) : transcript ? (
             <>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <p className="t-label" style={{ color: "var(--text-muted)", margin: 0 }}>

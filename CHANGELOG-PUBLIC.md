@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.60.0 — 11 de diciembre de 2026
+
+- Podés dictar varios gastos en una frase ("café 3.500 y nafta 20 mil con la Visa"): los revisás en una lista, ajustás monto, categoría o cuenta, y los guardás todos juntos, con deshacer.
+
 ## 0.58.52 — 10 de diciembre de 2026
 
 - Un gasto recurrente que eliminaste ya no se vuelve a cargar solo ni te avisa que se cargó, aunque otra persona del hogar abra la app con datos viejos.

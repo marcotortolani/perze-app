@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.60.0] — 2026-12-11
+
+### Voz multi-gasto: varios gastos en una frase (#085)
+
+Sin cambios de esquema, RLS, auth ni dependencias. Sin IA: parser de reglas.
+
+- **`parseVoiceExpenses`** (`parse-voice.ts`): parte la frase en gastos por "y/e/and", coma, "después/then/depois" y "también/also/também" (ES/EN/PT); un tramo sin monto se une al vecino. Reconoce la cuenta por su nombre ("con la Visa"); si la frase nombra una sola cuenta, vale para todos los gastos. Con un solo gasto devuelve `[]` y la captura sigue como antes.
+- **`VoiceExpenseList`**: lista de borradores en el sheet de voz con monto, comercio, categoría y cuenta editables; "Guardar N" se habilita cuando cada gasto tiene monto, categoría y cuenta, y frena si el lote deja una cuenta sin saldo.
+- **`saveVoiceBatch`** (`voice-batch.ts`): guarda el lote en orden y, si uno falla, borra los ya guardados. Un toast "N gastos guardados" con Deshacer borra el lote entero.
+- Tests: casos multi-gasto ES/EN/PT en `parse-voice.test.ts`, `voice-batch.test.ts`, `VoiceCaptureSheet.test.tsx` y e2e `voice-multi-expense.spec.ts` (modo demo, con capturas 375×812 y 1440×900).
+
+---
+
 ## [0.59.0] — 2026-12-11
 
 ### Bandeja "Por revisar" para movimientos que entran solos (#087)
