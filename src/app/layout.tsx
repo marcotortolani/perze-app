@@ -9,7 +9,7 @@ import { getLangInitScript, getThemeInitScript } from "@/lib/theme/init-script";
 import { getBackdropInitScript } from "@/lib/backdrop/init-script";
 import { APP_VERSION } from "@/lib/version";
 import { env } from "@/env";
-import { ENV_DEV_HEX, isTestEnv, TEST_TITLE_PREFIX } from "@/lib/env/perze-env";
+import { ENV_DEV_HEX, isTestEnv, TEST_APPLE_TOUCH_ICON, TEST_ICON_SVG, TEST_TITLE_PREFIX } from "@/lib/env/perze-env";
 import { TestModeBand } from "@/components/test-mode-band";
 import { LOCALE_COOKIE } from "@/i18n/request";
 import { routing } from "@/i18n/routing";
@@ -85,7 +85,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: APP_TITLE,
       startupImage: APPLE_STARTUP_IMAGES,
     },
-    ...(TEST_ENV ? { icons: { icon: "/icons/icon-test.svg", apple: "/icons/icon-test.svg" } } : {}),
+    ...(TEST_ENV ? { icons: { icon: TEST_ICON_SVG, apple: TEST_APPLE_TOUCH_ICON } } : {}),
   };
 }
 

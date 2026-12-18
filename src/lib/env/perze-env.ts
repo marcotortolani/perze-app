@@ -35,3 +35,16 @@ export function supabaseRefFromUrl(url: string | undefined): string | null {
 export const TEST_TITLE_PREFIX = "TEST · ";
 /** `--env-dev` en hex: los metadatos (`theme-color`, manifest) no leen CSS. */
 export const ENV_DEV_HEX = "#fab219";
+/**
+ * Íconos del modo TEST (cinta de peligro), generados con `scripts/generate-test-icons.mjs` a partir
+ * de `public/icons/icon-test.svg`. Solo se usan con `isTestEnv`; producción conserva los suyos.
+ */
+export const TEST_ICON_SVG = "/icons/icon-test.svg";
+export const TEST_APPLE_TOUCH_ICON = "/icons/apple-touch-icon-test.png";
+export const TEST_MANIFEST_ICONS = [
+  { src: "/icons/icon-test-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+  { src: "/icons/icon-test-192-maskable.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+  { src: "/icons/icon-test-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: "/icons/icon-test-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  { src: TEST_ICON_SVG, sizes: "any", type: "image/svg+xml", purpose: "any" },
+] as const;

@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.60.3] — 2026-12-18
+
+### Modo TEST: look de cinta de peligro amarillo/negro (#096)
+
+Solo con `NEXT_PUBLIC_PERZE_ENV=dev`; producción no cambia. Sin cambios de esquema, RLS, auth ni dependencias (usa `sharp`, que ya estaba).
+
+- **Ícono**: `public/icons/icon-test.svg` pasa a ser franjas diagonales amarillo/negro a sangre con una placa amarilla y la Z de PERZE (legible a 48 px; placa y Z dentro de la zona segura maskable). `scripts/generate-test-icons.mjs` genera de ahí `icon-test-{192,512}.png`, `icon-test-{192,512}-maskable.png` y `apple-touch-icon-test.png` (180).
+- **Manifest y layout**: en TEST el manifest lista los PNG any + maskable (más el SVG) y `background_color` (splash de Android) amarillo; el layout usa el apple-touch-icon PNG (antes apuntaba al SVG, que iOS no lee).
+- **Detalle al abrir la app**: además de la franja superior, `TestModeBand` dibuja un filo de cinta de 6 px al borde inferior (`pointer-events: none`, `aria-hidden`, sin animación).
+- Tests: `manifest.test.ts`, `layout.test.tsx`, `test-mode-band.test.tsx` (TEST vs. producción).
+
+---
+
 ## [0.60.2] — 2026-12-18
 
 ### Sin Docker
