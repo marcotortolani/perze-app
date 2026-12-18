@@ -182,13 +182,16 @@ BEGIN
   END IF;
   v_amount := v_minor::bigint;
 
-  -- Cuenta: la pedida (del mismo hogar y visible para el dueño) o, sin
-  -- cuenta, la última que el dueño usó en esa moneda; si nunca usó una, la
-  -- primera visible en esa moneda.
+  -- Cuenta: la pedida (del mismo hogar, visible para el dueño y no
+  -- 'payable') o, sin cuenta, el criterio de `lastUsedAccount`
+  -- (src/lib/analytics/account-usage.ts) acotado a la moneda pedida: la del
+  -- movimiento cargado más recientemente (`created_at`, sin borradores ni
+  -- patas de factura) y, si no hay, la primera por `sort_order`.
   IF p_account_id IS NOT NULL THEN
     SELECT a.* INTO v_account FROM public.accounts a
     WHERE a.id = p_account_id
       AND a.household_id = v_token.household_id
+      AND a.kind <> 'payable'
       AND a.archived_at IS NULL
       AND a.deleted_at IS NULL
       AND (
@@ -209,11 +212,16 @@ BEGIN
   ELSE
     SELECT a.* INTO v_account FROM public.accounts a
     LEFT JOIN LATERAL (
-      SELECT max(t.occurred_at) AS last_at FROM public.transactions t
-      WHERE t.account_id = a.id AND t.created_by = v_token.profile_id AND t.deleted_at IS NULL
+      SELECT max(t.created_at) AS last_at FROM public.transactions t
+      WHERE t.account_id = a.id
+        AND t.deleted_at IS NULL
+        AND t.invoice_id IS NULL
+        AND t.status <> 'draft'
+        AND (t.visibility = 'household' OR t.created_by = v_token.profile_id)
     ) u ON true
     WHERE a.household_id = v_token.household_id
       AND a.currency_code = p_currency
+      AND a.kind <> 'payable'
       AND a.archived_at IS NULL
       AND a.deleted_at IS NULL
       AND (
@@ -225,7 +233,7 @@ BEGIN
             AND g.member_id = v_token.profile_id AND g.revoked_at IS NULL
         ))
       )
-    ORDER BY u.last_at DESC NULLS LAST, a.created_at, a.id
+    ORDER BY u.last_at DESC NULLS LAST, a.sort_order NULLS LAST, a.created_at, a.id
     LIMIT 1;
     IF NOT FOUND THEN
       RETURN jsonb_build_object('error', 'invalid', 'field', 'account');

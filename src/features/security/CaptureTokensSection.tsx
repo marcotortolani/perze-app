@@ -108,7 +108,11 @@ export function CaptureTokensSection() {
                 <Button variant="secondary" size="sm" onClick={copy}>
                   {t("copy")}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setCreated(null)}>
+                <Button variant="ghost" size="sm" onClick={() => {
+                    // El token en claro no queda ni en el estado ni en la caché de la mutación.
+                    setCreated(null);
+                    create.reset();
+                  }}>
                   {t("done")}
                 </Button>
               </div>

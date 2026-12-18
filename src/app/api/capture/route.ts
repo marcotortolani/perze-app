@@ -27,10 +27,8 @@ const bodySchema = z.object({
   amount: z.number().positive().finite(),
   currency: z.string().regex(/^[A-Z0-9]{2,10}$/, "MONEDA_INVALIDA"),
   merchant: z.string().trim().min(1).max(120),
-  date: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "FECHA_INVALIDA")
-    .optional(),
+  // Fecha de calendario real: `2026-02-30` es 400 acá y no un error de cast en la RPC.
+  date: z.iso.date("FECHA_INVALIDA").optional(),
   account_id: z.uuid().optional(),
   source: z.enum(["shortcut", "mcp"]).optional(),
 });
@@ -71,7 +69,7 @@ export async function POST(request: Request) {
     p_source: body.source ?? "shortcut",
   });
   if (error || !data) {
-    console.error("[capture] capture_draft falló:", error?.message);
+    console.error("[capture] capture_draft falló:", error?.code ?? "sin código");
     return NextResponse.json({ error: "INTERNAL_ERROR" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 

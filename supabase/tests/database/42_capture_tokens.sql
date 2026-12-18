@@ -7,7 +7,7 @@
 -- S4: rate limit de 30 por minuto por token.
 BEGIN;
 SELECT tests.reset_log();
-SELECT tests.log(plan(14));
+SELECT tests.log(plan(18));
 
 SELECT tests.clear_authentication();
 SELECT tests.setup_household('ct', 'capture-household');
@@ -82,10 +82,34 @@ SELECT tests.log(is(tests.ct_capture(tests.ct_token(), 12.345, NULL), 'invalid',
 SELECT tests.log(is(tests.ct_capture(tests.ct_token(), 10, tests.get('cx_account_id')), 'forbidden', 'cuenta de otro hogar → forbidden'));
 SELECT tests.log(is(tests.ct_capture('perze_' || repeat('0', 64), 10, NULL), 'unauthorized', 'token desconocido → unauthorized'));
 
+-- S4 — el contador cuenta todo pedido con token válido (éxito, monto malo, cuenta ajena).
+SELECT tests.log(is(
+  (SELECT window_count FROM public.capture_tokens WHERE name = 'Atajo iPhone'),
+  3, 'el rate limit cuenta éxitos y rechazos del token'
+));
+SELECT tests.log(ok(
+  NOT has_column_privilege('anon', 'public.capture_tokens', 'token_hash', 'SELECT')
+  AND NOT has_column_privilege('authenticated', 'public.capture_tokens', 'token_hash', 'SELECT'),
+  'ni anon ni authenticated leen token_hash'
+));
+
+-- S3 — un viewer no escribe.
+UPDATE public.household_members SET role = 'viewer'
+WHERE household_id = tests.get('ct_household_id') AND profile_id = tests.get('ct_profile_id');
+SELECT tests.log(is(tests.ct_capture(tests.ct_token(), 10, NULL), 'unauthorized', 'viewer → unauthorized'));
+UPDATE public.household_members SET role = 'owner'
+WHERE household_id = tests.get('ct_household_id') AND profile_id = tests.get('ct_profile_id');
+
 -- S4 — rate limit.
 UPDATE public.capture_tokens SET window_started_at = now(), window_count = 30 WHERE name = 'Atajo iPhone';
 SELECT tests.log(is(tests.ct_capture(tests.ct_token(), 10, NULL), 'rate_limited', 'el pedido 31 del minuto → rate_limited'));
 UPDATE public.capture_tokens SET window_started_at = now() - interval '2 minutes' WHERE name = 'Atajo iPhone';
+
+-- S3 — otro usuario no revoca un token ajeno.
+SELECT tests.stash('ct_token_id', (SELECT id FROM public.capture_tokens WHERE name = 'Atajo iPhone'));
+SELECT tests.authenticate_as(tests.get('cx_profile_id'));
+SELECT tests.log(ok(NOT public.revoke_capture_token(tests.get('ct_token_id')), 'otro usuario no revoca el token'));
+SELECT tests.clear_authentication();
 
 -- S3 — revocado.
 SELECT tests.authenticate_as(tests.get('ct_profile_id'));

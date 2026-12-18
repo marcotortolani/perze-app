@@ -125,6 +125,9 @@ describe("POST /api/capture (#088)", () => {
     ["comercio de más de 120", { ...valid, merchant: "x".repeat(121) }],
     ["moneda mal formada", { ...valid, currency: "u$s" }],
     ["fecha mal formada", { ...valid, date: "05/12/2026" }],
+    ["fecha inexistente", { ...valid, date: "2026-02-30" }],
+    ["29 de febrero en año no bisiesto", { ...valid, date: "2025-02-29" }],
+    ["mes 13", { ...valid, date: "2026-13-01" }],
     ["cuenta no uuid", { ...valid, account_id: "abc" }],
     ["source desconocido", { ...valid, source: "ocr" }],
   ])("payload malo (%s): 400 y no llama a la base", async (_name, body) => {
