@@ -520,6 +520,63 @@ export type Database = {
           },
         ]
       }
+      capture_tokens: {
+        Row: {
+          created_at: string
+          household_id: string
+          id: string
+          last_used_at: string | null
+          name: string
+          profile_id: string
+          revoked_at: string | null
+          token_hash: string
+          token_prefix: string
+          window_count: number
+          window_started_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          household_id: string
+          id?: string
+          last_used_at?: string | null
+          name: string
+          profile_id: string
+          revoked_at?: string | null
+          token_hash: string
+          token_prefix: string
+          window_count?: number
+          window_started_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          household_id?: string
+          id?: string
+          last_used_at?: string | null
+          name?: string
+          profile_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+          token_prefix?: string
+          window_count?: number
+          window_started_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "capture_tokens_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "capture_tokens_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       card_statements: {
         Row: {
           account_id: string
@@ -3316,6 +3373,18 @@ export type Database = {
         Returns: boolean
       }
       can_write: { Args: { h: string }; Returns: boolean }
+      capture_draft: {
+        Args: {
+          p_account_id?: string
+          p_amount: number
+          p_currency: string
+          p_date: string
+          p_merchant: string
+          p_source?: string
+          p_token: string
+        }
+        Returns: Json
+      }
       card_current_cycle: {
         Args: {
           p_account_id: string
@@ -3376,6 +3445,14 @@ export type Database = {
           p_to_decimals: number
         }
         Returns: number
+      }
+      create_capture_token: {
+        Args: { p_household_id: string; p_name: string }
+        Returns: {
+          id: string
+          token: string
+          token_prefix: string
+        }[]
       }
       currency_decimals: { Args: { p_code: string }; Returns: number }
       current_households: {
@@ -3483,6 +3560,7 @@ export type Database = {
         }
         Returns: string[]
       }
+      revoke_capture_token: { Args: { p_id: string }; Returns: boolean }
       summary_account_balances: {
         Args: {
           p_from: string

@@ -44,6 +44,7 @@ supabase db query --linked --workdir $W -o csv "$Q"
 ## Pendientes
 
 - `20261211090000_transactions_draft` (#087, bandeja "Por revisar"): sin aplicar en ningún entorno. La corrida de la factory no tenía el repo linkeado a TEST; antes de aplicarla en producción, `pnpm db:push` en TEST y `pnpm db:test 41`.
+- `20261212090000_capture_tokens` (#088, token personal y `POST /api/capture`): sin aplicar en ningún entorno; depende de `20261211090000_transactions_draft`. Antes de producción, `pnpm db:push` en TEST y `pnpm db:test 42`.
 
 ## Migraciones
 
@@ -159,3 +160,4 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | 108 | `20261210090000` | recurring_archived_guard | ✅ | ✅ |
 | 109 | `20261210100000` | recurring_archived_guard_scope | ✅ | ✅ |
 | 110 | `20261211090000` | transactions_draft | — | — |
+| 111 | `20261212090000` | capture_tokens | — | — |
