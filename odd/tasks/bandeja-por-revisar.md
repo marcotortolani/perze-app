@@ -16,8 +16,8 @@ Rama: `ticket-87-feat-perze-bandeja-por-revisar-para-movi`. Plan aprobado por Ma
 
 ## Tasks
 
-- T1 S1-S4, S8 — migración + test pgTAP + MIGRACIONES.md (inline, Risk item 1/3) — commit: pendiente
-- T2 S2 — cliente: tipos, zod, efectos de saldo, repo (inline) — commit: pendiente
+- T1 S1-S4, S8 — migración + test pgTAP + MIGRACIONES.md (inline, Risk item 1/3) — commit: 400af04; pgTAP no corrido (worktree sin link a TEST)
+- T2 S2 — cliente: tipos, zod, efectos de saldo, repo (inline) — commit: 8f2ed1a; 36 tests focales verdes (RED observado antes)
 - T3 S5-S7 — UI bandeja, badge home, acceso desde movimientos, i18n, demo (inline) — commit: pendiente
 - T4 S8 — checks, capturas, revisión, PR — commit: pendiente
 
@@ -28,3 +28,4 @@ Rama: `ticket-87-feat-perze-bandeja-por-revisar-para-movi`. Plan aprobado por Ma
 - L3 Marco (verbatim): "Apruebo el plan"
 - L4 Hallazgo: `source` ya existía (`20260801010700_transactions.sql:74`, `CHECK (source IN ('manual','voice','import','recurring','rule'))`); se amplía el CHECK en vez de agregar la columna.
 - L5 Sin humano en la corrida: entrega `feature-branch-chain` (commits por unidad en esta rama, un PR).
+- L6 Decisiones técnicas (parent): `transactionsRepo.list()` excluye `status = 'draft'` (todo lo derivado: saldos, análisis, presupuestos, home, lista de movimientos); `listDrafts(householdId)` y `confirmDraft(id)` nuevos; `computeTransactionEffects` devuelve `[]` para un borrador (espejo de `recompute_account_balance`). Descartar = `softDelete` (con deshacer). La bandeja vive en `/transactions/review`.
