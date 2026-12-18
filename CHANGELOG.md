@@ -6,12 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.60.1] — 2026-12-18
+## [0.60.3] — 2026-12-18
 
 ### `pnpm db:*` en copias nuevas del repo
 
 - Con `SUPABASE_TEST_PROJECT_REF` en `.env.local`, una copia sin `supabase/.temp` (worktree, corrida de la factory) se enlaza sola a TEST antes de correr; si ese ref es el de producción, se niega.
 - `pnpm db:test <n>` con un número que no corresponde a ningún archivo lo dice claro, en vez de "error al ejecutar" con `<n>*`.
+
+## [0.60.2] — 2026-12-18
+
+### Sin Docker
+
+- Se sacan `Dockerfile`, `docker-compose.yml` y `.dockerignore`: perze no se deploya con Docker (se deploya en Vercel). `docs/self-hosting.md` y `docs/00-producto.md` dejan de ofrecerlo.
 
 ## [0.60.0] — 2026-12-11
 

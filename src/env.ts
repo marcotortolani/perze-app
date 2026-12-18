@@ -71,7 +71,7 @@ export const env = createEnv({
   shared: {
     NODE_ENV: z.enum(["development", "production", "test"]),
   },
-  // Docker Compose pasa `""` para las variables sin definir; sin esto, la
+  // Una variable definida pero vacía llega como `""`; sin esto, la
   // publishable vacía (con la anon como fallback) fallaría la validación.
   emptyStringAsUndefined: true,
   // #093 — al menos una de las dos keys, con un mensaje que nombra ambas.
