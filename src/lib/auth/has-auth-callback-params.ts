@@ -9,3 +9,14 @@
 export function hasAuthCallbackParams(searchParams: URLSearchParams): boolean {
   return searchParams.has("code") || searchParams.has("token_hash") || searchParams.has("error_code");
 }
+
+/**
+ * B12 — `proxy.ts` reenvía a `/auth/callback` todo `?code=` que caiga en
+ * otra ruta. Excepción: `/auth/google/*` — ahí el `?code=` es el de Google
+ * (login con dominio propio) y lo canjea su propia ruta; reenviarlo a
+ * `/auth/callback` lo rompería (PKCE de Supabase, sin verifier).
+ */
+export function shouldForwardToAuthCallback(pathname: string, searchParams: URLSearchParams): boolean {
+  if (pathname === "/auth/callback" || pathname.startsWith("/auth/google/")) return false;
+  return hasAuthCallbackParams(searchParams);
+}

@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.61.0] — 2026-12-18
+
+### Login con Google con dominio propio
+
+Sin cambios de esquema ni dependencias. Toca auth: revisar el flujo antes de mergear.
+
+- **`/auth/google/start` y `/auth/google/callback`**: code flow propio contra Google, así la pantalla de Google y el callback muestran `perze.tortolani.cc` (o `test.perze.tortolani.cc`) en vez de `<ref>.supabase.co`, sin el add-on pago de Supabase. `state` + nonce (SHA-256 hacia Google, crudo hacia Supabase) + `next` viajan en una cookie httpOnly de 10 min acotada a `/auth/google`; el callback compara `state` en tiempo constante, canjea el `code` por un `id_token` y abre la sesión con `signInWithIdToken`. Cualquier fallo vuelve a `/onboarding?error=link_invalido`; `next` pasa por `safeNextPath`.
+- **Fallback**: sin `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (previews `*.vercel.app`, self-host sin configurar) el botón sigue usando `signInWithOAuth` de Supabase. Las dos variables son opcionales y solo de servidor (`src/env.ts`).
+- **`proxy.ts`**: el reenvío de `?code=` a `/auth/callback` (B12) ahora excluye `/auth/google/*`, donde el `code` es el de Google (`shouldForwardToAuthCallback`).
+- **`supabase/config.toml`**: `[auth.external.google]` con variables de entorno y `skip_nonce_check = false`; `https://test.perze.tortolani.cc/**` en `additional_redirect_urls`.
+- Docs: checklist por entorno (Google Cloud, Supabase, Vercel, DNS) en `docs/mejora-auth-oauth-y-email.md` § 2.1 y `docs/self-hosting.md`.
+- Tests: `google-oauth.test.ts`, `callback/route.test.ts`, `start/route.test.ts`, `has-auth-callback-params.test.ts`.
+
+---
+
 ## [0.60.4] — 2026-12-18
 
 ### Modo TEST: look de cinta de peligro amarillo/negro (#096)
