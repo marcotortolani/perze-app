@@ -189,3 +189,18 @@ describe("mergeEffectsByAccount", () => {
     expect(merged.get("a2")).toBe(500n);
   });
 });
+
+describe("computeTransactionEffects — borrador \"Por revisar\" (#087)", () => {
+  it("un borrador no mueve ningún saldo, como recompute_account_balance", () => {
+    const base = { amount: 1000n, accountId: "a1", counterAccountId: "a2", counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null };
+    expect(computeTransactionEffects({ ...base, kind: "expense", status: "draft" })).toEqual([]);
+    expect(computeTransactionEffects({ ...base, kind: "transfer", status: "draft" })).toEqual([]);
+  });
+
+  it("cleared, pending, scheduled y void siguen como antes", () => {
+    const base = { kind: "expense" as const, amount: 1000n, accountId: "a1", counterAccountId: null, counterAmount: null, currencyCode: "UYU", counterCurrencyCode: null };
+    for (const status of ["cleared", "pending", "scheduled", "void"] as const) {
+      expect(computeTransactionEffects({ ...base, status })).toEqual([{ accountId: "a1", delta: -1000n }]);
+    }
+  });
+});

@@ -588,6 +588,29 @@
   }
  },
  "transactions": {
+  "review": {
+   "title": "To review",
+   "entry": "{count} to review",
+   "listLabel": "Transactions to review",
+   "empty": "Nothing to review. Anything that comes in through the shortcut, a scan or MCP shows up here before it counts toward your balances.",
+   "emptyAction": "Go to transactions",
+   "hint": "A transaction to review doesn't count in balances or analytics until you confirm it.",
+   "confirm": "Confirm",
+   "edit": "Edit",
+   "discard": "Discard",
+   "confirmed": "Transaction confirmed",
+   "badge": "To review",
+   "source": {
+    "manual": "Manual",
+    "shortcut": "Shortcut",
+    "ocr": "Scan",
+    "mcp": "MCP",
+    "voice": "Voice",
+    "import": "Import",
+    "recurring": "Recurring",
+    "rule": "Rule"
+   }
+  },
   "list": {
    "filters": "Filters",
    "calendar": "Calendar",

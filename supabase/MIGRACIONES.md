@@ -43,7 +43,7 @@ supabase db query --linked --workdir $W -o csv "$Q"
 
 ## Pendientes
 
-Ninguna.
+- `20261211090000_transactions_draft` (#087, bandeja "Por revisar"): sin aplicar en ningún entorno. La corrida de la factory no tenía el repo linkeado a TEST; antes de aplicarla en producción, `pnpm db:push` en TEST y `pnpm db:test 41`.
 
 ## Migraciones
 
@@ -158,3 +158,4 @@ Ninguna.
 | 107 | `20261208110000` | admin_purge_single_owner | ✅ | ✅ |
 | 108 | `20261210090000` | recurring_archived_guard | ✅ | ✅ |
 | 109 | `20261210100000` | recurring_archived_guard_scope | ✅ | ✅ |
+| 110 | `20261211090000` | transactions_draft | — | — |

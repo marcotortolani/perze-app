@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.59.0] — 2026-12-11
+
+### Bandeja "Por revisar" para movimientos que entran solos (#087)
+
+Toca esquema: migración `20261211090000_transactions_draft` (sin aplicar; la aplica Marco). RLS sin cambios. Sin dependencias nuevas.
+
+- **Esquema**: `transactions.status` acepta `'draft'`; `transactions.source` suma `'shortcut'`, `'ocr'` y `'mcp'`. Trigger `transactions_draft_guard`: un movimiento confirmado no vuelve a borrador. Rollback documentado en la migración.
+- **Un borrador no cuenta** en saldos (`recompute_account_balance` y el saldo optimista de Dexie), resúmenes por mail ni alertas de presupuesto, ni en nada que derive de `transactionsRepo.list()`, hasta confirmarse.
+- **Bandeja `/transactions/review`** con Confirmar, Editar y Descartar (con deshacer); píldora "N por revisar" en el home y en Movimientos; el detalle de un borrador muestra "Por revisar" y Confirmar.
+- **Demo**: el hogar de ejemplo trae un borrador.
+- Test pgTAP `41_transactions_draft.sql` (sin correr: requiere el link a TEST).
+
+---
+
 ## [0.58.58] — 2026-12-10
 
 ### Test pgTAP 39 independiente del TimeZone de la sesión

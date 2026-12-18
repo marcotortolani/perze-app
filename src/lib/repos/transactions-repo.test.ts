@@ -274,3 +274,78 @@ describe("transactionsRepo.yearRange — para /transactions/history", () => {
     expect(await transactionsRepo.yearRange(HOUSEHOLD)).toEqual({ minYear: 2026, maxYear: 2026, firstOccurredAt: "2026-01-01T12:00:00.000Z" });
   });
 });
+
+describe("transactionsRepo — borradores \"Por revisar\" (#087)", () => {
+  beforeEach(() => {
+    resetDbForTests(`perze-test-${crypto.randomUUID()}`);
+  });
+
+  afterEach(async () => {
+    const { getDb } = await import("../db/client");
+    await getDb().delete();
+  });
+
+  it("un borrador no mueve el saldo, no aparece en list() y sí en listDrafts()", async () => {
+    const account = await accountsRepo.create(baseAccount({ openingBalance: 100_000n }));
+    const draft = await transactionsRepo.create(baseTx({ accountId: account.id, amount: 10_000n, status: "draft", source: "shortcut" }));
+    const cleared = await transactionsRepo.create(baseTx({ accountId: account.id, amount: 1_000n }));
+
+    expect((await accountsRepo.get(account.id))?.currentBalance).toBe(99_000n);
+    expect((await transactionsRepo.list(HOUSEHOLD)).map((t) => t.id)).toEqual([cleared.id]);
+    expect((await transactionsRepo.listDrafts(HOUSEHOLD)).map((t) => t.id)).toEqual([draft.id]);
+  });
+
+  it("confirmar un borrador lo pasa a cleared, mueve el saldo y lo encola", async () => {
+    const account = await accountsRepo.create(baseAccount({ openingBalance: 100_000n }));
+    const draft = await transactionsRepo.create(baseTx({ accountId: account.id, amount: 10_000n, status: "draft", source: "ocr" }));
+
+    const confirmed = await transactionsRepo.confirmDraft(draft.id);
+
+    expect(confirmed.status).toBe("cleared");
+    expect((await accountsRepo.get(account.id))?.currentBalance).toBe(90_000n);
+    expect((await transactionsRepo.list(HOUSEHOLD)).map((t) => t.id)).toEqual([draft.id]);
+    expect(await transactionsRepo.listDrafts(HOUSEHOLD)).toEqual([]);
+    const pending = (await outbox.listAll()).filter((e) => e.entityId === draft.id);
+    expect(pending.at(-1)?.payload).toMatchObject({ status: "cleared" });
+  });
+
+  it("confirmar algo que no es borrador falla y no cambia el saldo", async () => {
+    const account = await accountsRepo.create(baseAccount({ openingBalance: 100_000n }));
+    const tx = await transactionsRepo.create(baseTx({ accountId: account.id, amount: 10_000n }));
+
+    await expect(transactionsRepo.confirmDraft(tx.id)).rejects.toThrow();
+    expect((await accountsRepo.get(account.id))?.currentBalance).toBe(90_000n);
+  });
+
+  it("descartar un borrador (soft delete) no toca el saldo y lo saca de la bandeja", async () => {
+    const account = await accountsRepo.create(baseAccount({ openingBalance: 100_000n }));
+    const draft = await transactionsRepo.create(baseTx({ accountId: account.id, amount: 10_000n, status: "draft" }));
+
+    await transactionsRepo.softDelete(draft.id);
+
+    expect((await accountsRepo.get(account.id))?.currentBalance).toBe(100_000n);
+    expect(await transactionsRepo.listDrafts(HOUSEHOLD)).toEqual([]);
+  });
+
+  it("excluye borradores del historial y las ocurrencias de recurrentes hasta confirmar", async () => {
+    const account = await accountsRepo.create(baseAccount());
+    const draft = await transactionsRepo.create(
+      baseTx({ accountId: account.id, amount: 500n, status: "draft", source: "ocr", recurringId: "r", recurringOccurrenceDate: "2025-02-03", occurredAt: "2025-02-03T12:00:00.000Z" })
+    );
+
+    expect(await transactionsRepo.listByRecurringId("r")).toEqual([]);
+    expect(await transactionsRepo.listRecurringOccurrences(HOUSEHOLD)).toEqual([]);
+    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toBeNull();
+
+    await transactionsRepo.confirmDraft(draft.id);
+    expect(await transactionsRepo.listByRecurringId("r")).toHaveLength(1);
+    expect(await transactionsRepo.listRecurringOccurrences(HOUSEHOLD)).toEqual([{ recurringId: "r", occurrenceDate: "2025-02-03" }]);
+  });
+
+  it("un borrador no aparece en listNeedingFx", async () => {
+    const account = await accountsRepo.create(baseAccount({ currencyCode: "ARS" }));
+    await transactionsRepo.create(baseTx({ accountId: account.id, amount: 10_000n, currencyCode: "ARS", fxRate: null, status: "draft" }));
+
+    expect(await transactionsRepo.listNeedingFx(HOUSEHOLD)).toEqual([]);
+  });
+});
