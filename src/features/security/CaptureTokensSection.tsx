@@ -49,10 +49,11 @@ export function CaptureTokensSection() {
     mutationFn: async (tokenName: string) => {
       const { data, error } = await createClient().rpc("create_capture_token", { p_household_id: householdId!, p_name: tokenName });
       if (error || !data?.[0]) throw error ?? new Error("create_capture_token sin resultado");
-      return data[0].token;
+      // El token en claro va directo al estado del componente y no se
+      // devuelve: así no queda guardado en la caché de la mutación.
+      setCreated(data[0].token);
     },
-    onSuccess: (token) => {
-      setCreated(token);
+    onSuccess: () => {
       setName("");
       void queryClient.invalidateQueries({ queryKey: tokensKey(householdId) });
     },
@@ -108,11 +109,7 @@ export function CaptureTokensSection() {
                 <Button variant="secondary" size="sm" onClick={copy}>
                   {t("copy")}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => {
-                    // El token en claro no queda ni en el estado ni en la caché de la mutación.
-                    setCreated(null);
-                    create.reset();
-                  }}>
+                <Button variant="ghost" size="sm" onClick={() => setCreated(null)}>
                   {t("done")}
                 </Button>
               </div>

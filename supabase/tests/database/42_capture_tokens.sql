@@ -93,12 +93,15 @@ SELECT tests.log(ok(
   'ni anon ni authenticated leen token_hash'
 ));
 
--- S3 — un viewer no escribe.
-UPDATE public.household_members SET role = 'viewer'
-WHERE household_id = tests.get('ct_household_id') AND profile_id = tests.get('ct_profile_id');
-SELECT tests.log(is(tests.ct_capture(tests.ct_token(), 10, NULL), 'unauthorized', 'viewer → unauthorized'));
-UPDATE public.household_members SET role = 'owner'
-WHERE household_id = tests.get('ct_household_id') AND profile_id = tests.get('ct_profile_id');
+-- S3 — un viewer no escribe, aunque tenga un token (se siembra directo:
+-- `create_capture_token` ya no se lo daría).
+SELECT tests.setup_user('cv', 'capture-viewer@test.perze.local');
+INSERT INTO public.household_members (household_id, profile_id, role, status, joined_at)
+VALUES (tests.get('ct_household_id'), tests.get('cv_profile_id'), 'viewer', 'active', now());
+INSERT INTO public.capture_tokens (household_id, profile_id, name, token_hash, token_prefix)
+VALUES (tests.get('ct_household_id'), tests.get('cv_profile_id'), 'Viewer',
+  sha256(convert_to('perze_' || repeat('1', 64), 'UTF8')), 'perze_111111');
+SELECT tests.log(is(tests.ct_capture('perze_' || repeat('1', 64), 10, NULL), 'unauthorized', 'viewer → unauthorized'));
 
 -- S4 — rate limit.
 UPDATE public.capture_tokens SET window_started_at = now(), window_count = 30 WHERE name = 'Atajo iPhone';
