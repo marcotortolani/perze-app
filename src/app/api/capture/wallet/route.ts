@@ -57,7 +57,9 @@ export async function POST(request: Request) {
   if (error) {
     if (error.code === "28000") return jsonError("UNAUTHENTICATED", 401);
     if (error.code === "22023") return jsonError("INVALID_AMOUNT", 422);
-    console.error("capture_wallet_expense failed", { code: error.code, message: error.message });
+    if (error.code === "P0002") return jsonError("NO_ACCOUNT", 409);
+    // Solo el código: un mensaje upstream podría repetir el token.
+    console.error("capture_wallet_expense failed", { code: error.code });
     return jsonError("INTERNAL_ERROR", 500);
   }
 

@@ -21,7 +21,9 @@
 -- 3. (S3) `capture_wallet_expense(p_token, p_merchant, p_amount, p_card,
 --    p_occurred_at) RETURNS uuid` (SECURITY DEFINER, GRANT a `anon` y
 --    `authenticated`): token inválido/revocado/miembro inactivo → 28000;
---    monto mal formado, ≤ 0 o que no entra en bigint → 22023. Cuenta = mapeo
+--    monto mal formado, ≤ 0 o que no entra en bigint → 22023; sin cuenta
+--    disponible (mapeada o por defecto: visible, no archivada, no borrada) → P0002.
+--    Solo roles que escriben (owner/admin/member); viewer → 28000. Cuenta = mapeo
 --    de `p_card` o la `default_account_id` del token. Inserta un gasto
 --    `status = 'draft'`, `source = 'shortcut'`, `note` = comercio (la tabla no
 --    tiene columna de descripción; `note` es el texto libre), `created_by` = dueño
@@ -53,7 +55,7 @@ CREATE TABLE public.capture_tokens (
   profile_id uuid NOT NULL REFERENCES public.profiles (id) ON DELETE CASCADE,
   household_id uuid NOT NULL REFERENCES public.households (id) ON DELETE CASCADE,
   token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
-  default_account_id uuid NOT NULL REFERENCES public.accounts (id),
+  default_account_id uuid NOT NULL REFERENCES public.accounts (id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
   last_used_at timestamptz,
   revoked_at timestamptz
@@ -76,8 +78,10 @@ CREATE TABLE public.wallet_card_accounts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   household_id uuid NOT NULL REFERENCES public.households (id) ON DELETE CASCADE,
   card_name text NOT NULL CHECK (btrim(card_name) <> '' AND char_length(card_name) <= 100),
-  account_id uuid NOT NULL REFERENCES public.accounts (id),
-  created_by uuid NOT NULL REFERENCES public.profiles (id),
+  account_id uuid NOT NULL REFERENCES public.accounts (id) ON DELETE CASCADE,
+  -- SET NULL: el mapeo es del hogar; si se purga a quien lo creó, el mapeo
+  -- sigue sirviendo y la purga del perfil no choca con esta FK.
+  created_by uuid REFERENCES public.profiles (id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -140,6 +144,7 @@ BEGIN
   IF v_uid IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.household_members hm
     WHERE hm.household_id = p_household_id AND hm.profile_id = v_uid AND hm.status = 'active'
+      AND hm.role IN ('owner', 'admin', 'member') -- viewer queda afuera (como can_write)
   ) THEN
     RAISE EXCEPTION 'No sos miembro activo de este hogar' USING ERRCODE = '42501';
   END IF;
@@ -148,6 +153,7 @@ BEGIN
     SELECT 1 FROM public.accounts a
     WHERE a.id = p_default_account_id AND a.household_id = p_household_id
       AND a.deleted_at IS NULL AND a.archived_at IS NULL
+      AND public.can_see_as('account', a.id, a.visibility, a.owner_id, v_uid)
   ) THEN
     RAISE EXCEPTION 'La cuenta por defecto no es válida' USING ERRCODE = '22023';
   END IF;
@@ -212,6 +218,7 @@ BEGIN
     AND EXISTS (
       SELECT 1 FROM public.household_members hm
       WHERE hm.household_id = ct.household_id AND hm.profile_id = ct.profile_id AND hm.status = 'active'
+        AND hm.role IN ('owner', 'admin', 'member') -- viewer (p. ej. dueño degradado) queda afuera
     );
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Token inválido' USING ERRCODE = '28000';
@@ -230,19 +237,22 @@ BEGIN
     AND lower(btrim(w.card_name)) = lower(btrim(coalesce(p_card, '')))
     AND btrim(coalesce(p_card, '')) <> ''
     AND a.household_id = v_token.household_id
-    AND a.deleted_at IS NULL AND a.archived_at IS NULL;
+    AND a.deleted_at IS NULL AND a.archived_at IS NULL
+    AND public.can_see_as('account', a.id, a.visibility, a.owner_id, v_token.profile_id);
   IF NOT FOUND THEN
     SELECT a.* INTO v_account FROM public.accounts a
-    WHERE a.id = v_token.default_account_id AND a.household_id = v_token.household_id AND a.deleted_at IS NULL;
+    WHERE a.id = v_token.default_account_id AND a.household_id = v_token.household_id
+      AND a.deleted_at IS NULL AND a.archived_at IS NULL
+      AND public.can_see_as('account', a.id, a.visibility, a.owner_id, v_token.profile_id);
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'La cuenta por defecto ya no existe' USING ERRCODE = '22023';
+      RAISE EXCEPTION 'No hay una cuenta disponible' USING ERRCODE = 'P0002';
     END IF;
   END IF;
 
   SELECT c.decimals INTO v_decimals FROM public.currencies c WHERE c.code = v_account.currency_code;
   v_minor := round(p_amount::numeric * power(10::numeric, v_decimals));
-  IF v_minor <= 0 THEN
-    RAISE EXCEPTION 'El monto debe ser mayor que cero' USING ERRCODE = '22023';
+  IF v_minor <= 0 OR v_minor > 9223372036854775807 THEN
+    RAISE EXCEPTION 'El monto debe ser mayor que cero y entrar en bigint' USING ERRCODE = '22023';
   END IF;
   v_amount := v_minor::bigint;
 

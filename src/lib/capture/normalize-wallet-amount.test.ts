@@ -27,4 +27,32 @@ describe("normalizeWalletAmount", () => {
   it.each(["-", "", "abc", "$0", "0,00", "0.000", "-5", "$-12,00"])("%j → null", (raw) => {
     expect(normalizeWalletAmount(raw)).toBeNull();
   });
+
+  it.each([
+    "\u221212,50", // menos unicode
+    "-12",
+    "(12.50)",
+    "12,3,4", // agrupación inconsistente
+    "1.23.456",
+    "1,2345,678",
+    "1e3",
+    "12..34",
+    "12.,34",
+    "1,234.5.6",
+    "12a34",
+    "1 234",
+    "12,",
+    "12 € 3",
+    "+12",
+  ])("malformado %j → null", (raw) => {
+    expect(normalizeWalletAmount(raw)).toBeNull();
+  });
+
+  it.each([
+    ["EUR 12,50", "12.50"],
+    ["12,50 EUR", "12.50"],
+    ["\u00a0$\u00a012.50\u00a0", "12.50"],
+  ])("ruido solo en los bordes %j → %s", (raw, expected) => {
+    expect(normalizeWalletAmount(raw)).toBe(expected);
+  });
 });

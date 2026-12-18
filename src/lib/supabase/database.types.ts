@@ -3308,7 +3308,7 @@ export type Database = {
           account_id: string
           card_name: string
           created_at: string
-          created_by: string
+          created_by: string | null
           household_id: string
           id: string
         }
@@ -3317,7 +3317,7 @@ export type Database = {
           account_id: string
           card_name: string
           created_at?: string
-          created_by: string
+          created_by?: string | null
           household_id: string
           id?: string
         }
@@ -3325,7 +3325,7 @@ export type Database = {
           account_id?: string
           card_name?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           household_id?: string
           id?: string
         }

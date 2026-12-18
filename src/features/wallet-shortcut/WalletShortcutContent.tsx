@@ -177,7 +177,10 @@ export function WalletShortcutContent() {
       <section aria-labelledby="ws-token">
         <div id="ws-token" className="t-caption" style={CAPTION}>{t("tokenSection")}</div>
         {accounts.length === 0 ? (
-          <p className="t-body" style={{ margin: 0, color: "var(--text-muted)" }}>{t("noAccounts")}</p>
+          <div className="flex flex-col" style={{ gap: 12 }}>
+            <p className="t-body" style={{ margin: 0, color: "var(--text-muted)" }}>{t("noAccounts")}</p>
+            {activeToken ? <Button variant="danger" disabled={busy} onClick={handleRevoke}>{t("revoke")}</Button> : null}
+          </div>
         ) : (
           <div className="flex flex-col" style={{ gap: 12 }}>
             {activeToken ? (

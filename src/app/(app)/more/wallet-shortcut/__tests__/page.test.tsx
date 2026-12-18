@@ -16,7 +16,8 @@ const accounts = [
   { id: "a2", name: "Caja", kind: "cash", currencyCode: "UYU", archivedAt: null, deletedAt: null },
   { id: "a3", name: "Vieja", kind: "cash", currencyCode: "UYU", archivedAt: "2026-01-01", deletedAt: null },
 ];
-vi.mock("@/hooks/use-accounts", () => ({ useAccounts: (id: string | undefined) => ({ data: id ? accounts : undefined }) }));
+const accountsState = vi.hoisted(() => ({ empty: false }));
+vi.mock("@/hooks/use-accounts", () => ({ useAccounts: (id: string | undefined) => ({ data: id ? (accountsState.empty ? [] : accounts) : undefined }) }));
 vi.mock("@/stores/format-preferences-store", () => ({ useDateFormatPreference: () => "locale" }));
 const demo = vi.hoisted(() => ({ active: false }));
 vi.mock("@/lib/demo/demo-mode", () => ({ isDemoModeActive: () => demo.active }));
@@ -55,6 +56,7 @@ describe("WalletShortcutPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     demo.active = false;
+    accountsState.empty = false;
     constants.url = "";
     repo.getActiveCaptureToken.mockResolvedValue(null);
     repo.listWalletCards.mockResolvedValue([{ id: "c1", cardName: "Visa 1234", accountId: "a2" }]);
@@ -95,6 +97,15 @@ describe("WalletShortcutPage", () => {
     repo.getActiveCaptureToken.mockResolvedValue({ id: "t1", defaultAccountId: "a2", createdAt: "2026-02-01T12:00:00Z", lastUsedAt: null });
     await renderPage();
     expect(screen.getByText(en.walletShortcutPage.tokenNeverUsed)).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByText(en.walletShortcutPage.revoke)); });
+    expect(repo.revokeCaptureToken).toHaveBeenCalledWith("hh-1");
+  });
+
+  it("sin cuentas elegibles y con token activo, igual permite revocarlo", async () => {
+    accountsState.empty = true;
+    repo.getActiveCaptureToken.mockResolvedValue({ id: "t1", defaultAccountId: "a2", createdAt: "2026-02-01T12:00:00Z", lastUsedAt: null });
+    await renderPage();
+    expect(screen.getByText(en.walletShortcutPage.noAccounts)).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByText(en.walletShortcutPage.revoke)); });
     expect(repo.revokeCaptureToken).toHaveBeenCalledWith("hh-1");
   });

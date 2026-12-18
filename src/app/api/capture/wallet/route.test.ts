@@ -104,6 +104,24 @@ describe("POST /api/capture/wallet", () => {
     expect(json).toEqual({ error: "INVALID_AMOUNT" });
   });
 
+  it("RPC P0002 → 409 NO_ACCOUNT", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "no account" } });
+    const { res, json } = await call(req({ merchant: "x", amount: "1" }));
+    expect(res.status).toBe(409);
+    expect(json).toEqual({ error: "NO_ACCOUNT" });
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("never logs a token echoed by an upstream error", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: `failed for ${TOKEN}` } });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { res } = await call(req({ merchant: "x", amount: "1" }));
+    expect(res.status).toBe(500);
+    expect(spy).toHaveBeenCalled();
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(TOKEN);
+    spy.mockRestore();
+  });
+
   it("RPC otro error → 500 sin loguear el token", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
