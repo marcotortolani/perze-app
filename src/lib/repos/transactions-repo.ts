@@ -132,7 +132,8 @@ export const transactionsRepo = {
     // falta una instancia propia por cada lectura, si no la segunda ve la
     // colección ya recorrida.
     // Sin borrados (`deletedAt === null`): un movimiento borrado no cuenta para el mínimo de historial ni para los años a ofrecer.
-    const alive = (tx: TransactionRow) => tx.deletedAt === null;
+    // Ni borradores (#087): un "por revisar" todavía no es historial.
+    const alive = (tx: TransactionRow) => tx.deletedAt === null && tx.status !== "draft";
     const [first, last] = await Promise.all([range.clone().filter(alive).first(), range.clone().filter(alive).last()]);
     if (!first || !last) return null;
     // `firstOccurredAt` (#116): el panel de historial lo usa para el mínimo de 30 días y para saber si hay períodos más viejos.
@@ -167,7 +168,8 @@ export const transactionsRepo = {
   /** G2 — historial de una regla recurrente, ordenado por fecha (incluye soft-deleted, `recurring-history.ts` los filtra). */
   async listByRecurringId(recurringId: string): Promise<TransactionRow[]> {
     const rows = await getDb().transactions.where("recurringId").equals(recurringId).toArray();
-    return rows.sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
+    // Sin borradores (#087): no cuentan en el análisis de la regla hasta confirmarse.
+    return rows.filter((t) => t.status !== "draft").sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
   },
 
   /** Bloque I — la transacción de settlement que un trade generó (si alguna), para mantenerla en sync al editar/borrar el trade. Sin índice Dexie propio: son pocas filas por household, un scan filtrado alcanza. */
@@ -185,7 +187,7 @@ export const transactionsRepo = {
   async listRecurringOccurrences(householdId: string): Promise<{ recurringId: string; occurrenceDate: string }[]> {
     const rows = await getDb().transactions.where("householdId").equals(householdId).toArray();
     return rows
-      .filter((t) => t.deletedAt === null && t.recurringId !== null)
+      .filter((t) => t.deletedAt === null && t.status !== "draft" && t.recurringId !== null)
       .map((t) => ({ recurringId: t.recurringId!, occurrenceDate: t.recurringOccurrenceDate ?? t.occurredAt.slice(0, 10) }));
   },
 

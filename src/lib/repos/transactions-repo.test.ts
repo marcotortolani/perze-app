@@ -327,6 +327,21 @@ describe("transactionsRepo — borradores \"Por revisar\" (#087)", () => {
     expect(await transactionsRepo.listDrafts(HOUSEHOLD)).toEqual([]);
   });
 
+  it("excluye borradores del historial y las ocurrencias de recurrentes hasta confirmar", async () => {
+    const account = await accountsRepo.create(baseAccount());
+    const draft = await transactionsRepo.create(
+      baseTx({ accountId: account.id, amount: 500n, status: "draft", source: "ocr", recurringId: "r", recurringOccurrenceDate: "2025-02-03", occurredAt: "2025-02-03T12:00:00.000Z" })
+    );
+
+    expect(await transactionsRepo.listByRecurringId("r")).toEqual([]);
+    expect(await transactionsRepo.listRecurringOccurrences(HOUSEHOLD)).toEqual([]);
+    expect(await transactionsRepo.yearRange(HOUSEHOLD)).toBeNull();
+
+    await transactionsRepo.confirmDraft(draft.id);
+    expect(await transactionsRepo.listByRecurringId("r")).toHaveLength(1);
+    expect(await transactionsRepo.listRecurringOccurrences(HOUSEHOLD)).toEqual([{ recurringId: "r", occurrenceDate: "2025-02-03" }]);
+  });
+
   it("un borrador no aparece en listNeedingFx", async () => {
     const account = await accountsRepo.create(baseAccount({ currencyCode: "ARS" }));
     await transactionsRepo.create(baseTx({ accountId: account.id, amount: 10_000n, currencyCode: "ARS", fxRate: null, status: "draft" }));
