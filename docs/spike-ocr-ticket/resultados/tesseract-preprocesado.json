@@ -1,0 +1,147 @@
+[
+ {
+  "id": "s07",
+  "ms": 249,
+  "confidence": 90,
+  "text": "Movimientos\nSupermercado Disco -$ 890,00\nCompra con débito : 1 dic 2026\n",
+  "rows": [
+   {
+    "amount": "890.00",
+    "currency": "UYU",
+    "merchant": "Supermercado Disco",
+    "date": "2026-12-01"
+   }
+  ]
+ },
+ {
+  "id": "s08",
+  "ms": 432,
+  "confidence": 91,
+  "text": "Resumen de tarjeta\n\nNetflix US$ 9,99\nTarjeta crédito - 02 dic 2026\n\nUber \"Trip $ 312,00\nTarjeta crédito - 03 dic 2026\n\nTienda Inglesa $ 2.145,60\nTarjeta crédito - 04 dic 2026\n",
+  "rows": [
+   {
+    "amount": "9.99",
+    "currency": "USD",
+    "merchant": "Netflix",
+    "date": "2026-12-02"
+   },
+   {
+    "amount": "312.00",
+    "currency": "UYU",
+    "merchant": "Uber \"Trip",
+    "date": "2026-12-03"
+   },
+   {
+    "amount": "2145.60",
+    "currency": "UYU",
+    "merchant": "Tienda Inglesa",
+    "date": "2026-12-04"
+   }
+  ]
+ },
+ {
+  "id": "t01",
+  "ms": 627,
+  "confidence": 90,
+  "text": "SUPERMERCADO LA ESQUINA\nAv. Rivera 3412 - Montevideo\nRUT 21 999999 0011\ne-Ticket Serie A Nro 0012345\nFecha: 03/12/2026 Hora 18:42\nLECHE ENTERA 1L 2 x 52,00 104,01\nPAN FLAUTA 45,00\nYERBA 1KG 289,00\nQUESO DAMBO 0,4KG 312,40\nMANZANA 1,2KG 118,80\nDETERGENTE 750ML 365,30\nSUBTOTAL 1.011,89\nIVA 222,61\nTOTAL $ 1.234,50\nPago: DEBITO +*+***1234\nGracias por su compra\n",
+  "rows": [
+   {
+    "amount": "1234.50",
+    "currency": "UYU",
+    "merchant": "SUPERMERCADO LA ESQUINA",
+    "date": "2026-12-03"
+   }
+  ]
+ },
+ {
+  "id": "t02",
+  "ms": 322,
+  "confidence": 93,
+  "text": "FARMACIA DEL PUERTO\nSarandi 591 - Montev ideo\n\nFecha 07/11/2026 10:05\nIBUPROFENO 400 X10 168,00\nPROTECTOR SOLAR 50 890,00\nALGODON 1006 74,00\nTOTAL 1.132,00\nEfectivo 1.200,00\nCambio 68,00\n",
+  "rows": [
+   {
+    "amount": "1132.00",
+    "currency": "UYU",
+    "merchant": "FARMACIA DEL PUERTO",
+    "date": "2026-11-07"
+   }
+  ]
+ },
+ {
+  "id": "t03",
+  "ms": 379,
+  "confidence": 93,
+  "text": "KIOSCO EL TREBOL\nde Juan Perez\nCUIT 20-12345678-9\nCorrientes 1234 CABA\nFACTURA B 0003-00004567\nFecha: 15-11-2026\nGASEOSA 2,251 4.200,00\nALFAJOR X3 3.300,00\nCIGARRILLOS 5.000,00\nTOTAL $ 12.500,00\nIVA contenido 2.169,42\n",
+  "rows": [
+   {
+    "amount": "12500.00",
+    "currency": "ARS",
+    "merchant": "KIOSCO EL TREBOL",
+    "date": "2026-11-15"
+   }
+  ]
+ },
+ {
+  "id": "t04",
+  "ms": 437,
+  "confidence": 92,
+  "text": "PARRILLA DON TITO\n\nBvar. Artigas 1100\nMesa 12 Mozo: Carlos\nFecha: 22/11/26 21:37\n2 CHIVITO AL PLATO 1.380,00\n1 ENSALADA MIXTA 260,00\n2 CERVEZA 1L 640,00\nSUBTOTAL 2.280,00\nPropina sugerida 10% 228,00\nTOTAL A PAGAR 2.508,00\n\nxx NO VALIDO COMO FACTURA +++\n",
+  "rows": [
+   {
+    "amount": "2508.00",
+    "currency": "UYU",
+    "merchant": "PARRILLA DON TITO",
+    "date": "2026-11-22"
+   }
+  ]
+ },
+ {
+  "id": "t05",
+  "ms": 91,
+  "confidence": 0,
+  "text": "",
+  "rows": []
+ },
+ {
+  "id": "t06",
+  "ms": 336,
+  "confidence": 94,
+  "text": "CAFE LUNA\nCalle Mayor 10, Madrid\n\nNIF B12345678\nDate: 2026-10-05 09:31\n1 Cafe con leche 1,80\n1 Tostada tomate 2,60\n2 Zumo naranja 4,00\nBase imponible 7,64\nIVA 10% 0,76\nTOTAL EUR 8,40\n",
+  "rows": [
+   {
+    "amount": "8.40",
+    "currency": "EUR",
+    "merchant": "CAFE LUNA",
+    "date": "2026-10-05"
+   }
+  ]
+ },
+ {
+  "id": "t09",
+  "ms": 231,
+  "confidence": 73,
+  "text": "PANADERIA LA FLOR\n\n8 de Octubre 2890\nFecha: 12/12/2026 08:15\nMEDIALUNMAS X6 210,08\npan CASERO 95,00\nBITCOCIOS 1/2 K6 180,09\nTOTAL 485,00\n",
+  "rows": [
+   {
+    "amount": "485.00",
+    "currency": "UYU",
+    "merchant": "PANADERIA LA FLOR",
+    "date": "2026-12-12"
+   }
+  ]
+ },
+ {
+  "id": "t10",
+  "ms": 265,
+  "confidence": 82,
+  "text": "FERRETERIA CENTRAL\nColonia 1450\nFecha: 09/12/2026 16:20\nTORNILLOS 6X40 X50 145,00\nTARUGOS 8MM X50 — 120,00.\nCINTA £ DÚ 5 poa\n",
+  "rows": [
+   {
+    "amount": "145.00",
+    "currency": "UYU",
+    "merchant": "TORNILLOS 6X40 X50",
+    "date": null
+   }
+  ]
+ }
+]
