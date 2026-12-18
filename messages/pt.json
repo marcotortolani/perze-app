@@ -439,7 +439,20 @@
    },
    "useThis": "Usar isto",
    "startListening": "Começar a escutar",
-   "stopListening": "Toque para parar"
+   "stopListening": "Toque para parar",
+   "multi": {
+    "listLabel": "{count} gastos para revisar",
+    "editAmount": "Editar o valor do gasto {n}",
+    "noAmount": "Sem valor",
+    "payeeLabel": "Estabelecimento",
+    "chooseCategory": "Escolha a categoria",
+    "chooseAccount": "Escolha a conta",
+    "accountLabel": "Conta",
+    "completeHint": "Preencha valor e categoria de cada gasto para salvar.",
+    "insufficientFunds": "O saldo de {accounts} não cobre todos juntos: troque a conta de algum gasto.",
+    "save": "Salvar {count}",
+    "saved": "{count} gastos salvos"
+   }
   },
   "currencySheetTitle": "Em qual moeda?",
   "currencySameAsAccount": "moeda da conta",

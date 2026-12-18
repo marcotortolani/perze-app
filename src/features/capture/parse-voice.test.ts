@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchVoiceCategory, matchVoiceTags, parseVoiceCapture } from "./parse-voice";
+import { matchVoiceCategory, matchVoiceTags, parseVoiceCapture, parseVoiceExpenses } from "./parse-voice";
 
 describe("parseVoiceCapture", () => {
   it("extrae monto y comercio de una frase simple", () => {
@@ -119,5 +119,84 @@ describe("matchVoiceTags", () => {
 
   it("sin mención de ningún tag, devuelve vacío", () => {
     expect(matchVoiceTags("gasté 500 en el súper", tags)).toEqual([]);
+  });
+});
+
+describe("parseVoiceExpenses — #085 varios gastos en una frase", () => {
+  // Cuentas de ejemplo: la demo más una tarjeta Visa.
+  const accounts = [
+    { id: "acc-cash", name: "Efectivo" },
+    { id: "acc-brou", name: "Brou Débito" },
+    { id: "acc-visa", name: "Visa Itaú" },
+    { id: "acc-mp", name: "Mercado Pago" },
+  ];
+
+  it("criterio de aceptación: 'café 3.500 y nafta 20 mil con la Visa' → 2 borradores con la Visa", () => {
+    const result = parseVoiceExpenses("café 3.500 y nafta 20 mil con la Visa", accounts);
+    expect(result).toHaveLength(2);
+    expect(result.map((r) => r.amountExpression)).toEqual(["3500", "20000"]);
+    expect(result.map((r) => r.payeeName)).toEqual(["café", "nafta"]);
+    expect(result.map((r) => r.accountId)).toEqual(["acc-visa", "acc-visa"]);
+  });
+
+  it("ES — la frase de la tarjeta, con verbo y preposiciones", () => {
+    const result = parseVoiceExpenses("gasté 3.500 en un café y 20 mil de nafta con la Visa", accounts);
+    expect(result.map((r) => [r.amountExpression, r.payeeName, r.accountId])).toEqual([
+      ["3500", "café", "acc-visa"],
+      ["20000", "nafta", "acc-visa"],
+    ]);
+  });
+
+  it("ES — cada tramo con su cuenta; coma, 'después' y 'también' también separan", () => {
+    const result = parseVoiceExpenses("pagué 1200 en el súper con Brou, después 450 de taxi con la Visa y también 300 en el kiosco", accounts);
+    expect(result.map((r) => [r.amountExpression, r.payeeName, r.accountId])).toEqual([
+      ["1200", "súper", "acc-brou"],
+      ["450", "taxi", "acc-visa"],
+      ["300", "kiosco", null],
+    ]);
+  });
+
+  it("EN — 'and'/'then', 'with my Visa', thousands with comma and 'k'", () => {
+    const result = parseVoiceExpenses("spent 3,500 on coffee and 20k on gas with my visa", accounts);
+    expect(result.map((r) => [r.amountExpression, r.payeeName, r.accountId])).toEqual([
+      ["3500", "coffee", "acc-visa"],
+      ["20000", "gas", "acc-visa"],
+    ]);
+    expect(parseVoiceExpenses("paid 12 for lunch then 40 for a taxi", accounts).map((r) => r.payeeName)).toEqual(["lunch", "taxi"]);
+  });
+
+  it("PT — 'e'/'depois', 'com o Visa', 'mil'", () => {
+    const result = parseVoiceExpenses("gastei 50 reais no mercado e 20 mil de gasolina com o visa", accounts);
+    expect(result.map((r) => [r.amountExpression, r.payeeName, r.accountId])).toEqual([
+      ["50", "mercado", "acc-visa"],
+      ["20000", "gasolina", "acc-visa"],
+    ]);
+    expect(result[0]!.currencyCode).toBeNull();
+    expect(parseVoiceExpenses("paguei 30 no café depois 15 na padaria", accounts).map((r) => r.amountExpression)).toEqual(["30", "15"]);
+  });
+
+  it("con dos cuentas distintas nombradas, el tramo sin cuenta no hereda ninguna", () => {
+    const result = parseVoiceExpenses("100 de pan con Mercado Pago, 200 de carne con Brou y 50 de leche", accounts);
+    expect(result.map((r) => r.accountId)).toEqual(["acc-mp", "acc-brou", null]);
+  });
+
+  it("un solo gasto devuelve [] — la captura sigue como hoy con parseVoiceCapture", () => {
+    expect(parseVoiceExpenses("gasté 1200 en el súper", accounts)).toEqual([]);
+    // Un tramo sin monto se pega al anterior: sigue siendo un gasto.
+    expect(parseVoiceExpenses("pagué 450 de nafta y peaje", accounts)).toEqual([]);
+    // "3,5" es un decimal, no dos gastos.
+    expect(parseVoiceExpenses("gasté 3,5 dólares en un café", accounts)).toEqual([]);
+    expect(parseVoiceExpenses("", accounts)).toEqual([]);
+  });
+
+  it("un ingreso o una transferencia dictados no se parten", () => {
+    expect(parseVoiceExpenses("cobré 500 de un cliente y 300 de otro", accounts)).toEqual([]);
+    expect(parseVoiceExpenses("transferí 100 a ahorros y 200 a la Visa", accounts)).toEqual([]);
+  });
+
+  it("moneda por tramo: 'dólares' solo en el gasto que la nombra", () => {
+    const result = parseVoiceExpenses("gasté 20 dólares en un libro y 500 pesos en el kiosco", accounts, "UYU");
+    expect(result.map((r) => r.currencyCode)).toEqual(["USD", "UYU"]);
+    expect(result.map((r) => r.payeeName)).toEqual(["libro", "kiosco"]);
   });
 });

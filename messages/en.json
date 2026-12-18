@@ -439,7 +439,20 @@
    },
    "useThis": "Use this",
    "startListening": "Start listening",
-   "stopListening": "Tap to stop"
+   "stopListening": "Tap to stop",
+   "multi": {
+    "listLabel": "{count} expenses to review",
+    "editAmount": "Edit the amount of expense {n}",
+    "noAmount": "No amount",
+    "payeeLabel": "Merchant",
+    "chooseCategory": "Choose category",
+    "chooseAccount": "Choose account",
+    "accountLabel": "Account",
+    "completeHint": "Fill in the amount and category of each expense to save.",
+    "insufficientFunds": "{accounts} doesn't have enough balance for all of them: change the account of one expense.",
+    "save": "Save {count}",
+    "saved": "{count} expenses saved"
+   }
   },
   "currencySheetTitle": "Which currency?",
   "currencySameAsAccount": "account currency",
