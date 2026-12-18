@@ -1,13 +1,11 @@
 import type { MetadataRoute } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { env } from "@/env";
-import { ENV_DEV_HEX, isTestEnv } from "@/lib/env/perze-env";
+import { ENV_DEV_HEX, isTestEnv, TEST_MANIFEST_ICONS, TEST_SHORTCUT_ICONS } from "@/lib/env/perze-env";
 
 /** #096 — en TEST la PWA instalada se distingue de la de producción: nombre, color e ícono. */
 const TEST_ENV = isTestEnv(env.NEXT_PUBLIC_PERZE_ENV);
-const TEST_ICONS: MetadataRoute.Manifest["icons"] = [
-  { src: "/icons/icon-test.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-];
+const TEST_ICONS: MetadataRoute.Manifest["icons"] = [...TEST_MANIFEST_ICONS];
 
 /**
  * Reemplaza `public/manifest.webmanifest` (borrado) para traducir
@@ -26,7 +24,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#0a0a0b",
+    // El splash de Android pinta este color detrás del ícono: en TEST, el amarillo de la cinta.
+    background_color: TEST_ENV ? ENV_DEV_HEX : "#0a0a0b",
     theme_color: TEST_ENV ? ENV_DEV_HEX : "#0a0a0b",
     icons: TEST_ENV ? TEST_ICONS : [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
@@ -41,10 +40,12 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
         short_name: t("app.shortcutAddExpenseShort"),
         url: "/add",
         description: t("app.shortcutAddExpenseDescription"),
-        icons: [
-          { src: "/icons/shortcut-gasto-96.png", sizes: "96x96", type: "image/png" },
-          { src: "/icons/shortcut-gasto-192.png", sizes: "192x192", type: "image/png" },
-        ],
+        icons: TEST_ENV
+          ? [...TEST_SHORTCUT_ICONS]
+          : [
+              { src: "/icons/shortcut-gasto-96.png", sizes: "96x96", type: "image/png" },
+              { src: "/icons/shortcut-gasto-192.png", sizes: "192x192", type: "image/png" },
+            ],
       },
     ],
     categories: ["finance", "productivity"],
