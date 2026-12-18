@@ -28,6 +28,11 @@ function bearerToken(request: Request): string | null {
   return match?.[1] ?? null;
 }
 
+function jsonNumberAmount(amount: number): string | null {
+  const text = String(amount);
+  return amount > 0 && /^[0-9]+(\.[0-9]+)?$/.test(text) ? text : null;
+}
+
 export async function POST(request: Request) {
   const token = bearerToken(request);
   if (!token) return jsonError("UNAUTHENTICATED", 401);
@@ -42,7 +47,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return jsonError("PARAMS_INVALIDOS", 400);
 
   const { merchant, amount, card, date } = parsed.data;
-  const normalized = normalizeWalletAmount(String(amount));
+  // A JSON number already has unambiguous decimal semantics: it never goes
+  // through the thousands-separator heuristic meant for Wallet's text.
+  const normalized = typeof amount === "number" ? jsonNumberAmount(amount) : normalizeWalletAmount(amount);
   if (!normalized) return jsonError("INVALID_AMOUNT", 422);
 
   const supabase = await createClient();

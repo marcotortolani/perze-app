@@ -54,6 +54,19 @@ describe("POST /api/capture/wallet", () => {
     }
   });
 
+  it("un amount numérico conserva su decimal: 1.234 llega como 1.234, no 1234", async () => {
+    const { res } = await call(req({ merchant: "Kiosco", amount: 1.234 }));
+    expect(res.status).toBe(201);
+    expect(rpc).toHaveBeenCalledWith("capture_wallet_expense", expect.objectContaining({ p_amount: "1.234" }));
+  });
+
+  it.each([0, -5, 1e-7, 1e21])("422 INVALID_AMOUNT para el número %j sin llamar a la RPC", async (amount) => {
+    const { res, json } = await call(req({ merchant: "Kiosco", amount }));
+    expect(res.status).toBe(422);
+    expect(json).toEqual({ error: "INVALID_AMOUNT" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it.each([{}, { authorization: "Basic abc" }, { authorization: "Bearer" }, { authorization: "Bearer a b" }])("401 sin Bearer válido %j", async (headers) => {
     const { res, json } = await call(req({ merchant: "x", amount: "1" }, headers));
     expect(res.status).toBe(401);
