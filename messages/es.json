@@ -1212,6 +1212,81 @@
   "discardBusy": "Se está sincronizando ahora — esperá un momento y probá de nuevo.",
   "orphan": "Ya no existe en el servidor: solo se puede descartar."
  },
+ "walletShortcutPage": {
+  "title": "Atajo de Apple Pay",
+  "intro": "Pagá con Apple Pay o Wallet en tu iPhone y el gasto entra solo en Por revisar, con la cuenta de esa tarjeta.",
+  "demoNotice": "Esto necesita una cuenta real: en el modo demo no se puede generar un token ni guardar tarjetas. Creá tu cuenta para usarlo.",
+  "errorGeneric": "No pudimos completar la acción. Probá de nuevo.",
+  "copyFailed": "No pudimos copiar. Seleccioná el texto y copialo a mano.",
+  "tokenSection": "Token personal",
+  "tokenNone": "Todavía no generaste un token.",
+  "tokenActiveSince": "Token activo desde el {date}",
+  "tokenLastUsed": "Último uso: {date}",
+  "tokenNeverUsed": "Todavía no se usó",
+  "noAccounts": "Necesitás al menos una cuenta para generar el token.",
+  "defaultAccount": "Cuenta por defecto",
+  "pickAccount": "Elegí una cuenta",
+  "generate": "Generar token",
+  "regenerate": "Generar token nuevo",
+  "regenerateHint": "El token anterior deja de funcionar apenas generás uno nuevo.",
+  "revoke": "Revocar token",
+  "tokenRevoked": "Token revocado",
+  "tokenLabel": "Tu token",
+  "tokenOnceWarning": "Copialo ahora: por seguridad no lo vas a poder ver de nuevo. Si lo perdés, generá uno nuevo.",
+  "copyToken": "Copiar token",
+  "tokenCopied": "Token copiado",
+  "endpointSection": "Dirección del atajo",
+  "endpointLabel": "URL",
+  "copyEndpoint": "Copiar URL",
+  "endpointCopied": "URL copiada",
+  "cardsSection": "Tarjetas de Wallet",
+  "cardsHint": "Cada tarjeta de Wallet va a una cuenta. Si una tarjeta no está acá, el gasto entra en la cuenta por defecto.",
+  "cardsEmpty": "Todavía no agregaste tarjetas.",
+  "addCard": "Agregar tarjeta",
+  "cardName": "Nombre de la tarjeta en Wallet",
+  "cardNameHint": "Tal cual aparece en Wallet, por ejemplo: Visa terminada en 1234",
+  "cardAccount": "Cuenta",
+  "cardAddError": "No pudimos agregar la tarjeta. Si ya la agregaste, quitala primero.",
+  "cardRemoved": "Tarjeta \"{name}\" quitada",
+  "remove": "Quitar",
+  "removeCard": "Quitar la tarjeta {name}",
+  "guideSection": "Cómo configurarlo en el iPhone",
+  "downloadShortcut": "Descargar atajo",
+  "guide": {
+   "step1": {
+    "title": "Creá una automatización",
+    "body": "Abrí Atajos, andá a la pestaña Automatización y tocá Nueva automatización.",
+    "figureAlt": "Esquema de la pantalla Automatización de Atajos, con el botón para crear una nueva"
+   },
+   "step2": {
+    "title": "Elegí Wallet (Transacción)",
+    "body": "Marcá las tarjetas que querés capturar y elegí Ejecutar inmediatamente, así no te pide confirmar cada vez.",
+    "figureAlt": "Esquema de la pantalla de Wallet con dos tarjetas marcadas y la opción Ejecutar inmediatamente"
+   },
+   "step3": {
+    "title": "Agregá una acción",
+    "body": "Tocá Nuevo atajo en blanco y buscá la acción Obtener contenido de URL."
+   },
+   "step4": {
+    "title": "Configurá la URL",
+    "body": "Completá estos datos en la acción y desplegá Mostrar más.",
+    "figureAlt": "Esquema de la acción Obtener contenido de URL con la URL, el método y los encabezados"
+   },
+   "step5": {
+    "title": "Cargá el cuerpo de la solicitud",
+    "body": "En Cuerpo de la solicitud elegí JSON y agregá estos tres campos de texto, usando las variables de la entrada del atajo.",
+    "figureAlt": "Esquema del cuerpo JSON con tres campos"
+   },
+   "urlLabel": "URL",
+   "methodLabel": "Método",
+   "headerLabel": "Encabezado",
+   "fieldMerchant": "Entrada del atajo › Comercio",
+   "fieldAmount": "Entrada del atajo › Importe",
+   "fieldCard": "Entrada del atajo › Tarjeta (nombre)"
+  },
+  "noteAnyCountry": "Funciona en cualquier país y también en instancias propias (self-hosted): la URL es la de esta instancia.",
+  "noteAndroid": "Android y Google Pay no están soportados: una app web no puede leer las notificaciones de otras apps."
+ },
  "notificationsPage": {
   "title": "Notificaciones",
   "enablePush": "Recibir notificaciones",
@@ -1243,6 +1318,10 @@
    "settleUpReminders": {
     "label": "Recordatorio de saldo",
     "description": "Una vez por período, si te deben o le debés a alguien del hogar"
+   },
+   "draftReceived": {
+    "label": "Entró un gasto",
+    "description": "Cuando el atajo de Wallet carga un gasto en Por revisar"
    }
   },
   "emailSection": "Por mail",

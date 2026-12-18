@@ -107,7 +107,7 @@ export const SEGMENT_MESSAGES = {
     "positionsTablePage", "profilePage", "rebalancePage",
     "recurringCalendarPage", "recurringPage", "search", "securityPage",
     "settingsPage", "settlePage", "syncDiagnosticsPage", "tagsPayeesPage",
-    "transactions", "trendsPage", "weeklySummaryPage", "wrappedPage",
+    "transactions", "trendsPage", "walletShortcutPage", "weeklySummaryPage", "wrappedPage",
   ],
 } as const satisfies Record<string, readonly string[]>;
 
