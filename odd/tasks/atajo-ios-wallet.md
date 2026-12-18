@@ -19,7 +19,7 @@ Rama: `ticket-89-feat-perze-atajo-de-ios-gastos-de-apple`. Plan aprobado por Mar
 - T1 S1-S4, S8 — migración + pgTAP + `send-push` + MIGRACIONES.md (worker) — commit: 27c6aa4; pgTAP sin correr (sin link a TEST)
 - T2 S5 — endpoint + normalizador de monto + tests (worker) — commit: 675681f
 - T3 S4 (toggle), S6 — página, repo, i18n, fila en Más (worker) — commit: d593663 (v0.61.0)
-- T4 S8 — checks, verificación, revisión, PR — pendiente
+- T4 S8 — checks, verificación, revisión, PR — fixes aa93871 y 9f2d88b; merge de main bf150e8 (v0.62.0); lint 0 errores, tsc OK, 2787 tests, build OK; capturas demo en /tmp/perze-089-shots
 
 ## Log
 
@@ -31,3 +31,5 @@ Rama: `ticket-89-feat-perze-atajo-de-ios-gastos-de-apple`. Plan aprobado por Mar
 - L6 Verificación independiente (gentle-ai-verify): S2, S4, S7 pass; S1/S3/S5/S6/S8 fail: viewer podía crear token y capturar; FKs bloqueaban la purga; sin chequeo de visibilidad de cuenta; normalizador aceptaba montos inválidos (`−12,50`, `1e3`); fixture pgTAP con un solo owner; revocar sin cuentas; overflow bigint. Corregido por worker (S3 y S5 actualizados: `28000` viewer, `P0002`/409 `NO_ACCOUNT`). Capturas reales de iPhone pendientes (las hace Marco al probar); la guía usa ilustraciones SVG.
 - L7 Tamaño: ~2000 líneas en una rama; se entrega en un PR (pedido de la tarjeta: un PR por tarjeta).
 - L8 Fixes de verify en aa93871: lint 0 errores, tsc OK, 2744 tests verdes, build OK (antes de los fixes). Revisión nativa (RDD) sobre `d036497..aa93871` (lentes risk+reliability, escalada ítem 2): pide consentimiento humano (`consentBinding` 643a2c24-c9d6-4bf4-8bde-9050f7da8d9f, lineage no creado). Contra `origin/main` excede el presupuesto de contexto porque main avanzó (la rama no incluye 6cba84d). Pendiente: respuesta de Marco, capturas 375×812/1440×900, push y PR.
+- L9 Marco (verbatim): "Si, siempre la revision nativa de Gentle AI". Revisión nativa `review-602092851e67fbcd` (d036497..1430f7f): pidió corregir R1-001/R3-001 (un `amount` numérico JSON pasaba por la heurística de separadores: 1.234 → 1234); corregido en 9f2d88b; aprobada y acknowledged. Advertencias no bloqueantes para trabajo futuro: R1-002 (mapeo de cuenta privada visible a todo el hogar), R3-003 (lista de tarjetas con error deja la página cargando), R3-004 (token recién generado no se resetea al cambiar de hogar), R3-005 (montos con espacio fino como separador de miles), R3-006 (push sin test de envío).
+- L10 main avanzó a 0.61.0 (login con Google): merge sin reescribir historia, esta feature pasa a 0.62.0.
