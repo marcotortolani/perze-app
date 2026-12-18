@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
-  <rect width="48" height="48" rx="10" fill="#fab219"/>
-  <path fill="#0b0b0b" d="M12 12H36V18L21 30H36V36H12V30L27 18H12Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- #096 — ícono del modo TEST: cinta de peligro (franjas diagonales amarillo/negro) a sangre,
+       con una placa amarilla al centro y la Z de PERZE en negro. La placa y la Z caben dentro del
+       círculo de zona segura de los íconos maskable (radio 40 % = 205 px). Fuente única de los PNG:
+       `node scripts/generate-test-icons.mjs`. -->
+  <defs>
+    <pattern id="tape" width="96" height="96" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="96" height="96" fill="#fab219"/>
+      <rect width="48" height="96" fill="#0b0b0b"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="url(#tape)"/>
+  <rect x="112" y="112" width="288" height="288" rx="48" fill="#fab219" stroke="#0b0b0b" stroke-width="16"/>
+  <path fill="#0b0b0b" transform="translate(88 88) scale(7)" d="M12 12H36V18L21 30H36V36H12V30L27 18H12Z"/>
 </svg>
