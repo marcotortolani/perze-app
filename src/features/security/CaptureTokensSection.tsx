@@ -96,10 +96,11 @@ export function CaptureTokensSection() {
         </div>
       </div>
 
+      {/* El cuerpo se alinea con el texto del encabezado: ícono 20 + gap 16. */}
       {demo ? (
-        <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>{t("demoUnavailable")}</p>
+        <p style={{ margin: 0, paddingLeft: 36, fontSize: 13, color: "var(--text-secondary)" }}>{t("demoUnavailable")}</p>
       ) : (
-        <>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingLeft: 36 }}>
           {created ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <Input label={t("newTokenLabel")} value={created} readOnly hint={t("newTokenHint")} spellCheck={false} />
@@ -151,7 +152,7 @@ export function CaptureTokensSection() {
           ) : tokens.isSuccess ? (
             <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>{t("empty")}</p>
           ) : null}
-        </>
+        </div>
       )}
     </section>
   );
