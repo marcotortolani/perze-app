@@ -249,6 +249,9 @@ dejá el de producción solo para la app publicada:
 - Con `NEXT_PUBLIC_PERZE_ENV=dev` la app muestra una franja ámbar "TEST · datos de prueba", el prefijo
   `TEST ·` en el título y su propio ícono y manifest, para no confundirla nunca con producción.
 - `pnpm db:test` corre los tests pgTAP de `supabase/tests/database/` contra TEST.
+- Con `SUPABASE_TEST_PROJECT_REF` en `.env.local`, una copia nueva del repo (un worktree, una corrida
+  automatizada) que todavía no está enlazada se enlaza sola a TEST la primera vez que corre un `pnpm db:*`.
+  Si ese ref es el de producción, se niega.
 - `pnpm db:seed` carga usuarios y datos ficticios (`supabase/seed/test-data.sql`). La contraseña de esos
   usuarios sale de `PERZE_TEST_PASSWORD` en `.env.local`. Solo con `pnpm dev` contra TEST, `/onboarding`
   muestra un login con contraseña para entrar con ellos. Un build nunca lo incluye.
