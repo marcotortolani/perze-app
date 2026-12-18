@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.60.3] — 2026-12-18
+## [0.60.4] — 2026-12-18
 
 ### Modo TEST: look de cinta de peligro amarillo/negro (#096)
 
