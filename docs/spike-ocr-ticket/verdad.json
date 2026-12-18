@@ -1,0 +1,144 @@
+[
+ {
+  "id": "t01",
+  "kind": "ticket",
+  "desc": "Supermercado UY, limpio (escaneo)",
+  "rows": [
+   {
+    "amount": "1234.50",
+    "currency": "UYU",
+    "merchant": "SUPERMERCADO LA ESQUINA",
+    "date": "2026-12-03"
+   }
+  ]
+ },
+ {
+  "id": "t02",
+  "kind": "ticket",
+  "desc": "Farmacia UY, foto con giro 4°, desenfoque y luz despareja",
+  "rows": [
+   {
+    "amount": "1132.00",
+    "currency": "UYU",
+    "merchant": "FARMACIA DEL PUERTO",
+    "date": "2026-11-07"
+   }
+  ]
+ },
+ {
+  "id": "t03",
+  "kind": "ticket",
+  "desc": "Kiosco AR, factura B con CUIT y miles",
+  "rows": [
+   {
+    "amount": "12500.00",
+    "currency": "ARS",
+    "merchant": "KIOSCO EL TREBOL",
+    "date": "2026-11-15"
+   }
+  ]
+ },
+ {
+  "id": "t04",
+  "kind": "ticket",
+  "desc": "Restaurante UY con subtotal y propina, año de 2 dígitos",
+  "rows": [
+   {
+    "amount": "2508.00",
+    "currency": "UYU",
+    "merchant": "PARRILLA DON TITO",
+    "date": "2026-11-22"
+   }
+  ]
+ },
+ {
+  "id": "t05",
+  "kind": "ticket",
+  "desc": "Estación de servicio, térmico gastado (bajo contraste) y foto mala",
+  "rows": [
+   {
+    "amount": "2596.75",
+    "currency": "UYU",
+    "merchant": "ESTACION SERVICIO RUTA 5",
+    "date": "2026-10-28"
+   }
+  ]
+ },
+ {
+  "id": "t06",
+  "kind": "ticket",
+  "desc": "Café en Madrid, EUR, fecha ISO",
+  "rows": [
+   {
+    "amount": "8.40",
+    "currency": "EUR",
+    "merchant": "CAFE LUNA",
+    "date": "2026-10-05"
+   }
+  ]
+ },
+ {
+  "id": "s07",
+  "kind": "captura",
+  "desc": "Captura de app bancaria, modo oscuro, 1 movimiento",
+  "rows": [
+   {
+    "amount": "890.00",
+    "currency": "UYU",
+    "merchant": "Supermercado Disco",
+    "date": "2026-12-01"
+   }
+  ]
+ },
+ {
+  "id": "s08",
+  "kind": "captura",
+  "desc": "Captura de resumen de tarjeta, 3 movimientos, 2 monedas",
+  "rows": [
+   {
+    "amount": "9.99",
+    "currency": "USD",
+    "merchant": "Netflix",
+    "date": "2026-12-02"
+   },
+   {
+    "amount": "312.00",
+    "currency": "UYU",
+    "merchant": "Uber *Trip",
+    "date": "2026-12-03"
+   },
+   {
+    "amount": "2145.60",
+    "currency": "UYU",
+    "merchant": "Tienda Inglesa",
+    "date": "2026-12-04"
+   }
+  ]
+ },
+ {
+  "id": "t09",
+  "kind": "ticket",
+  "desc": "Panadería, foto chica (45%) con JPEG muy comprimido (tipo WhatsApp)",
+  "rows": [
+   {
+    "amount": "485.00",
+    "currency": "UYU",
+    "merchant": "PANADERIA LA FLOR",
+    "date": "2026-12-12"
+   }
+  ]
+ },
+ {
+  "id": "t10",
+  "kind": "ticket",
+  "desc": "Ferretería, foto en perspectiva con sombra sobre el total",
+  "rows": [
+   {
+    "amount": "446.50",
+    "currency": "UYU",
+    "merchant": "FERRETERIA CENTRAL",
+    "date": "2026-12-09"
+   }
+  ]
+ }
+]
