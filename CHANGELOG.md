@@ -15,6 +15,7 @@ Solo con `NEXT_PUBLIC_PERZE_ENV=dev`; producción no cambia. Sin cambios de esqu
 - **Ícono**: `public/icons/icon-test.svg` pasa a ser franjas diagonales amarillo/negro a sangre con una placa amarilla y la Z de PERZE (legible a 48 px; placa y Z dentro de la zona segura maskable). `scripts/generate-test-icons.mjs` genera de ahí `icon-test-{192,512}.png`, `icon-test-{192,512}-maskable.png` y `apple-touch-icon-test.png` (180).
 - **Manifest y layout**: en TEST el manifest lista los PNG any + maskable (más el SVG) y `background_color` (splash de Android) amarillo; el layout usa el apple-touch-icon PNG (antes apuntaba al SVG, que iOS no lee).
 - **Detalle al abrir la app**: además de la franja superior, `TestModeBand` dibuja un filo de cinta de 6 px al borde inferior (`pointer-events: none`, `aria-hidden`, sin animación).
+- **Splash y favicon (T2)**: en TEST los 16 `apple-touch-startup-image` de iOS pasan a `public/splash/test/<dispositivo>.png` (fondo amarillo como el splash de Android, cinta arriba y abajo, ícono al centro; una sola variante, sin dark/light); el favicon es `icons/favicon-test.ico` (16/32/48) + el SVG; el shortcut de captura usa íconos de la cinta (`shortcut-test-96.png`). Todo sale de `icon-test.svg` con `scripts/generate-test-icons.mjs`. Producción conserva sus splash, favicon y shortcut.
 - Tests: `manifest.test.ts`, `layout.test.tsx`, `test-mode-band.test.tsx` (TEST vs. producción).
 
 ---

@@ -41,6 +41,15 @@ export const ENV_DEV_HEX = "#fab219";
  */
 export const TEST_ICON_SVG = "/icons/icon-test.svg";
 export const TEST_APPLE_TOUCH_ICON = "/icons/apple-touch-icon-test.png";
+/** Favicon del navegador en TEST (ICO 16/32/48 de la cinta) + el SVG para pestañas que lo prefieren. */
+export const TEST_FAVICON_ICO = "/icons/favicon-test.ico";
+/** Splash de iOS en TEST: `public/splash/test/<dispositivo>.png`, una sola variante (la cinta no cambia con dark/light). */
+export const TEST_SPLASH_DIR = "/splash/test";
+/** Íconos del shortcut de captura en TEST (96 propio; 192 reutiliza el ícono any). */
+export const TEST_SHORTCUT_ICONS = [
+  { src: "/icons/shortcut-test-96.png", sizes: "96x96", type: "image/png" },
+  { src: "/icons/icon-test-192.png", sizes: "192x192", type: "image/png" },
+] as const;
 export const TEST_MANIFEST_ICONS = [
   { src: "/icons/icon-test-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
   { src: "/icons/icon-test-192-maskable.png", sizes: "192x192", type: "image/png", purpose: "maskable" },

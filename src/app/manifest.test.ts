@@ -47,4 +47,11 @@ describe("manifest — modo TEST (#096, cinta de peligro)", () => {
       ]);
     }
   });
+
+  it("en TEST: el shortcut de captura usa íconos de la cinta; fuera de TEST conserva los de marca", async () => {
+    const test = await loadManifest("dev");
+    expect(test.shortcuts?.[0]?.icons?.map((i) => i.src)).toEqual(["/icons/shortcut-test-96.png", "/icons/icon-test-192.png"]);
+    const prod = await loadManifest(undefined);
+    expect(prod.shortcuts?.[0]?.icons?.map((i) => i.src)).toEqual(["/icons/shortcut-gasto-96.png", "/icons/shortcut-gasto-192.png"]);
+  });
 });
