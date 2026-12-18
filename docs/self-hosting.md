@@ -139,7 +139,8 @@ cp .env.example .env.local
 Completá `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`)
 desde **Settings → API Keys** en el dashboard de tu proyecto. Si todavía usás la anon key legacy,
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` se acepta como fallback (deprecada). Las demás son opcionales —
-ver los comentarios de `.env.example`.
+ver los comentarios de `.env.example`. Para el login con Google con dominio propio, `GOOGLE_CLIENT_ID` y
+`GOOGLE_CLIENT_SECRET` (solo servidor; ver § 4).
 
 ### Migrar un deploy existente a las keys nuevas
 
@@ -248,6 +249,9 @@ dejá el de producción solo para la app publicada:
 - Con `NEXT_PUBLIC_PERZE_ENV=dev` la app muestra una franja ámbar "TEST · datos de prueba", el prefijo
   `TEST ·` en el título y su propio ícono y manifest, para no confundirla nunca con producción.
 - `pnpm db:test` corre los tests pgTAP de `supabase/tests/database/` contra TEST.
+- Con `SUPABASE_TEST_PROJECT_REF` en `.env.local`, una copia nueva del repo (un worktree, una corrida
+  automatizada) que todavía no está enlazada se enlaza sola a TEST la primera vez que corre un `pnpm db:*`.
+  Si ese ref es el de producción, se niega.
 - `pnpm db:seed` carga usuarios y datos ficticios (`supabase/seed/test-data.sql`). La contraseña de esos
   usuarios sale de `PERZE_TEST_PASSWORD` en `.env.local`. Solo con `pnpm dev` contra TEST, `/onboarding`
   muestra un login con contraseña para entrar con ellos. Un build nunca lo incluye.
@@ -263,7 +267,18 @@ Si usás dos proyectos de Supabase, separá los entornos de Vercel:
 
 - **Production:** URL y publishable key de producción, sin `NEXT_PUBLIC_PERZE_ENV`.
 - **Preview:** URL y publishable key de TEST, más `NEXT_PUBLIC_PERZE_ENV=dev`. Así cada preview
-  de una rama muestra la franja TEST y nunca escribe en la base real.
+  de una rama muestra la franja TEST y nunca escribe en la base real. Dejá también acá
+  `RESEND_API_KEY` y `EMAIL_FROM`: el ingreso por código de email los necesita.
+
+### Login con Google con tu propio dominio
+
+Con `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (secretos de servidor, un cliente OAuth de Google por
+entorno), Google muestra tu dominio en vez de `<ref>.supabase.co`. Sin ellas, el login cae al flujo
+de Supabase, que sigue funcionando. TEST puede tener un dominio fijo (por ejemplo
+`test.perze.tortolani.cc`, asignado a la rama `test` en Vercel) con su propio cliente de Google y
+`NEXT_PUBLIC_SITE_URL` apuntando a ese dominio; los previews de cada PR (`*.vercel.app`) no llevan
+las dos variables. El checklist por entorno (Google Cloud, Supabase, Vercel, DNS) está en
+[`docs/mejora-auth-oauth-y-email.md`](mejora-auth-oauth-y-email.md) § 2.1.
 
 ## 5. Datos de ejemplo
 

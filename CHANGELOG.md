@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.61.0] — 2026-12-18
+## [0.62.0] — 2026-12-18
 
 ### Atajo de iOS: gastos de Apple Pay automáticos (#089)
 
@@ -19,6 +19,42 @@ Toca esquema, RLS y auth: migración `20261212090000_wallet_capture` (sin aplica
 - Test pgTAP `42_wallet_capture.sql` (sin correr: requiere el link a TEST).
 
 ---
+
+## [0.61.0] — 2026-12-18
+
+### Login con Google con dominio propio
+
+Sin cambios de esquema ni dependencias. Toca auth: revisar el flujo antes de mergear.
+
+- **`/auth/google/start` y `/auth/google/callback`**: code flow propio contra Google, así la pantalla de Google y el callback muestran `perze.tortolani.cc` (o `test.perze.tortolani.cc`) en vez de `<ref>.supabase.co`, sin el add-on pago de Supabase. `state` + nonce (SHA-256 hacia Google, crudo hacia Supabase) + `next` viajan en una cookie httpOnly de 10 min acotada a `/auth/google`; el callback compara `state` en tiempo constante, canjea el `code` por un `id_token` y abre la sesión con `signInWithIdToken`. Cualquier fallo vuelve a `/onboarding?error=link_invalido`; `next` pasa por `safeNextPath`.
+- **Fallback**: sin `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (previews `*.vercel.app`, self-host sin configurar) el botón sigue usando `signInWithOAuth` de Supabase. Las dos variables son opcionales y solo de servidor (`src/env.ts`).
+- **`proxy.ts`**: el reenvío de `?code=` a `/auth/callback` (B12) ahora excluye `/auth/google/*`, donde el `code` es el de Google (`shouldForwardToAuthCallback`).
+- **`supabase/config.toml`**: `[auth.external.google]` con variables de entorno y `skip_nonce_check = false`; `https://test.perze.tortolani.cc/**` en `additional_redirect_urls`.
+- Docs: checklist por entorno (Google Cloud, Supabase, Vercel, DNS) en `docs/mejora-auth-oauth-y-email.md` § 2.1 y `docs/self-hosting.md`.
+- Tests: `google-oauth.test.ts`, `callback/route.test.ts`, `start/route.test.ts`, `has-auth-callback-params.test.ts`.
+
+---
+
+## [0.60.4] — 2026-12-18
+
+### Modo TEST: look de cinta de peligro amarillo/negro (#096)
+
+Solo con `NEXT_PUBLIC_PERZE_ENV=dev`; producción no cambia. Sin cambios de esquema, RLS, auth ni dependencias (usa `sharp`, que ya estaba).
+
+- **Ícono**: `public/icons/icon-test.svg` pasa a ser franjas diagonales amarillo/negro a sangre con una placa amarilla y la Z de PERZE (legible a 48 px; placa y Z dentro de la zona segura maskable). `scripts/generate-test-icons.mjs` genera de ahí `icon-test-{192,512}.png`, `icon-test-{192,512}-maskable.png` y `apple-touch-icon-test.png` (180).
+- **Manifest y layout**: en TEST el manifest lista los PNG any + maskable (más el SVG) y `background_color` (splash de Android) amarillo; el layout usa el apple-touch-icon PNG (antes apuntaba al SVG, que iOS no lee).
+- **Detalle al abrir la app**: además de la franja superior, `TestModeBand` dibuja un filo de cinta de 6 px al borde inferior (`pointer-events: none`, `aria-hidden`, sin animación).
+- **Splash y favicon (T2)**: en TEST los 16 `apple-touch-startup-image` de iOS pasan a `public/splash/test/<dispositivo>.png` (fondo amarillo como el splash de Android, cinta arriba y abajo, ícono al centro; una sola variante, sin dark/light); el favicon es `icons/favicon-test.ico` (16/32/48) + el SVG; el shortcut de captura usa íconos de la cinta (`shortcut-test-96.png`). Todo sale de `icon-test.svg` con `scripts/generate-test-icons.mjs`. Producción conserva sus splash, favicon y shortcut.
+- Tests: `manifest.test.ts`, `layout.test.tsx`, `test-mode-band.test.tsx` (TEST vs. producción).
+
+---
+
+## [0.60.3] — 2026-12-18
+
+### `pnpm db:*` en copias nuevas del repo
+
+- Con `SUPABASE_TEST_PROJECT_REF` en `.env.local`, una copia sin `supabase/.temp` (worktree, corrida de la factory) se enlaza sola a TEST antes de correr; si ese ref es el de producción, se niega.
+- `pnpm db:test <n>` con un número que no corresponde a ningún archivo lo dice claro, en vez de "error al ejecutar" con `<n>*`.
 
 ## [0.60.2] — 2026-12-18
 

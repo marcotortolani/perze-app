@@ -19,7 +19,32 @@ const TEST_ENV = isTestEnv(env.NEXT_PUBLIC_PERZE_ENV);
  */
 export function TestModeBand() {
   if (!TEST_ENV) return null;
-  return <TestModeBandInner />;
+  return (
+    <>
+      <TestModeBandInner />
+      <TestModeEdge />
+    </>
+  );
+}
+
+/**
+ * Segundo detalle de la cinta: un filo de 6 px pegado al borde inferior del viewport (sobre el
+ * indicador de inicio / debajo de la TabBar). Decorativo: `pointer-events: none` y `aria-hidden`,
+ * así no tapa ni captura toques; no usa animación (nada que reducir).
+ */
+export function TestModeEdge() {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="test-mode-edge"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[100]"
+      style={{
+        height: 6,
+        background:
+          "repeating-linear-gradient(135deg, var(--env-dev) 0 14px, var(--env-dev-ink) 14px 28px)",
+      }}
+    />
+  );
 }
 
 function TestModeBandInner() {

@@ -40,7 +40,7 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
-## 0.61.0 — 18 de diciembre de 2026
+## 0.62.0 — 18 de diciembre de 2026
 
 - En iPhone, tus pagos con Apple Pay pueden entrar solos a "Por revisar": configurá el atajo desde Más → Atajo de Apple Pay, elegí qué cuenta usa cada tarjeta y te llega un aviso cuando entra un gasto.
 

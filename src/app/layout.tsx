@@ -9,7 +9,7 @@ import { getLangInitScript, getThemeInitScript } from "@/lib/theme/init-script";
 import { getBackdropInitScript } from "@/lib/backdrop/init-script";
 import { APP_VERSION } from "@/lib/version";
 import { env } from "@/env";
-import { ENV_DEV_HEX, isTestEnv, TEST_TITLE_PREFIX } from "@/lib/env/perze-env";
+import { ENV_DEV_HEX, isTestEnv, TEST_APPLE_TOUCH_ICON, TEST_FAVICON_ICO, TEST_ICON_SVG, TEST_SPLASH_DIR, TEST_TITLE_PREFIX } from "@/lib/env/perze-env";
 import { TestModeBand } from "@/components/test-mode-band";
 import { LOCALE_COOKIE } from "@/i18n/request";
 import { routing } from "@/i18n/routing";
@@ -41,18 +41,21 @@ const SPLASH_DEVICES: Array<{ name: string; width: number; height: number; ratio
   { name: "ipad-pro-12-9", width: 1024, height: 1366, ratio: 2 },
 ];
 
-function splashMediaQuery(device: (typeof SPLASH_DEVICES)[number], scheme: "light" | "dark"): string {
-  return `(prefers-color-scheme: ${scheme}) and (device-width: ${device.width}px) and (device-height: ${device.height}px) and (-webkit-device-pixel-ratio: ${device.ratio}) and (orientation: portrait)`;
+function splashMediaQuery(device: (typeof SPLASH_DEVICES)[number], scheme?: "light" | "dark"): string {
+  return `${scheme ? `(prefers-color-scheme: ${scheme}) and ` : ""}(device-width: ${device.width}px) and (device-height: ${device.height}px) and (-webkit-device-pixel-ratio: ${device.ratio}) and (orientation: portrait)`;
 }
 
 /** #096 — modo TEST: título, ícono y `theme-color` propios (ver `lib/env/perze-env.ts`). */
 const TEST_ENV = isTestEnv(env.NEXT_PUBLIC_PERZE_ENV);
 const APP_TITLE = TEST_ENV ? `${TEST_TITLE_PREFIX}PERZE` : "PERZE";
 
-const APPLE_STARTUP_IMAGES = SPLASH_DEVICES.flatMap((device) => [
-  { url: `/splash/${device.name}-dark.png`, media: splashMediaQuery(device, "dark") },
-  { url: `/splash/${device.name}-light.png`, media: splashMediaQuery(device, "light") },
-]);
+// En TEST el splash es la cinta amarillo/negro: una sola imagen por dispositivo, sin variante de esquema.
+const APPLE_STARTUP_IMAGES = TEST_ENV
+  ? SPLASH_DEVICES.map((device) => ({ url: `${TEST_SPLASH_DIR}/${device.name}.png`, media: splashMediaQuery(device) }))
+  : SPLASH_DEVICES.flatMap((device) => [
+      { url: `/splash/${device.name}-dark.png`, media: splashMediaQuery(device, "dark") },
+      { url: `/splash/${device.name}-light.png`, media: splashMediaQuery(device, "light") },
+    ]);
 
 /**
  * Async (no `const metadata` estático) para traducir `description` según
@@ -85,7 +88,13 @@ export async function generateMetadata(): Promise<Metadata> {
       title: APP_TITLE,
       startupImage: APPLE_STARTUP_IMAGES,
     },
-    ...(TEST_ENV ? { icons: { icon: "/icons/icon-test.svg", apple: "/icons/icon-test.svg" } } : {}),
+    ...(TEST_ENV ? { icons: {
+            icon: [
+              { url: TEST_FAVICON_ICO, sizes: "any" },
+              { url: TEST_ICON_SVG, type: "image/svg+xml" },
+            ],
+            apple: TEST_APPLE_TOUCH_ICON,
+          }, } : {}),
   };
 }
 

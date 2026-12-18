@@ -34,6 +34,13 @@ export const env = createEnv({
     // configuró los resúmenes. Opcional por eso mismo — su ausencia apaga
     // la funcionalidad, nunca rompe el build.
     MONTHLY_SUMMARY_SECRET: z.string().min(1).optional(),
+    // Login con Google con dominio propio (`/auth/google/*`): cliente OAuth
+    // de Google Cloud, uno por entorno. Secretos de servidor, nunca
+    // `NEXT_PUBLIC_*`. Opcionales a propósito: sin las dos, el botón cae al
+    // flujo de Supabase (`signInWithOAuth`), que muestra `<ref>.supabase.co`
+    // — es lo que usan los previews `*.vercel.app`.
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   },
   client: {
     // Para `metadataBase` (og:image, apple-touch-icon absolutos) — sin

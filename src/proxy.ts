@@ -5,7 +5,7 @@ import { supabasePublishableKey } from "@/lib/supabase/keys";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { DEMO_COOKIE_NAME, isDemoCookieValue } from "@/lib/demo/demo-cookie";
 import { ACCESS_APPROVAL_COOKIE_NAME, ACCESS_APPROVAL_TTL_SECONDS, isAccessApprovalCookieValidFor } from "@/lib/auth/access-approval-cookie";
-import { hasAuthCallbackParams } from "@/lib/auth/has-auth-callback-params";
+import { shouldForwardToAuthCallback } from "@/lib/auth/has-auth-callback-params";
 
 /**
  * Next.js 16 renombró `middleware.ts` → `proxy.ts` (`CLAUDE.md` § gotchas).
@@ -52,7 +52,7 @@ export async function proxy(request: NextRequest) {
   // pisaría la URL con `url.search = ""` y el código se perdería sin que
   // nadie lo canjeara — la app entera queda inaccesible por mail. Server-side
   // y antes que nada más: reenviar preservando el query completo.
-  if (hasAuthCallbackParams(request.nextUrl.searchParams) && request.nextUrl.pathname !== "/auth/callback") {
+  if (shouldForwardToAuthCallback(request.nextUrl.pathname, request.nextUrl.searchParams)) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
     return NextResponse.redirect(url);
