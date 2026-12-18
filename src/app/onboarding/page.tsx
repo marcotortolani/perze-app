@@ -171,7 +171,15 @@ export default function OnboardingAuthPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleOAuth = async (provider: "google" | "apple") => {
+  // Google arranca en el servidor: con credenciales propias Google muestra
+  // nuestro dominio; sin ellas la ruta cae al `signInWithOAuth` de Supabase.
+  const handleGoogle = () => {
+    // Navegación completa a un route handler que redirige a Google: no es una ruta de la app.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/auth/google/start?next=/onboarding/profile");
+  };
+
+  const handleOAuth = async (provider: "apple") => {
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -240,7 +248,7 @@ export default function OnboardingAuthPage() {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {OAUTH_PROVIDERS.includes("google") ? (
-          <Button variant="secondary" icon="google" onClick={() => handleOAuth("google")}>
+          <Button variant="secondary" icon="google" onClick={handleGoogle}>
             {t("onboarding.auth.continueWithGoogle")}
           </Button>
         ) : null}
