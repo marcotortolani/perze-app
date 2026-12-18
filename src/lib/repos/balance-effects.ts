@@ -1,4 +1,4 @@
-import type { TransactionKind } from "../db/schema";
+import type { TransactionKind, TransactionStatus } from "../db/schema";
 import { isPendingTransfer } from "../fx/missing-rate";
 
 export interface BalanceEffect {
@@ -16,6 +16,8 @@ export interface TransactionForEffects {
   /** Moneda de la cuenta origen / destino: con las dos se detecta el cruce de monedas (#020). */
   currencyCode: string;
   counterCurrencyCode: string | null;
+  /** Un borrador ("Por revisar", #087) no mueve saldo hasta confirmarse. Sin `status`, cuenta como confirmado. */
+  status?: TransactionStatus;
 }
 
 /**
@@ -42,6 +44,8 @@ export function transferCreditAmount(tx: TransactionForEffects): bigint {
  * editar/borrar) dentro de una transacción de Dexie.
  */
 export function computeTransactionEffects(tx: TransactionForEffects): BalanceEffect[] {
+  // Igual que `recompute_account_balance` (20261211090000): un borrador suma 0.
+  if (tx.status === "draft") return [];
   switch (tx.kind) {
     case "expense":
       return [{ accountId: tx.accountId, delta: -tx.amount }];

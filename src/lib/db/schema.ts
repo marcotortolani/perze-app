@@ -233,8 +233,9 @@ export interface PayeeRow {
 /** `investing` — settlement de una compra/venta de instrumento (Bloque I). Excluida de presupuestos y "gasto por categoría", igual que `transfer`/`adjustment`; el signo va en `amount` (negativo compra, positivo venta), no en el `kind`. */
 export type TransactionKind = "expense" | "income" | "transfer" | "adjustment" | "investing";
 export type FxSourceValue = "identity" | "api" | "manual" | "inherited" | "pending";
-export type TransactionStatus = "cleared" | "pending" | "scheduled" | "void";
-export type TransactionSource = "manual" | "voice" | "import" | "recurring" | "rule";
+/** `draft` = "Por revisar" (#087): entró solo (atajo, OCR, MCP) y no cuenta en saldos ni análisis hasta confirmarse. */
+export type TransactionStatus = "cleared" | "pending" | "scheduled" | "void" | "draft";
+export type TransactionSource = "manual" | "voice" | "import" | "recurring" | "rule" | "shortcut" | "ocr" | "mcp";
 
 export interface Attachment {
   path: string;

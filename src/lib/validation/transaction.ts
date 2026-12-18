@@ -3,7 +3,7 @@ import * as z from "zod";
 export const transactionKindSchema = z.enum(["expense", "income", "transfer", "adjustment"]);
 export const visibilitySchema = z.enum(["private", "household"]);
 export const fxSourceSchema = z.enum(["identity", "api", "manual", "inherited", "pending"]);
-export const transactionStatusSchema = z.enum(["cleared", "pending", "scheduled", "void"]);
+export const transactionStatusSchema = z.enum(["cleared", "pending", "scheduled", "void", "draft"]);
 
 export const attachmentSchema = z.object({
   path: z.string(),

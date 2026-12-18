@@ -103,8 +103,10 @@ export const transactionsRepo = {
       rows = await db.transactions.where("householdId").equals(householdId).toArray();
     }
 
+    // Los borradores ("Por revisar", #087) no cuentan hasta confirmarse: todo lo que deriva de
+    // `list()` (saldos, análisis, presupuestos, home) los deja afuera. La bandeja usa `listDrafts`.
     return rows
-      .filter((t) => t.deletedAt === null)
+      .filter((t) => t.deletedAt === null && t.status !== "draft")
       .filter((t) => filters.accountId === undefined || t.accountId === filters.accountId)
       .filter((t) => filters.categoryId === undefined || t.categoryId === filters.categoryId)
       .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
@@ -140,7 +142,26 @@ export const transactionsRepo = {
   /** Movimientos con `fxRate === null` — el estado `needs_fx` (doc 01 § 2.5). */
   async listNeedingFx(householdId: string): Promise<TransactionRow[]> {
     const rows = await getDb().transactions.where("householdId").equals(householdId).toArray();
-    return rows.filter((t) => t.deletedAt === null && t.fxRate === null);
+    return rows.filter((t) => t.deletedAt === null && t.fxRate === null && t.status !== "draft");
+  },
+
+  /** #087 — bandeja "Por revisar": borradores vivos del hogar, el más nuevo primero. */
+  async listDrafts(householdId: string): Promise<TransactionRow[]> {
+    const rows = await getDb().transactions.where("householdId").equals(householdId).toArray();
+    return rows.filter((t) => t.deletedAt === null && t.status === "draft").sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1));
+  },
+
+  /**
+   * #087 — confirmar un borrador ("Confirmar" de la bandeja): pasa a `cleared` y desde ahí mueve el
+   * saldo (`update` aplica el efecto que el borrador no tenía). Solo un borrador vivo: el servidor
+   * rechaza la vuelta atrás (`transactions_draft_guard`), así que acá tampoco se confirma otra cosa.
+   */
+  async confirmDraft(id: string): Promise<TransactionRow> {
+    const existing = await getDb().transactions.get(id);
+    if (!existing || existing.deletedAt !== null || existing.status !== "draft") {
+      throw new Error(`El movimiento ${id} no es un borrador por revisar`);
+    }
+    return transactionsRepo.update(id, { status: "cleared" });
   },
 
   /** G2 — historial de una regla recurrente, ordenado por fecha (incluye soft-deleted, `recurring-history.ts` los filtra). */
