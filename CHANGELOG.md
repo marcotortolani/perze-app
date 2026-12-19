@@ -6,6 +6,33 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.63.0] — 2026-12-19
+
+### Token personal y endpoint de captura (#088)
+
+Toca esquema y auth: migración `20261219090000_capture_draft` (sin aplicar; depende de `20261212090000_wallet_capture` del #089; la aplica Marco). Sin dependencias nuevas. Decisión de Marco: "Adaptar #13 sobre el modelo del #11": el token y su tabla son los del atajo de Wallet, sin segundo gestor de tokens.
+
+- **Esquema**: `capture_tokens` (la del #089) suma `window_started_at` y `window_count` para el rate limit (30 por minuto por token, ventana fija con lock de fila). RPC `capture_draft` (SECURITY DEFINER, `anon`, la única puerta del endpoint): valida el token con su hash, que el dueño siga con escritura en el hogar, el payload y la cuenta (mismo hogar, visible, no `payable`), e inserta un gasto `status = 'draft'`. Sin `account_id`: la cuenta por defecto del token si es de esa moneda; si no, la última usada en esa moneda. Rollback documentado en la migración; test pgTAP `43_capture_draft.sql`.
+- **`POST /api/capture`** (`Authorization: Bearer perze_…`, el mismo token del atajo): `{amount, currency, merchant, date?, account_id?, source?}` → 201 `{id}`; 400 payload malo, 401 sin token / inválido / revocado, 403 cuenta de otro hogar, 422 rechazo de la RPC (moneda distinta de la cuenta, sin cuenta en esa moneda), 429 con `Retry-After`. Sin service role y sin lectura de datos.
+- **Tests pgTAP**: se corrigen dos fixtures de `42_wallet_capture.sql` (#089) que fallaban en TEST: el mapeo a una cuenta privada lo crea su dueña (la policy de INSERT consulta `accounts` con su RLS) y `confdeltype` se castea a `text` (`text || "char"` es ambiguo). La migración del #089 no cambia. Aplicadas en TEST `20261211090000`, `20261212090000` y `20261219090000`; suite pgTAP completa en verde.
+- **UI**: sin cambios; el token se crea y revoca en Más › Atajo de Apple Pay (se saca la sección "Tokens de captura" de Seguridad).
+
+---
+
+## [0.62.0] — 2026-12-18
+
+### Atajo de iOS: gastos de Apple Pay automáticos (#089)
+
+Toca esquema, RLS y auth: migración `20261212090000_wallet_capture` (sin aplicar; la aplica Marco). Plan aprobado en la tarjeta. Sin dependencias nuevas.
+
+- **Esquema**: `capture_tokens` (solo el hash sha256 del token personal, uno activo por perfil y hogar, RPC `create_capture_token`/`revoke_capture_token`), `wallet_card_accounts` (tarjeta de Wallet → cuenta, RLS por miembros activos) y `notification_preferences.draft_received`. Rollback documentado en la migración.
+- **RPC `capture_wallet_expense`** (SECURITY DEFINER, `anon`): valida el token, elige la cuenta por tarjeta o la cuenta por defecto (visible para el dueño del token, no archivada ni borrada; si no hay ninguna, error `P0002`), exige un rol que escribe (un `viewer` no crea ni usa tokens), inserta un borrador `source='shortcut'` y manda el push `draft_received` por `send-push`. Sin secret key en Next.
+- **`POST /api/capture/wallet`** con `Authorization: Bearer`: normaliza el monto como lo entrega Wallet (`$1.234,56`, `US$12.50`, `12,5 €`) sin floats. Rechaza montos mal formados o negativos (422) y responde 409 `NO_ACCOUNT` cuando no hay cuenta disponible.
+- **Más → Atajo de Apple Pay**: generar/revocar token, URL del endpoint, mapeo de tarjetas, guía paso a paso ES/EN/PT y botón de atajo descargable cuando haya link de iCloud. Toggle "Entró un gasto" en Notificaciones.
+- Test pgTAP `42_wallet_capture.sql` (sin correr: requiere el link a TEST).
+
+---
+
 ## [0.61.0] — 2026-12-18
 
 ### Login con Google con dominio propio

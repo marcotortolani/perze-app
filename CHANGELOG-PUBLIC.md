@@ -40,6 +40,14 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.63.0 — 19 de diciembre de 2026
+
+- El token de Más → Atajo de Apple Pay ahora también sirve para que un script u otra herramienta te cargue gastos en "Por revisar", con un límite de 30 por minuto. Sigue siendo solo escritura de borradores: no ve tus datos y lo revocás cuando quieras.
+
+## 0.62.0 — 18 de diciembre de 2026
+
+- En iPhone, tus pagos con Apple Pay pueden entrar solos a "Por revisar": configurá el atajo desde Más → Atajo de Apple Pay, elegí qué cuenta usa cada tarjeta y te llega un aviso cuando entra un gasto.
+
 ## 0.60.0 — 11 de diciembre de 2026
 
 - Podés dictar varios gastos en una frase ("café 3.500 y nafta 20 mil con la Visa"): los revisás en una lista, ajustás monto, categoría o cuenta, y los guardás todos juntos, con deshacer.
