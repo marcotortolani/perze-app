@@ -158,5 +158,6 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | 107 | `20261208110000` | admin_purge_single_owner | ✅ | ✅ |
 | 108 | `20261210090000` | recurring_archived_guard | ✅ | ✅ |
 | 109 | `20261210100000` | recurring_archived_guard_scope | ✅ | ✅ |
-| 110 | `20261211090000` | transactions_draft | — | — |
-| 111 | `20261212090000` | wallet_capture | — | — |
+| 110 | `20261211090000` | transactions_draft | ✅ | — |
+| 111 | `20261212090000` | wallet_capture | ✅ | — |
+| 112 | `20261219090000` | capture_draft | ✅ | — |

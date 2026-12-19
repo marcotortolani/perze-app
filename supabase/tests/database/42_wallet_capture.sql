@@ -262,10 +262,16 @@ SELECT tests.log(ok(
 ));
 
 -- Cuentas no utilizables por el mapeo: caen a la cuenta por defecto.
+-- La policy de INSERT consulta `accounts` con su RLS: wc no ve la cuenta privada
+-- de w2, así que el mapeo a esa cuenta lo crea su dueña (w2); wc igual no la ve
+-- al capturar y cae a la cuenta por defecto.
+SELECT tests.authenticate_as(tests.get('w2_profile_id'));
+INSERT INTO public.wallet_card_accounts (household_id, card_name, account_id, created_by)
+VALUES (tests.get('wc_household_id'), 'Tarjeta privada', tests.get('wc_priv_id'), tests.get('w2_profile_id'));
+SELECT tests.clear_authentication();
 SELECT tests.authenticate_as(tests.get('wc_profile_id'));
 INSERT INTO public.wallet_card_accounts (household_id, card_name, account_id, created_by)
-VALUES (tests.get('wc_household_id'), 'Tarjeta privada', tests.get('wc_priv_id'), tests.get('wc_profile_id')),
-       (tests.get('wc_household_id'), 'Tarjeta archivada', tests.get('wc_arch_id'), tests.get('wc_profile_id'));
+VALUES (tests.get('wc_household_id'), 'Tarjeta archivada', tests.get('wc_arch_id'), tests.get('wc_profile_id'));
 SELECT tests.clear_authentication();
 SELECT tests.stash('wc_tx6', public.capture_wallet_expense((SELECT token FROM tests.wc_tok WHERE k = 'second'), 'Privado', '5', 'Tarjeta privada', NULL));
 SELECT tests.stash('wc_tx7', public.capture_wallet_expense((SELECT token FROM tests.wc_tok WHERE k = 'second'), 'Archivado', '5', 'Tarjeta archivada', NULL));
@@ -398,7 +404,7 @@ SELECT tests.log(is(
 -- ---------------------------------------------------------------- purga
 -- Un hogar con token y mapeo no frena la purga (FK ON DELETE CASCADE).
 SELECT tests.log(is(
-  (SELECT string_agg(conrelid::regclass::text || ':' || confrelid::regclass::text || ':' || confdeltype, ',' ORDER BY conrelid::regclass::text, confrelid::regclass::text)
+  (SELECT string_agg(conrelid::regclass::text || ':' || confrelid::regclass::text || ':' || confdeltype::text, ',' ORDER BY conrelid::regclass::text, confrelid::regclass::text)
    FROM pg_constraint
    WHERE contype = 'f'
      AND conrelid IN ('public.capture_tokens'::regclass, 'public.wallet_card_accounts'::regclass)

@@ -530,6 +530,8 @@ export type Database = {
           profile_id: string
           revoked_at: string | null
           token_hash: string
+          window_count: number
+          window_started_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -541,6 +543,8 @@ export type Database = {
           profile_id: string
           revoked_at?: string | null
           token_hash: string
+          window_count?: number
+          window_started_at?: string | null
         }
         Update: {
           created_at?: string
@@ -551,6 +555,8 @@ export type Database = {
           profile_id?: string
           revoked_at?: string | null
           token_hash?: string
+          window_count?: number
+          window_started_at?: string | null
         }
         Relationships: [
           {
@@ -3425,6 +3431,18 @@ export type Database = {
         Returns: boolean
       }
       can_write: { Args: { h: string }; Returns: boolean }
+      capture_draft: {
+        Args: {
+          p_account_id?: string
+          p_amount: number
+          p_currency: string
+          p_date: string
+          p_merchant: string
+          p_source?: string
+          p_token: string
+        }
+        Returns: Json
+      }
       capture_wallet_expense: {
         Args: {
           p_amount: string

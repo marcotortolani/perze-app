@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.63.0] — 2026-12-19
+
+### Token personal y endpoint de captura (#088)
+
+Toca esquema y auth: migración `20261219090000_capture_draft` (sin aplicar; depende de `20261212090000_wallet_capture` del #089; la aplica Marco). Sin dependencias nuevas. Decisión de Marco: "Adaptar #13 sobre el modelo del #11": el token y su tabla son los del atajo de Wallet, sin segundo gestor de tokens.
+
+- **Esquema**: `capture_tokens` (la del #089) suma `window_started_at` y `window_count` para el rate limit (30 por minuto por token, ventana fija con lock de fila). RPC `capture_draft` (SECURITY DEFINER, `anon`, la única puerta del endpoint): valida el token con su hash, que el dueño siga con escritura en el hogar, el payload y la cuenta (mismo hogar, visible, no `payable`), e inserta un gasto `status = 'draft'`. Sin `account_id`: la cuenta por defecto del token si es de esa moneda; si no, la última usada en esa moneda. Rollback documentado en la migración; test pgTAP `43_capture_draft.sql`.
+- **`POST /api/capture`** (`Authorization: Bearer perze_…`, el mismo token del atajo): `{amount, currency, merchant, date?, account_id?, source?}` → 201 `{id}`; 400 payload malo, 401 sin token / inválido / revocado, 403 cuenta de otro hogar, 422 rechazo de la RPC (moneda distinta de la cuenta, sin cuenta en esa moneda), 429 con `Retry-After`. Sin service role y sin lectura de datos.
+- **Tests pgTAP**: se corrigen dos fixtures de `42_wallet_capture.sql` (#089) que fallaban en TEST: el mapeo a una cuenta privada lo crea su dueña (la policy de INSERT consulta `accounts` con su RLS) y `confdeltype` se castea a `text` (`text || "char"` es ambiguo). La migración del #089 no cambia. Aplicadas en TEST `20261211090000`, `20261212090000` y `20261219090000`; suite pgTAP completa en verde.
+- **UI**: sin cambios; el token se crea y revoca en Más › Atajo de Apple Pay (se saca la sección "Tokens de captura" de Seguridad).
+
+---
+
 ## [0.62.0] — 2026-12-18
 
 ### Atajo de iOS: gastos de Apple Pay automáticos (#089)
