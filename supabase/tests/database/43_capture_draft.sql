@@ -23,7 +23,8 @@ SELECT tests.stash('ct_ars_id', gen_random_uuid());
 SELECT tests.stash('ct_ars2_id', gen_random_uuid());
 SELECT tests.stash('ct_usd_id', gen_random_uuid());
 SELECT tests.stash('ct_priv_id', gen_random_uuid());
-SELECT tests.stash('ct_pay_id', gen_random_uuid());
+-- Un pasivo de Facturación exige el id determinista del hogar (accounts_payable_id_guard).
+SELECT tests.stash('ct_pay_id', public.perze_uuid_v5('invoice-tax:' || tests.get('ct_household_id') || ':ARS'));
 SELECT tests.stash('cx_account_id', gen_random_uuid());
 INSERT INTO public.accounts (id, household_id, owner_id, name, kind, currency_code, opening_balance, created_by, sort_order)
 VALUES
@@ -95,8 +96,8 @@ SELECT tests.log(is(
 ));
 
 -- Sin cuenta: la default si es de la moneda; si no, la última usada en esa moneda.
-INSERT INTO public.transactions (household_id, created_by, kind, occurred_at, account_id, amount, currency_code, fx_rate, fx_source, fx_resolved_at, amount_base, status, created_at)
-VALUES (tests.get('ct_household_id'), tests.get('ct_profile_id'), 'expense', now(), tests.get('ct_ars2_id'), 100, 'ARS', 1, 'identity', now(), 100, 'confirmed', now());
+INSERT INTO public.transactions (id, household_id, created_by, kind, occurred_at, account_id, amount, currency_code, fx_rate, fx_source, fx_resolved_at, amount_base, status, created_at)
+VALUES (gen_random_uuid(), tests.get('ct_household_id'), tests.get('ct_profile_id'), 'expense', now(), tests.get('ct_ars2_id'), 100, 'ARS', 1, 'identity', now(), 100, 'cleared', now());
 SELECT tests.log(is(tests.ct_capture(tests.ct_token(), 1, 'ARS', NULL), 'ok', 'sin cuenta con default de esa moneda'));
 SELECT tests.log(is((SELECT account_id FROM public.transactions WHERE id = tests.get('ct_draft_id')), tests.get('ct_ars_id'), 'gana la cuenta por defecto del token'));
 UPDATE public.accounts SET archived_at = now() WHERE id = tests.get('ct_ars_id');
