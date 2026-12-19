@@ -1212,6 +1212,81 @@
   "discardBusy": "Está sincronizando agora — aguarde um momento e tente de novo.",
   "orphan": "Não existe mais no servidor: só pode ser descartada."
  },
+ "walletShortcutPage": {
+  "title": "Atalho do Apple Pay",
+  "intro": "Pague com Apple Pay ou Wallet no seu iPhone e a despesa entra sozinha em Por revisar, com a conta desse cartão.",
+  "demoNotice": "Isso precisa de uma conta real: no modo demo não dá para gerar um token nem salvar cartões. Crie sua conta para usar.",
+  "errorGeneric": "Não conseguimos concluir a ação. Tente de novo.",
+  "copyFailed": "Não conseguimos copiar. Selecione o texto e copie manualmente.",
+  "tokenSection": "Token pessoal",
+  "tokenNone": "Você ainda não gerou um token.",
+  "tokenActiveSince": "Token ativo desde {date}",
+  "tokenLastUsed": "Último uso: {date}",
+  "tokenNeverUsed": "Ainda não foi usado",
+  "noAccounts": "Você precisa de pelo menos uma conta para gerar o token.",
+  "defaultAccount": "Conta padrão",
+  "pickAccount": "Escolha uma conta",
+  "generate": "Gerar token",
+  "regenerate": "Gerar novo token",
+  "regenerateHint": "O token anterior deixa de funcionar assim que você gera um novo.",
+  "revoke": "Revogar token",
+  "tokenRevoked": "Token revogado",
+  "tokenLabel": "Seu token",
+  "tokenOnceWarning": "Copie agora: por segurança você não poderá vê-lo de novo. Se perder, gere um novo.",
+  "copyToken": "Copiar token",
+  "tokenCopied": "Token copiado",
+  "endpointSection": "Endereço do atalho",
+  "endpointLabel": "URL",
+  "copyEndpoint": "Copiar URL",
+  "endpointCopied": "URL copiada",
+  "cardsSection": "Cartões da Wallet",
+  "cardsHint": "Cada cartão da Wallet vai para uma conta. Se um cartão não estiver aqui, a despesa entra na conta padrão.",
+  "cardsEmpty": "Você ainda não adicionou cartões.",
+  "addCard": "Adicionar cartão",
+  "cardName": "Nome do cartão na Wallet",
+  "cardNameHint": "Exatamente como aparece na Wallet, por exemplo: Visa final 1234",
+  "cardAccount": "Conta",
+  "cardAddError": "Não conseguimos adicionar o cartão. Se já o adicionou, remova-o primeiro.",
+  "cardRemoved": "Cartão \"{name}\" removido",
+  "remove": "Remover",
+  "removeCard": "Remover o cartão {name}",
+  "guideSection": "Como configurar no iPhone",
+  "downloadShortcut": "Baixar atalho",
+  "guide": {
+   "step1": {
+    "title": "Crie uma automação",
+    "body": "Abra Atalhos, vá na aba Automação e toque em Nova Automação.",
+    "figureAlt": "Esquema da tela Automação do Atalhos, com o botão para criar uma nova"
+   },
+   "step2": {
+    "title": "Escolha Wallet (Transação)",
+    "body": "Marque os cartões que quer capturar e escolha Executar Imediatamente, para não pedir confirmação a cada vez.",
+    "figureAlt": "Esquema da tela da Wallet com dois cartões marcados e a opção Executar Imediatamente"
+   },
+   "step3": {
+    "title": "Adicione uma ação",
+    "body": "Toque em Nova Automação em Branco e procure a ação Obter Conteúdo da URL."
+   },
+   "step4": {
+    "title": "Configure a URL",
+    "body": "Preencha estes dados na ação e expanda Mostrar Mais.",
+    "figureAlt": "Esquema da ação Obter Conteúdo da URL com a URL, o método e os cabeçalhos"
+   },
+   "step5": {
+    "title": "Preencha o corpo da solicitação",
+    "body": "Em Corpo da Solicitação escolha JSON e adicione estes três campos de texto, usando as variáveis da entrada do atalho.",
+    "figureAlt": "Esquema do corpo JSON com três campos"
+   },
+   "urlLabel": "URL",
+   "methodLabel": "Método",
+   "headerLabel": "Cabeçalho",
+   "fieldMerchant": "Entrada do Atalho › Comerciante",
+   "fieldAmount": "Entrada do Atalho › Valor",
+   "fieldCard": "Entrada do Atalho › Cartão (nome)"
+  },
+  "noteAnyCountry": "Funciona em qualquer país e também em instâncias próprias (self-hosted): a URL é a desta instância.",
+  "noteAndroid": "Android e Google Pay não são suportados: um app web não consegue ler as notificações de outros apps."
+ },
  "notificationsPage": {
   "title": "Notificações",
   "enablePush": "Receber notificações",
@@ -1243,6 +1318,10 @@
    "settleUpReminders": {
     "label": "Lembrete de saldo",
     "description": "Uma vez por período, se devem a você ou você deve a alguém da casa"
+   },
+   "draftReceived": {
+    "label": "Nova despesa capturada",
+    "description": "Quando o atalho da Wallet adiciona uma despesa em Por revisar"
    }
   },
   "emailSection": "Por e-mail",

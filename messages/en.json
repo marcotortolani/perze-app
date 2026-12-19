@@ -1212,6 +1212,81 @@
   "discardBusy": "It's syncing right now — wait a moment and try again.",
   "orphan": "It no longer exists on the server: it can only be discarded."
  },
+ "walletShortcutPage": {
+  "title": "Apple Pay shortcut",
+  "intro": "Pay with Apple Pay or Wallet on your iPhone and the expense lands in Review on its own, with that card's account.",
+  "demoNotice": "This needs a real account: demo mode can't generate a token or save cards. Create your account to use it.",
+  "errorGeneric": "We couldn't complete that. Try again.",
+  "copyFailed": "We couldn't copy it. Select the text and copy it by hand.",
+  "tokenSection": "Personal token",
+  "tokenNone": "You haven't generated a token yet.",
+  "tokenActiveSince": "Token active since {date}",
+  "tokenLastUsed": "Last used: {date}",
+  "tokenNeverUsed": "Not used yet",
+  "noAccounts": "You need at least one account to generate the token.",
+  "defaultAccount": "Default account",
+  "pickAccount": "Pick an account",
+  "generate": "Generate token",
+  "regenerate": "Generate new token",
+  "regenerateHint": "The previous token stops working as soon as you generate a new one.",
+  "revoke": "Revoke token",
+  "tokenRevoked": "Token revoked",
+  "tokenLabel": "Your token",
+  "tokenOnceWarning": "Copy it now: for security you won't be able to see it again. If you lose it, generate a new one.",
+  "copyToken": "Copy token",
+  "tokenCopied": "Token copied",
+  "endpointSection": "Shortcut address",
+  "endpointLabel": "URL",
+  "copyEndpoint": "Copy URL",
+  "endpointCopied": "URL copied",
+  "cardsSection": "Wallet cards",
+  "cardsHint": "Each Wallet card maps to an account. If a card isn't listed here, the expense goes to the default account.",
+  "cardsEmpty": "You haven't added any cards yet.",
+  "addCard": "Add card",
+  "cardName": "Card name in Wallet",
+  "cardNameHint": "Exactly as shown in Wallet, for example: Visa ending in 1234",
+  "cardAccount": "Account",
+  "cardAddError": "We couldn't add the card. If you already added it, remove it first.",
+  "cardRemoved": "Card \"{name}\" removed",
+  "remove": "Remove",
+  "removeCard": "Remove card {name}",
+  "guideSection": "How to set it up on your iPhone",
+  "downloadShortcut": "Download shortcut",
+  "guide": {
+   "step1": {
+    "title": "Create an automation",
+    "body": "Open Shortcuts, go to the Automation tab and tap New Automation.",
+    "figureAlt": "Sketch of the Shortcuts Automation screen, with the button to create a new one"
+   },
+   "step2": {
+    "title": "Pick Wallet (Transaction)",
+    "body": "Select the cards you want to capture and choose Run Immediately so it doesn't ask for confirmation every time.",
+    "figureAlt": "Sketch of the Wallet screen with two cards selected and the Run Immediately option"
+   },
+   "step3": {
+    "title": "Add an action",
+    "body": "Tap New Blank Automation and search for the Get Contents of URL action."
+   },
+   "step4": {
+    "title": "Set the URL",
+    "body": "Fill in these details in the action and expand Show More.",
+    "figureAlt": "Sketch of the Get Contents of URL action with the URL, method and headers"
+   },
+   "step5": {
+    "title": "Fill in the request body",
+    "body": "Under Request Body choose JSON and add these three text fields, using the Shortcut Input variables.",
+    "figureAlt": "Sketch of the JSON body with three fields"
+   },
+   "urlLabel": "URL",
+   "methodLabel": "Method",
+   "headerLabel": "Header",
+   "fieldMerchant": "Shortcut Input › Merchant",
+   "fieldAmount": "Shortcut Input › Amount",
+   "fieldCard": "Shortcut Input › Card (name)"
+  },
+  "noteAnyCountry": "It works in any country and on self-hosted instances too: the URL is this instance's own.",
+  "noteAndroid": "Android and Google Pay aren't supported: a web app can't read other apps' notifications."
+ },
  "notificationsPage": {
   "title": "Notifications",
   "enablePush": "Receive notifications",
@@ -1243,6 +1318,10 @@
    "settleUpReminders": {
     "label": "Balance reminder",
     "description": "Once per period, if you owe or are owed by someone in the household"
+   },
+   "draftReceived": {
+    "label": "New expense captured",
+    "description": "When the Wallet shortcut adds an expense to Review"
    }
   },
   "emailSection": "By email",

@@ -6,6 +6,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.62.0] — 2026-12-18
+
+### Atajo de iOS: gastos de Apple Pay automáticos (#089)
+
+Toca esquema, RLS y auth: migración `20261212090000_wallet_capture` (sin aplicar; la aplica Marco). Plan aprobado en la tarjeta. Sin dependencias nuevas.
+
+- **Esquema**: `capture_tokens` (solo el hash sha256 del token personal, uno activo por perfil y hogar, RPC `create_capture_token`/`revoke_capture_token`), `wallet_card_accounts` (tarjeta de Wallet → cuenta, RLS por miembros activos) y `notification_preferences.draft_received`. Rollback documentado en la migración.
+- **RPC `capture_wallet_expense`** (SECURITY DEFINER, `anon`): valida el token, elige la cuenta por tarjeta o la cuenta por defecto (visible para el dueño del token, no archivada ni borrada; si no hay ninguna, error `P0002`), exige un rol que escribe (un `viewer` no crea ni usa tokens), inserta un borrador `source='shortcut'` y manda el push `draft_received` por `send-push`. Sin secret key en Next.
+- **`POST /api/capture/wallet`** con `Authorization: Bearer`: normaliza el monto como lo entrega Wallet (`$1.234,56`, `US$12.50`, `12,5 €`) sin floats. Rechaza montos mal formados o negativos (422) y responde 409 `NO_ACCOUNT` cuando no hay cuenta disponible.
+- **Más → Atajo de Apple Pay**: generar/revocar token, URL del endpoint, mapeo de tarjetas, guía paso a paso ES/EN/PT y botón de atajo descargable cuando haya link de iCloud. Toggle "Entró un gasto" en Notificaciones.
+- Test pgTAP `42_wallet_capture.sql` (sin correr: requiere el link a TEST).
+
+---
+
 ## [0.61.0] — 2026-12-18
 
 ### Login con Google con dominio propio

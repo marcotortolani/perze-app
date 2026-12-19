@@ -177,6 +177,7 @@ export default function MorePage() {
               <ListRow icon="square-half" label={t("morePage.categories")} onClick={() => router.push("/more/categories")} />
               <ListRow icon="tag" label={t("morePage.tagsAndPayees")} onClick={() => router.push("/more/tags")} />
               <ListRow icon="refresh" label={t("morePage.rules")} onClick={() => router.push("/more/rules")} />
+              <ListRow icon="smartphone" label={t("walletShortcutPage.title")} onClick={() => router.push("/more/wallet-shortcut")} />
             </Card>
           </section>
 
