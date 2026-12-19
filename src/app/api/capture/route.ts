@@ -14,7 +14,9 @@ import type { Database } from "@/lib/supabase/database.types";
  * la clave publicable (rol `anon`). La RPC hashea el token, valida que no
  * esté revocado y que el dueño siga en el hogar, aplica el rate limit (30
  * por minuto por token), elige o valida la cuenta del hogar del token e
- * inserta el borrador (`supabase/migrations/20261212090000_capture_tokens.sql`).
+ * inserta el borrador (`supabase/migrations/20261219090000_capture_draft.sql`).
+ * El token es el mismo del atajo de Wallet (#089, `capture_tokens`): se crea
+ * y se revoca en Más › Atajo de Apple Pay.
  * Acá solo se valida la forma del pedido y se traduce el resultado a HTTP.
  *
  * Sin `date`, se usa el día UTC del servidor: no conocemos el huso del

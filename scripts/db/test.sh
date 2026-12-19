@@ -22,12 +22,16 @@ if [[ $# -eq 0 ]]; then
   files=(supabase/tests/database/*.sql)
 else
   files=(supabase/tests/database/00_setup.sql)
-  for prefix in "$@"; do files+=(supabase/tests/database/"$prefix"*.sql); done
+  for prefix in "$@"; do
+    matches=(supabase/tests/database/"$prefix"*.sql)
+    [[ -e "${matches[0]}" ]] || { echo "✗ No hay ningún test que empiece con $prefix en supabase/tests/database/ (¿estás en la rama que lo agrega?)"; exit 1; }
+    files+=("${matches[@]}")
+  done
 fi
 
 for f in "${files[@]}"; do
   name="$(basename "$f" .sql)"
-  if ! supabase db query --linked -f "$f" > "$out/$name.json" 2>&1; then
+  if ! "$DB_GUARD_SUPABASE" db query --linked -f "$f" > "$out/$name.json" 2>&1; then
     echo "✗ $name — error al ejecutar:"
     grep -o '"message":"[^"]*"' "$out/$name.json" | head -n 1
     failed=1

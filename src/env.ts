@@ -34,6 +34,13 @@ export const env = createEnv({
     // configuró los resúmenes. Opcional por eso mismo — su ausencia apaga
     // la funcionalidad, nunca rompe el build.
     MONTHLY_SUMMARY_SECRET: z.string().min(1).optional(),
+    // Login con Google con dominio propio (`/auth/google/*`): cliente OAuth
+    // de Google Cloud, uno por entorno. Secretos de servidor, nunca
+    // `NEXT_PUBLIC_*`. Opcionales a propósito: sin las dos, el botón cae al
+    // flujo de Supabase (`signInWithOAuth`), que muestra `<ref>.supabase.co`
+    // — es lo que usan los previews `*.vercel.app`.
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   },
   client: {
     // Para `metadataBase` (og:image, apple-touch-icon absolutos) — sin
@@ -71,7 +78,7 @@ export const env = createEnv({
   shared: {
     NODE_ENV: z.enum(["development", "production", "test"]),
   },
-  // Docker Compose pasa `""` para las variables sin definir; sin esto, la
+  // Una variable definida pero vacía llega como `""`; sin esto, la
   // publishable vacía (con la anon como fallback) fallaría la validación.
   emptyStringAsUndefined: true,
   // #093 — al menos una de las dos keys, con un mensaje que nombra ambas.

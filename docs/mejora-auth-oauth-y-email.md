@@ -189,6 +189,86 @@ Sin costo recurrente. Pasos en orden:
 
    Es el único cambio del lado de la app.
 
+### 2.1 Login con dominio propio (`/auth/google/*`) — checklist por entorno
+
+Con el flujo de arriba, Google muestra `<project-ref>.supabase.co` en su pantalla
+y en el callback. Para que muestre **nuestro dominio** sin pagar el dominio
+personalizado de Supabase, la app corre su propio code flow
+(`src/app/auth/google/start/route.ts` → Google → `src/app/auth/google/callback/route.ts`,
+que canjea el `code` por un `id_token` y abre la sesión con
+`signInWithIdToken`). El `redirect_uri` es `<origen>/auth/google/callback`.
+
+Sin `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en el servidor, el botón cae al
+`signInWithOAuth` de Supabase de siempre (muestra `supabase.co`): es lo que
+pasa en los previews `*.vercel.app` de cada PR, que no tienen dominio fijo.
+Cualquier fallo del flujo propio vuelve a `/onboarding?error=link_invalido`.
+
+Hay **un cliente OAuth de Google por entorno** y todo lo de abajo se hace a
+mano, una vez por entorno:
+
+| | Producción | TEST |
+| --- | --- | --- |
+| Dominio | `https://perze.tortolani.cc` | `https://test.perze.tortolani.cc` |
+| Rama de Git | `main` | `test` |
+| Proyecto de Supabase | producción | TEST |
+| Entorno de Vercel | Production | Preview, solo la rama `test` |
+
+**1. Google Cloud Console** (dos clientes **Web application**, uno por entorno):
+
+- Authorized JavaScript origins: el dominio del entorno
+  (`https://perze.tortolani.cc` / `https://test.perze.tortolani.cc`).
+- Authorized redirect URIs, en cada cliente:
+  - `https://perze.tortolani.cc/auth/google/callback` (cliente de producción) o
+    `https://test.perze.tortolani.cc/auth/google/callback` (cliente de TEST).
+  - `https://<ref-del-proyecto-de-ese-entorno>.supabase.co/auth/v1/callback`,
+    para el fallback de los previews.
+- Pantalla de consentimiento (Branding): nombre "PERZE", logo y **Authorized
+  domain `tortolani.cc`**; "Application home page" y privacy en
+  `https://perze.tortolani.cc/about` (ver paso 4 de arriba).
+
+**2. Supabase** (cada proyecto, con el cliente de su entorno):
+
+- Authentication → Providers → **Google**: habilitar y pegar el client ID y el
+  secret de ese entorno. El código manda un nonce propio, así que **no** se
+  tilda "Skip nonce checks" (`supabase/config.toml` lo deja en `false`).
+- Authentication → URL Configuration: **Site URL** del entorno
+  (`https://perze.tortolani.cc` o `https://test.perze.tortolani.cc`) y en
+  **Redirect URLs**:
+  - **Proyecto de producción**: solo orígenes de producción
+    (`https://perze.tortolani.cc/**`, y `http://localhost:3000/**` si se
+    desarrolla contra él). **Nunca** `https://*.vercel.app/**`: ese patrón lo
+    cumple el deploy de cualquier cuenta de Vercel, no solo los tuyos.
+  - **Proyecto de TEST**: `https://test.perze.tortolani.cc/**`,
+    `http://localhost:3000/**` y, para los previews de PR, un patrón acotado a
+    este proyecto y equipo: `https://perze-app-*-<team-slug>.vercel.app/**`
+    (el team slug está en Vercel → Settings → General → Team URL / Team ID, o
+    en la URL de cualquier deploy del equipo).
+
+**3. Vercel** (Settings → Environment Variables):
+
+- **Production**: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` del cliente de
+  producción, `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google`,
+  `NEXT_PUBLIC_SITE_URL=https://perze.tortolani.cc`.
+- **Preview, acotado a la rama `test`**: `GOOGLE_CLIENT_ID` y
+  `GOOGLE_CLIENT_SECRET` del cliente de TEST,
+  `NEXT_PUBLIC_SITE_URL=https://test.perze.tortolani.cc`,
+  `NEXT_PUBLIC_PERZE_ENV=dev`, URL y publishable key de TEST.
+- **Preview, el resto de las ramas (PRs)**: sin `GOOGLE_CLIENT_*` (así caen al
+  flujo de Supabase) y con `NEXT_PUBLIC_AUTH_OAUTH_PROVIDERS=google`.
+- `RESEND_API_KEY` y `EMAIL_FROM` **se quedan también en Preview**: el ingreso
+  por código de email de TEST/previews los necesita.
+- Los secretos nunca llevan prefijo `NEXT_PUBLIC_` ni se commitean.
+
+**4. Dominio**: en tu DNS, `test.perze.tortolani.cc` → Vercel (CNAME
+`cname.vercel-dns.com` o lo que indique Vercel); en Vercel → Domains, agregarlo
+al proyecto y **asignarlo a la rama `test`**.
+
+Verificación: abrir el entorno, "Continuar con Google" y comprobar que Google
+muestra el dominio propio (y que en un preview de PR sigue funcionando con
+`supabase.co`). Un 400 en el canje (`[auth/google] token exchange failed 400`
+en los logs de Vercel) casi siempre es un redirect URI sin registrar o un
+secret equivocado.
+
 ## 3. Apple — descartado, y por qué
 
 Esta es una decisión cerrada, no un pendiente. Se deja documentada acá para

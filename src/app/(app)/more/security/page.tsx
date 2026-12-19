@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { Icon, PinKeypad, Switch, usePageHeader } from "@/design-system";
 import { usePinStore } from "@/stores/pin-store";
-import { CaptureTokensSection } from "@/features/security/CaptureTokensSection";
 import { isBiometricAvailable, registerBiometric } from "@/lib/security/webauthn";
 
 const PIN_LENGTH = 6;
@@ -160,8 +159,6 @@ export default function SecurityPage() {
                 <Switch checked={biometricEnabled} onChange={handleToggleBiometric} disabled={enrollingBiometric} id="biometric-lock-switch" />
               </div>
             ) : null}
-
-            <CaptureTokensSection />
           </>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>

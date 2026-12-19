@@ -6,17 +6,73 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.61.0] — 2026-12-18
+## [0.63.0] — 2026-12-19
 
 ### Token personal y endpoint de captura (#088)
 
-Toca esquema y auth: migración `20261212090000_capture_tokens` (sin aplicar; depende de `20261211090000_transactions_draft`; la aplica Marco). Sin dependencias nuevas.
+Toca esquema y auth: migración `20261219090000_capture_draft` (sin aplicar; depende de `20261212090000_wallet_capture` del #089; la aplica Marco). Sin dependencias nuevas. Decisión de Marco: "Adaptar #13 sobre el modelo del #11": el token y su tabla son los del atajo de Wallet, sin segundo gestor de tokens.
 
-- **Esquema**: tabla `capture_tokens` (solo el sha256 del token y un prefijo; `authenticated` lee sus propios tokens sin el hash). RPCs `create_capture_token` y `revoke_capture_token` (`authenticated`) y `capture_draft` (`anon`, la única puerta del endpoint): valida token no revocado y membresía con escritura, rate limit de 30 por minuto por token, cuenta del mismo hogar y visible, e inserta un gasto `status = 'draft'`. Rollback documentado en la migración; test pgTAP `42_capture_tokens.sql`.
-- **`POST /api/capture`** (`Authorization: Bearer perze_…`): `{amount, currency, merchant, date?, account_id?, source?}` → 201 `{id}`; 400 payload malo, 401 sin token / inválido / revocado, 403 cuenta de otro hogar, 422 rechazo de la RPC (moneda distinta de la cuenta, sin cuenta en esa moneda), 429 con `Retry-After`. Sin service role y sin lectura de datos.
-- **UI**: Más › Seguridad › Tokens de captura: crear con nombre (el token se muestra una sola vez), listar y revocar.
+- **Esquema**: `capture_tokens` (la del #089) suma `window_started_at` y `window_count` para el rate limit (30 por minuto por token, ventana fija con lock de fila). RPC `capture_draft` (SECURITY DEFINER, `anon`, la única puerta del endpoint): valida el token con su hash, que el dueño siga con escritura en el hogar, el payload y la cuenta (mismo hogar, visible, no `payable`), e inserta un gasto `status = 'draft'`. Sin `account_id`: la cuenta por defecto del token si es de esa moneda; si no, la última usada en esa moneda. Rollback documentado en la migración; test pgTAP `43_capture_draft.sql`.
+- **`POST /api/capture`** (`Authorization: Bearer perze_…`, el mismo token del atajo): `{amount, currency, merchant, date?, account_id?, source?}` → 201 `{id}`; 400 payload malo, 401 sin token / inválido / revocado, 403 cuenta de otro hogar, 422 rechazo de la RPC (moneda distinta de la cuenta, sin cuenta en esa moneda), 429 con `Retry-After`. Sin service role y sin lectura de datos.
+- **UI**: sin cambios; el token se crea y revoca en Más › Atajo de Apple Pay (se saca la sección "Tokens de captura" de Seguridad).
 
 ---
+
+## [0.62.0] — 2026-12-18
+
+### Atajo de iOS: gastos de Apple Pay automáticos (#089)
+
+Toca esquema, RLS y auth: migración `20261212090000_wallet_capture` (sin aplicar; la aplica Marco). Plan aprobado en la tarjeta. Sin dependencias nuevas.
+
+- **Esquema**: `capture_tokens` (solo el hash sha256 del token personal, uno activo por perfil y hogar, RPC `create_capture_token`/`revoke_capture_token`), `wallet_card_accounts` (tarjeta de Wallet → cuenta, RLS por miembros activos) y `notification_preferences.draft_received`. Rollback documentado en la migración.
+- **RPC `capture_wallet_expense`** (SECURITY DEFINER, `anon`): valida el token, elige la cuenta por tarjeta o la cuenta por defecto (visible para el dueño del token, no archivada ni borrada; si no hay ninguna, error `P0002`), exige un rol que escribe (un `viewer` no crea ni usa tokens), inserta un borrador `source='shortcut'` y manda el push `draft_received` por `send-push`. Sin secret key en Next.
+- **`POST /api/capture/wallet`** con `Authorization: Bearer`: normaliza el monto como lo entrega Wallet (`$1.234,56`, `US$12.50`, `12,5 €`) sin floats. Rechaza montos mal formados o negativos (422) y responde 409 `NO_ACCOUNT` cuando no hay cuenta disponible.
+- **Más → Atajo de Apple Pay**: generar/revocar token, URL del endpoint, mapeo de tarjetas, guía paso a paso ES/EN/PT y botón de atajo descargable cuando haya link de iCloud. Toggle "Entró un gasto" en Notificaciones.
+- Test pgTAP `42_wallet_capture.sql` (sin correr: requiere el link a TEST).
+
+---
+
+## [0.61.0] — 2026-12-18
+
+### Login con Google con dominio propio
+
+Sin cambios de esquema ni dependencias. Toca auth: revisar el flujo antes de mergear.
+
+- **`/auth/google/start` y `/auth/google/callback`**: code flow propio contra Google, así la pantalla de Google y el callback muestran `perze.tortolani.cc` (o `test.perze.tortolani.cc`) en vez de `<ref>.supabase.co`, sin el add-on pago de Supabase. `state` + nonce (SHA-256 hacia Google, crudo hacia Supabase) + `next` viajan en una cookie httpOnly de 10 min acotada a `/auth/google`; el callback compara `state` en tiempo constante, canjea el `code` por un `id_token` y abre la sesión con `signInWithIdToken`. Cualquier fallo vuelve a `/onboarding?error=link_invalido`; `next` pasa por `safeNextPath`.
+- **Fallback**: sin `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (previews `*.vercel.app`, self-host sin configurar) el botón sigue usando `signInWithOAuth` de Supabase. Las dos variables son opcionales y solo de servidor (`src/env.ts`).
+- **`proxy.ts`**: el reenvío de `?code=` a `/auth/callback` (B12) ahora excluye `/auth/google/*`, donde el `code` es el de Google (`shouldForwardToAuthCallback`).
+- **`supabase/config.toml`**: `[auth.external.google]` con variables de entorno y `skip_nonce_check = false`; `https://test.perze.tortolani.cc/**` en `additional_redirect_urls`.
+- Docs: checklist por entorno (Google Cloud, Supabase, Vercel, DNS) en `docs/mejora-auth-oauth-y-email.md` § 2.1 y `docs/self-hosting.md`.
+- Tests: `google-oauth.test.ts`, `callback/route.test.ts`, `start/route.test.ts`, `has-auth-callback-params.test.ts`.
+
+---
+
+## [0.60.4] — 2026-12-18
+
+### Modo TEST: look de cinta de peligro amarillo/negro (#096)
+
+Solo con `NEXT_PUBLIC_PERZE_ENV=dev`; producción no cambia. Sin cambios de esquema, RLS, auth ni dependencias (usa `sharp`, que ya estaba).
+
+- **Ícono**: `public/icons/icon-test.svg` pasa a ser franjas diagonales amarillo/negro a sangre con una placa amarilla y la Z de PERZE (legible a 48 px; placa y Z dentro de la zona segura maskable). `scripts/generate-test-icons.mjs` genera de ahí `icon-test-{192,512}.png`, `icon-test-{192,512}-maskable.png` y `apple-touch-icon-test.png` (180).
+- **Manifest y layout**: en TEST el manifest lista los PNG any + maskable (más el SVG) y `background_color` (splash de Android) amarillo; el layout usa el apple-touch-icon PNG (antes apuntaba al SVG, que iOS no lee).
+- **Detalle al abrir la app**: además de la franja superior, `TestModeBand` dibuja un filo de cinta de 6 px al borde inferior (`pointer-events: none`, `aria-hidden`, sin animación).
+- **Splash y favicon (T2)**: en TEST los 16 `apple-touch-startup-image` de iOS pasan a `public/splash/test/<dispositivo>.png` (fondo amarillo como el splash de Android, cinta arriba y abajo, ícono al centro; una sola variante, sin dark/light); el favicon es `icons/favicon-test.ico` (16/32/48) + el SVG; el shortcut de captura usa íconos de la cinta (`shortcut-test-96.png`). Todo sale de `icon-test.svg` con `scripts/generate-test-icons.mjs`. Producción conserva sus splash, favicon y shortcut.
+- Tests: `manifest.test.ts`, `layout.test.tsx`, `test-mode-band.test.tsx` (TEST vs. producción).
+
+---
+
+## [0.60.3] — 2026-12-18
+
+### `pnpm db:*` en copias nuevas del repo
+
+- Con `SUPABASE_TEST_PROJECT_REF` en `.env.local`, una copia sin `supabase/.temp` (worktree, corrida de la factory) se enlaza sola a TEST antes de correr; si ese ref es el de producción, se niega.
+- `pnpm db:test <n>` con un número que no corresponde a ningún archivo lo dice claro, en vez de "error al ejecutar" con `<n>*`.
+
+## [0.60.2] — 2026-12-18
+
+### Sin Docker
+
+- Se sacan `Dockerfile`, `docker-compose.yml` y `.dockerignore`: perze no se deploya con Docker (se deploya en Vercel). `docs/self-hosting.md` y `docs/00-producto.md` dejan de ofrecerlo.
 
 ## [0.60.0] — 2026-12-11
 

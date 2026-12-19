@@ -523,44 +523,49 @@ export type Database = {
       capture_tokens: {
         Row: {
           created_at: string
+          default_account_id: string
           household_id: string
           id: string
           last_used_at: string | null
-          name: string
           profile_id: string
           revoked_at: string | null
           token_hash: string
-          token_prefix: string
           window_count: number
           window_started_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
+          default_account_id: string
           household_id: string
           id?: string
           last_used_at?: string | null
-          name: string
           profile_id: string
           revoked_at?: string | null
           token_hash: string
-          token_prefix: string
           window_count?: number
           window_started_at?: string | null
         }
         Update: {
           created_at?: string
+          default_account_id?: string
           household_id?: string
           id?: string
           last_used_at?: string | null
-          name?: string
           profile_id?: string
           revoked_at?: string | null
           token_hash?: string
-          token_prefix?: string
           window_count?: number
           window_started_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "capture_tokens_default_account_id_fkey"
+            columns: ["default_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "capture_tokens_household_id_fkey"
             columns: ["household_id"]
@@ -1869,6 +1874,7 @@ export type Database = {
           budget_alerts: boolean
           card_statement_due: boolean
           created_at: string
+          draft_received: boolean
           household_id: string
           household_joined: boolean
           id: string
@@ -1885,6 +1891,7 @@ export type Database = {
           budget_alerts?: boolean
           card_statement_due?: boolean
           created_at?: string
+          draft_received?: boolean
           household_id: string
           household_joined?: boolean
           id: string
@@ -1900,6 +1907,7 @@ export type Database = {
           budget_alerts?: boolean
           card_statement_due?: boolean
           created_at?: string
+          draft_received?: boolean
           household_id?: string
           household_joined?: boolean
           id?: string
@@ -3301,6 +3309,56 @@ export type Database = {
           },
         ]
       }
+      wallet_card_accounts: {
+        Row: {
+          account_id: string
+          card_name: string
+          created_at: string
+          created_by: string | null
+          household_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          card_name: string
+          created_at?: string
+          created_by?: string | null
+          household_id: string
+          id?: string
+        }
+        Update: {
+          account_id?: string
+          card_name?: string
+          created_at?: string
+          created_by?: string | null
+          household_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_card_accounts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_card_accounts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_card_accounts_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3385,6 +3443,16 @@ export type Database = {
         }
         Returns: Json
       }
+      capture_wallet_expense: {
+        Args: {
+          p_amount: string
+          p_card: string
+          p_merchant: string
+          p_occurred_at: string
+          p_token: string
+        }
+        Returns: string
+      }
       card_current_cycle: {
         Args: {
           p_account_id: string
@@ -3447,12 +3515,8 @@ export type Database = {
         Returns: number
       }
       create_capture_token: {
-        Args: { p_household_id: string; p_name: string }
-        Returns: {
-          id: string
-          token: string
-          token_prefix: string
-        }[]
+        Args: { p_default_account_id: string; p_household_id: string }
+        Returns: string
       }
       currency_decimals: { Args: { p_code: string }; Returns: number }
       current_households: {
@@ -3560,7 +3624,7 @@ export type Database = {
         }
         Returns: string[]
       }
-      revoke_capture_token: { Args: { p_id: string }; Returns: boolean }
+      revoke_capture_token: { Args: { p_household_id: string }; Returns: undefined }
       summary_account_balances: {
         Args: {
           p_from: string
