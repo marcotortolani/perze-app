@@ -6,6 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.63.1] — 2026-12-21
+
+### El cron de recurrentes respeta la cotización preferida del hogar (#059)
+
+Migración `20261221090000_recurring_fx_preference` (aplicada en TEST; en producción la aplica Marco, después de `20261211090000`, `20261212090000` y `20261219090000`). Sin cambios de tablas, RLS ni dependencias.
+
+- **`materialize_recurring_transactions()`**: sin override manual, las dos conversiones (regla → cuenta y cuenta → base) prefieren la fila de `fx_rates` que coincide con el `preferred_provider`/`preferred_quote_kind` del par en `household_fx_preferences`, aunque haya otra variante más reciente: la misma preferencia que ya usan el cliente y `/api/fx`. Sin preferencia, o sin filas de esa variante hasta ese día, sigue tomando la más reciente. Los movimientos ya cargados no se recalculan.
+- Test pgTAP `44_recurring_fx_preference.sql` (15 casos). Suite pgTAP completa en verde en TEST.
+
+---
+
 ## [0.63.0] — 2026-12-19
 
 ### Token personal y endpoint de captura (#088)
