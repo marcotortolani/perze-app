@@ -330,12 +330,12 @@ describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-0
   });
 
   function serverOverride(base: string, quote: string, rate: string): FxOverrideRow {
-    return { id: crypto.randomUUID(), householdId: HOUSEHOLD, baseCurrency: base, quoteCurrency: quote, rate: parseRate(rate), validFrom: todayIso(), createdBy: null, createdAt: new Date().toISOString() };
+    return { id: crypto.randomUUID(), householdId: HOUSEHOLD, baseCurrency: base, quoteCurrency: quote, rate: parseRate(rate), validFrom: todayIso(), validTo: null, createdBy: null, createdAt: new Date().toISOString() };
   }
 
   it("un override quitado en el servidor se borra del dispositivo", async () => {
     await fxRepo.setManualOverride(HOUSEHOLD, "USD", "UYU", parseRate("40"));
-    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+    vi.spyOn(fxOverridesRepo, "listGeneralSince").mockResolvedValue([]);
 
     await fxRepo.syncFromServer(HOUSEHOLD);
 
@@ -344,7 +344,7 @@ describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-0
 
   it("un override reemplazado en el servidor queda con el valor nuevo", async () => {
     await fxRepo.setManualOverride(HOUSEHOLD, "USD", "UYU", parseRate("40"));
-    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([serverOverride("USD", "UYU", "42")]);
+    vi.spyOn(fxOverridesRepo, "listGeneralSince").mockResolvedValue([serverOverride("USD", "UYU", "42")]);
 
     await fxRepo.syncFromServer(HOUSEHOLD);
 
@@ -356,7 +356,7 @@ describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-0
     // Simula el push fallido: queda anotado en `meta` y el reintento también falla.
     await getDb().meta.put({ key: `fxOverridePush:${HOUSEHOLD}|USD|UYU`, value: { rate: parseRate("40").toString(), createdBy: "user-1" } });
     vi.spyOn(fxOverridesRepo, "setOverride").mockRejectedValue(new Error("offline"));
-    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+    vi.spyOn(fxOverridesRepo, "listGeneralSince").mockResolvedValue([]);
 
     await fxRepo.syncFromServer(HOUSEHOLD);
 
@@ -366,7 +366,7 @@ describe("fxRepo.syncFromServer — reconciliación de overrides manuales (TEC-0
   it("no toca filas que no son manuales ni overrides de otro household", async () => {
     await fxRepo.cacheQuotes([{ base: "USD", quote: "UYU", asOf: todayIso(), provider: "dolarapi", quoteKind: "oficial", rate: parseRate("39"), fetchedAt: "2026-07-27T10:00:00Z" }]);
     await fxRepo.setManualOverride("household-b", "EUR", "UYU", parseRate("45"));
-    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+    vi.spyOn(fxOverridesRepo, "listGeneralSince").mockResolvedValue([]);
 
     await fxRepo.syncFromServer(HOUSEHOLD);
 
@@ -384,7 +384,7 @@ describe("fxRepo — preferencia de cotización con push fallido (TEC-04)", () =
 
   beforeEach(() => {
     resetDbForTests(`perze-test-fx-pref-${crypto.randomUUID()}`);
-    vi.spyOn(fxOverridesRepo, "listActive").mockResolvedValue([]);
+    vi.spyOn(fxOverridesRepo, "listGeneralSince").mockResolvedValue([]);
   });
 
   afterEach(async () => {

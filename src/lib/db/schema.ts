@@ -427,6 +427,24 @@ export interface FxCardOverrideRow {
   voided: boolean;
 }
 
+/**
+ * #060 — override general (`fx_overrides.scope = 'all'`) YA CERRADO: solo sirve
+ * para cargas retroactivas dentro de su vigencia. Tabla aparte de `fxRates`
+ * (donde viven los abiertos) por lo mismo que `FxCardOverrideRow`, y porque la
+ * clave de `fxRates` no lleva household: un cerrado podría pisar a otro.
+ */
+export interface FxClosedOverrideRow {
+  id: string;
+  householdId: string;
+  base: string;
+  quote: string;
+  rate: bigint; // ScaledRate
+  /** YYYY-MM-DD, las dos puntas inclusive. */
+  validFrom: string;
+  validTo: string;
+  createdAt: string;
+}
+
 export interface HouseholdFxPreferenceRow {
   householdId: string;
   currencyPair: string; // 'ARS/USD'

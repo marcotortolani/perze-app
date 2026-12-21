@@ -52,6 +52,8 @@ describe("wipeLocalHouseholdData", () => {
 
     await db.fxRates.put({ base: "USD", quote: "UYU", asOf: "2026-07-01", provider: "test", quoteKind: "sell", rate: 40n, householdId: HOUSEHOLD } as never);
     await db.fxRates.put({ base: "USD", quote: "UYU", asOf: "2026-07-01", provider: "test", quoteKind: "buy", rate: 39n, householdId: OTHER_HOUSEHOLD } as never);
+    const closed = { base: "USD", quote: "UYU", rate: 40n, validFrom: "2026-06-01", validTo: "2026-06-30", createdAt: "2026-06-01T10:00:00Z" };
+    await db.fxClosedOverrides.bulkPut([{ ...closed, id: "fx-1", householdId: HOUSEHOLD }, { ...closed, id: "fx-2", householdId: OTHER_HOUSEHOLD }]);
   });
 
   afterEach(async () => {
@@ -98,5 +100,6 @@ describe("wipeLocalHouseholdData", () => {
     const remaining = await db.fxRates.toArray();
     expect(remaining.every((r) => r.householdId === OTHER_HOUSEHOLD)).toBe(true);
     expect(remaining.length).toBe(1);
+    expect((await db.fxClosedOverrides.toArray()).map((r) => r.id)).toEqual(["fx-2"]);
   });
 });

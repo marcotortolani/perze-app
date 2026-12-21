@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.63.1] — 2026-12-21
+
+### El cliente conoce los overrides generales de tasa ya cerrados (#060)
+
+Sin migración de Supabase ni dependencias nuevas. Dexie pasa a la versión 15 (tabla nueva, sin transformar datos).
+
+- **Problema**: el cliente sincronizaba solo los overrides generales abiertos. Una carga retroactiva dentro de la vigencia de uno ya cerrado congelaba la cotización de la API en el dispositivo y la del override en el cron.
+- **`fxOverridesRepo.listGeneralSince`** (reemplaza a `listActive`): trae en una consulta los abiertos y los cerrados que rigieron dentro de la ventana de 62 días del cron, sin los anulados.
+- **`fxClosedOverrides`** (Dexie): los cerrados con `validFrom`/`validTo`, aparte de `fxRates`. `syncFromServer` los reemplaza enteros y el vaciado del hogar los borra.
+- **`fxRepo.getManualOverride`** los suma a los abiertos y elige con `pickOverride`, la misma regla que `fx_override_rate`.
+
+---
+
 ## [0.63.0] — 2026-12-19
 
 ### Token personal y endpoint de captura (#088)
