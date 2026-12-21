@@ -31,14 +31,13 @@ import { clearDiscardedDraft, peekDiscardedDraft, stashDiscardedDraft } from "./
 import { AccountPickerSheet } from "./AccountPickerSheet";
 import { CurrencyPickerSheet } from "./CurrencyPickerSheet";
 import { AmountStep, amountToExpression } from "./AmountStep";
-import { buildIncomeDraftForShortfall } from "./insufficient-funds";
+import { buildIncomeDraftForShortfall, checkDraftFunds, fundsCheckBlocks } from "./insufficient-funds";
 import { CategoryStep } from "./CategoryStep";
 import { DetailsSheet } from "./DetailsSheet";
 import { VoiceCaptureSheet } from "./VoiceCaptureSheet";
-import { computeExpenseDebitAmount, computeTransferDebitAmount, hasNonZeroAmount, resolveAmountCurrency, saveDraftWithDetails } from "./save-transaction";
-import { LIABILITY_ACCOUNT_KINDS, isSpendableAccount } from "@/lib/analytics/balances";
+import { hasNonZeroAmount, resolveAmountCurrency, saveDraftWithDetails } from "./save-transaction";
+import { isSpendableAccount } from "@/lib/analytics/balances";
 import { saveVoiceBatch, voiceBatchDraft, type VoiceBatchItem } from "./voice-batch";
-import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
 import { useSuggestedFxRate } from "@/hooks/use-fx-rate";
 import { buildNewCategoryInput } from "./create-category";
 import { captureScopeFor } from "./card-rate-override";
@@ -338,31 +337,28 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
     else appendToAmount(key === "," ? "," : key);
   };
 
-  // Saldo insuficiente en un gasto: solo bloquea en cuentas de liquidez
-  // real (caja de ahorro, billetera, crypto, etc.) — una tarjeta de
-  // crédito o un préstamo (`LIABILITY_ACCOUNT_KINDS`) puede ir en negativo
-  // por diseño, así que ahí nunca se bloquea.
-  const expenseInsufficientFunds = () => {
-    if (draft.kind !== "expense" || !account || LIABILITY_ACCOUNT_KINDS.has(account.kind)) return false;
-    const debit = computeExpenseDebitAmount(draft, account, captureRate.data?.rate ?? null, numberLocaleForUiLocale(locale));
-    return debit !== null && debit > account.currentBalance;
-  };
+  // Saldo insuficiente (gasto o transferencia): solo bloquea en cuentas de
+  // liquidez — una tarjeta o un préstamo pueden ir en negativo por diseño.
+  // Mismo chequeo que dibuja el aviso de `AmountStep`.
+  const insufficientFunds = () =>
+    fundsCheckBlocks(
+      checkDraftFunds({
+        draft,
+        account,
+        counterAccount,
+        transferRate: suggestedRate.data?.rate ?? null,
+        captureRate: captureRate.data?.rate ?? null,
+        numberLocale: numberLocaleForUiLocale(locale),
+      })
+    );
 
   const canSave = () => {
     if (!household || !account || !userId) return false;
     // Elegir la categoría primero y dejar el monto en 0 no debería poder
     // guardar — un movimiento en $0 no significa nada.
     if (!hasNonZeroAmount(draft.amountExpression, resolveAmountCurrency(draft, account, counterAccount), numberLocaleForUiLocale(locale))) return false;
-    if (draft.kind === "transfer") {
-      if (!counterAccount) return false;
-      // Saldo insuficiente: una cuenta de liquidez no puede quedar en
-      // negativo por una transferencia. Un origen pasivo (préstamo,
-      // tarjeta) sí puede: ver `transferBlockedByBalance`.
-      const debit = computeTransferDebitAmount(draft, account, counterAccount, suggestedRate.data?.rate ?? null, numberLocaleForUiLocale(locale));
-      if (transferBlockedByBalance(account, debit)) return false;
-      return true;
-    }
-    if (expenseInsufficientFunds()) return false;
+    if (draft.kind === "transfer") return !!counterAccount && !insufficientFunds();
+    if (insufficientFunds()) return false;
     return !!draft.categoryId;
   };
 
@@ -523,7 +519,7 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
     // Mismo gate que el botón "Guardar" — el atajo no puede saltearse el
     // bloqueo de saldo insuficiente. #031: el tap no puede quedar mudo —
     // háptico, pulso del aviso y re-anuncio (la categoría queda elegida).
-    if (expenseInsufficientFunds()) {
+    if (insufficientFunds()) {
       haptic("warning");
       setFundsPulse((n) => n + 1);
       return false;
@@ -596,10 +592,13 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
   // y ahí caía siempre a "Guardar": elegir una categoría desde "Otras"
   // disparaba el movimiento en el acto, sin que la persona pudiera
   // completar nota/comercio/fecha ni arrepentirse de cargarlo todavía.
-  // #031 — "Cargar ingreso": el gasto queda estacionado y esta misma captura
+  // #031 — "Cargar ingreso": el movimiento queda estacionado y esta misma captura
   // pasa a ingreso en la cuenta, con el faltante ya cargado.
   const handleAddIncome = (shortfall: bigint | null) => {
     if (!account) return;
+    // #057 — una captura que abrió en transferencia todavía no aplicó la moneda
+    // recordada: aplicada al ingreso, reinterpretaría el faltante.
+    appliedDefaultCurrencyRef.current = true;
     parkDraft(
       buildIncomeDraftForShortfall({
         parked: draftStoreApi.getState().draft,
@@ -608,6 +607,15 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
       })
     );
     setStep("amount");
+  };
+
+  // #057 — "Usar {cuenta}" cambia de dónde sale la plata, no lo que se tipeó:
+  // se conservan la moneda del monto y el destino de la transferencia.
+  const handleUseAccount = (selected: AccountRow) => {
+    const { currency } = draftStoreApi.getState().draft;
+    counterSuggestedRef.current = null;
+    handleSelectAccount(selected);
+    setField("currency", currency);
   };
 
   const nextOrSaveButton = (
@@ -654,7 +662,7 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
           {!inWindow || step === "category" || parked ? (
             <IconButton
               icon={step === "category" || parked ? "chevron-left" : "close"}
-              ariaLabel={step === "category" ? t("capture.back") : parked ? t("capture.funds.backToExpense") : t("capture.close")}
+              ariaLabel={step === "category" ? t("capture.back") : parked ? t("capture.funds.backToExpense", { purpose: parked.kind === "transfer" ? "transfer" : "expense" }) : t("capture.close")}
               onClick={handleCancel}
               style={{ margin: -11 }}
             />
@@ -691,7 +699,7 @@ function CaptureFlowInner({ onClose, dismissRef, preloaded }: CaptureFlowProps &
           onAmountKey={handleAmountKey}
           onAmountChange={(expression) => setField("amountExpression", expression)}
           onOpenAccountPicker={() => setSheet("account")}
-          onSelectAccount={handleSelectAccount}
+          onSelectAccount={handleUseAccount}
           onAddIncome={handleAddIncome}
           parkedDraft={parked}
           fundsPulse={fundsPulse}

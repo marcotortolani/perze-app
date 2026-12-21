@@ -117,7 +117,8 @@ export function resolveAmountCurrency(
  * moneda, listo para comparar contra `account.currentBalance` (saldo
  * insuficiente) o mostrar como vista previa. Replica, sin tocar el
  * servidor, la misma cuenta que hace `saveDraftAsTransaction` para
- * `amount`: sin pin, el monto tipeado YA está en la moneda de origen; con
+ * `amount`: sin pin, el monto tipeado se convierte con la tasa de captura
+ * si se tipeó en otra moneda; con
  * pin al destino, hay que invertir el rate (sugerido o el override) para
  * volver del monto de destino al de origen. `null` cuando falta un dato
  * imprescindible (cuentas sin elegir, o cross-currency sin rate resuelto
@@ -125,18 +126,23 @@ export function resolveAmountCurrency(
  * por error.
  */
 export function computeTransferDebitAmount(
-  draft: Pick<CaptureDraft, "kind" | "amountExpression" | "amountPinnedTo" | "currency" | "counterFxRateOverride">,
+  draft: Pick<CaptureDraft, "kind" | "amountExpression" | "amountPinnedTo" | "currency" | "counterFxRateOverride" | "captureFxRateOverride">,
   account: AccountRow | undefined,
   counterAccount: AccountRow | undefined,
   suggestedRate: bigint | null,
-  numberLocale: NumberLocale
+  numberLocale: NumberLocale,
+  captureRate: bigint | null = null
 ): bigint | null {
   if (draft.kind !== "transfer" || !account) return null;
   const pinnedToCounter = draft.amountPinnedTo === "counterAccount" && !!counterAccount;
 
   if (!pinnedToCounter) {
     try {
-      return evaluateKeypadExpression(draft.amountExpression || "0", resolveAmountCurrency(draft, account, counterAccount), numberLocale).amount;
+      const capturedCurrency = resolveAmountCurrency(draft, account, counterAccount);
+      const captured = evaluateKeypadExpression(draft.amountExpression || "0", capturedCurrency, numberLocale);
+      if (capturedCurrency === account.currencyCode) return captured.amount;
+      const rate = draft.captureFxRateOverride ?? captureRate;
+      return rate === null ? null : convert(captured, account.currencyCode, rate).amount;
     } catch {
       return null;
     }
