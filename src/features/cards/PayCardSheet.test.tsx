@@ -151,4 +151,22 @@ describe("#057 PayCardSheet sin cotización", () => {
     fireEvent.click(button("9")!);
     expect(confirmButton().disabled).toBe(true);
   });
+
+  it("con el monto de la tarjeta vacío, tipear el origen no rompe y no se puede confirmar", () => {
+    renderSheet([usd(1_000n)], 4_000n);
+    fireEvent.click(button(messages.ds.keypad.backspace)!);
+    fireEvent.click(button(messages.ds.keypad.backspace)!);
+    fireEvent.click(screen.getByText(messages.cardCyclePage.sourceAmount));
+    fireEvent.click(button("2")!);
+    expect(confirmButton().disabled).toBe(true);
+    fireEvent.click(screen.getByText(messages.cardCyclePage.cardAmount));
+    expect(confirmButton().disabled).toBe(true);
+  });
+
+  it("si el origen desaparece a mitad del pago, se vuelve a elegir", () => {
+    const view = renderSheet([usd(1_000n), account({ id: "Prex", currentBalance: 9_000n })]);
+    view.update([account({ id: "Prex", currentBalance: 9_000n })]);
+    expect(screen.getByRole("heading", { name: messages.cardCyclePage.settlePickAccount })).toBeTruthy();
+    expect(screen.getByText("Prex")).toBeTruthy();
+  });
 });

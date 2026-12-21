@@ -9,7 +9,7 @@ import { useModalWindow } from "@/components/modal";
 import { AmountScrubber, Button, Chip, FxEditor, Icon, IconButton, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression, firstOperand, formatKeypadExpressionPreview, hasKeypadOperator } from "@/lib/money/keypad";
-import { convert, formatRateTrimmed, invertRate, rateFromAmounts, rateFromInteger, roundRateForDisplay, shouldInvertRateForDisplay, type ScaledRate } from "@/lib/fx/rate";
+import { convert, formatRateTrimmed, invertRate, rateFromAmounts, roundRateForDisplay, shouldInvertRateForDisplay, type ScaledRate } from "@/lib/fx/rate";
 import { appendKeypadRateDigit, parseKeypadRate } from "@/lib/fx/rate-keypad";
 import { CURRENCY_SYMBOLS, formatAmount, formatAmountCompact } from "@/lib/money/format";
 import { decimalsFor } from "@/lib/money/decimals";
@@ -128,6 +128,11 @@ export function amountToExpression(rawAmount: bigint, currency: string, locale: 
   const fracPart = fracPartRaw.replace(/0+$/, "");
   const separator = decimalSeparatorForLocale(locale);
   return `${negative ? "-" : ""}${intPart}${fracPart ? `${separator}${fracPart}` : ""}`;
+}
+
+/** `true` si entre las dos monedas la que ancla ("1 USD = X") es `candidate`. */
+function anchorsOnUsd(candidate: string | undefined, other: string | undefined): boolean {
+  return candidate === "USD" && other !== "USD";
 }
 
 /** C1 — el paso que abre el FAB. El primer frame es interactivo: se puede escribir en el keypad al toque. */
@@ -271,7 +276,9 @@ export function AmountStep({
   // como se lee — el criterio real no depende de qué código es, depende de
   // cuál vale más. Mientras el rate no resolvió, arranca sin invertir (no
   // hay nada todavía que decida lo contrario).
-  const rateNumeratorIsSource = !(suggestedRate.data?.rate != null && shouldInvertRateForDisplay(suggestedRate.data.rate));
+  // Sin cotización no hay con qué decidirlo: ancla en USD si participa. Si no,
+  // tipear "40" en el teclado querría decir "1 UYU = 40 USD".
+  const rateNumeratorIsSource = suggestedRate.data?.rate != null ? !shouldInvertRateForDisplay(suggestedRate.data.rate) : !anchorsOnUsd(counterAccount?.currencyCode, account?.currencyCode);
   const toInternalRate = (displayRate: bigint) => (rateNumeratorIsSource ? displayRate : invertRate(displayRate));
   const toDisplayRate = (internalRate: bigint) => (rateNumeratorIsSource ? internalRate : invertRate(internalRate));
   // Cuánto sale REALMENTE de la cuenta de origen — mismo cálculo que usa
@@ -309,7 +316,7 @@ export function AmountStep({
   // Mismo criterio que `rateNumeratorIsSource` de arriba: ancla en la
   // moneda que vale más, no en USD a ciegas. El rate interno sigue siendo
   // siempre "moneda de cuenta por 1 de la capturada".
-  const captureNumeratorIsCaptured = !(captureRate.data?.rate != null && shouldInvertRateForDisplay(captureRate.data.rate));
+  const captureNumeratorIsCaptured = captureRate.data?.rate != null ? !shouldInvertRateForDisplay(captureRate.data.rate) : !anchorsOnUsd(account?.currencyCode, currency);
   // `roundRateForDisplay` acá y no solo al editar: invertir una tasa
   // arrastra ruido de la división (1/41,5 invertido vuelve como
   // 41,500000000291), y eso terminaba impreso tal cual debajo del monto.
@@ -373,9 +380,10 @@ export function AmountStep({
   if (parkedDraft && draft.kind === "income" && account) {
     try {
       // Una transferencia anclada al destino se muestra en la moneda de ese destino.
+      // Y sin moneda explícita vale la de SU cuenta, aunque la del ingreso haya cambiado.
       const parkedCurrency = resolveAmountCurrency(
         parkedDraft,
-        account,
+        accounts.find((a) => a.id === parkedDraft.accountId) ?? account,
         accounts.find((a) => a.id === parkedDraft.counterAccountId)
       );
       parkedAmountLabel = formatAmount(evaluateKeypadExpression(parkedDraft.amountExpression || "0", parkedCurrency, numberLocale), { showSign: false });
@@ -394,17 +402,23 @@ export function AmountStep({
 
   // Mismo patrón que `/currencies`: arranca el teclado desde el rate que
   // ya se está mostrando (no el interno), sin ceros finales.
-  const seedRateKeypad = (rate: ScaledRate) => {
+  // Sin cotización arranca vacío: un 1 precargado se confirmaría sin querer.
+  const seedRateKeypad = (rate: ScaledRate | null) => {
+    if (rate === null) {
+      setRateKeypadDigits("");
+      return;
+    }
     const [wholePart, decPart] = formatRateTrimmed(rate).split(".");
     setRateKeypadDigits(decPart ? `${wholePart}${decimalSeparator}${decPart}` : wholePart!);
   };
   const openRateKeypad = () => {
     setRateKeypadTarget("counter");
-    seedRateKeypad(toDisplayRate(draft.counterFxRateOverride ?? suggestedRate.data?.rate ?? rateFromInteger(1)));
+    const rate = draft.counterFxRateOverride ?? suggestedRate.data?.rate ?? null;
+    seedRateKeypad(rate === null ? null : toDisplayRate(rate));
   };
   const openCaptureRateKeypad = () => {
     setRateKeypadTarget("capture");
-    seedRateKeypad(toCaptureDisplay(effectiveCaptureRate ?? rateFromInteger(1)));
+    seedRateKeypad(effectiveCaptureRate === null ? null : toCaptureDisplay(effectiveCaptureRate));
   };
   const commitRateKeypad = () => {
     if (rateKeypadDigits !== null) {
@@ -617,8 +631,8 @@ export function AmountStep({
             // no hay ninguna pantalla en la app que resuelva
             // `needs_capture_fx` después (a diferencia de `needs_fx`
             // cuenta→base, que sí tiene `/accounts/resolve-fx`). Tocarlo
-            // abre el mismo teclado de tasa que la rama de arriba, arrancando
-            // en 1 — la persona que ya sabe el tipo de cambio del día
+            // abre el mismo teclado de tasa que la rama de arriba, vacío
+            // — la persona que ya sabe el tipo de cambio del día
             // (viaje, ticket con la conversión impresa) puede cargarlo sin
             // salir de la captura.
             <button type="button" onClick={openCaptureRateKeypad} className="t-caption tap-44" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-muted)" }}>
@@ -712,6 +726,9 @@ export function AmountStep({
       <Sheet open={rateKeypadDigits !== null} title={t("capture.editRate")} onClose={() => setRateKeypadDigits(null)}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ textAlign: "center" }}>
+            <div className="t-caption text-text-muted">
+              {`1 ${(rateKeypadTarget === "capture" ? (captureNumeratorIsCaptured ? currency : account?.currencyCode) : rateNumeratorIsSource ? account?.currencyCode : counterAccount?.currencyCode) ?? ""} =`}
+            </div>
             <div style={{ fontFamily: "var(--font-sans)", fontSize: "var(--text-hero-size)", lineHeight: "var(--text-hero-line)", fontWeight: 600, marginTop: 4 }}>
               {/* La moneda del DENOMINADOR de lo que se está tipeando: en
                   "1 USD = X UYU", lo que se tipea son UYU. Cambia según cuál

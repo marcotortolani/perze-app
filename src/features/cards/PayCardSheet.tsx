@@ -59,10 +59,12 @@ type Step = "source" | "amount" | "reconcile";
 export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, installmentDebts, household, userId, numberLocale, locale, onClose, onPaid }: PayCardSheetProps) {
   const t = useTranslations();
   const router = useRouter();
-  const [step, setStep] = useState<Step>("source");
+  const [chosenStep, setStep] = useState<Step>("source");
   // Por id y no una copia: tras "Ajustar saldo" el saldo tiene que ser el nuevo.
   const [sourceId, setSourceId] = useState<string | null>(null);
   const source = accounts.find((a) => a.id === sourceId) ?? null;
+  // Si el origen desaparece a mitad del pago (sync), se vuelve a elegir.
+  const step: Step = source ? chosenStep : "source";
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [now] = useState(() => new Date());
   const { data: transactions } = useTransactions(household.id);
@@ -97,7 +99,9 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   // Lo tipeado en el campo de origen, mientras se lo está editando. Un 0 (o
   // vacío) no es un débito: se usa el derivado de la tasa.
   const typedSource = activeField === "source" && source ? safeEvaluate(sourceExpr, source.currencyCode, numberLocale) : null;
-  const impliedRate = crossCurrency && typedSource && typedSource.amount > 0n ? rateFromAmounts(typedSource, cardMoney) : null;
+  // Con la tarjeta en 0 (campo vacío) no hay tasa implícita: sería 0.
+  const typedRate = crossCurrency && typedSource && typedSource.amount > 0n ? rateFromAmounts(typedSource, cardMoney) : null;
+  const impliedRate = typedRate !== null && typedRate > 0n ? typedRate : null;
   // `rate` = unidades de `card.currencyCode` por 1 unidad de
   // `source.currencyCode` — misma dirección que `useSuggestedFxRate(source, card)`
   // y que `counterFxRateOverride` en el resto de la captura. La implícita del
@@ -176,7 +180,7 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   };
 
   const selectSource = (a: AccountRow) => {
-    setSourceId(a.id);
+    switchSource(a);
     // Precarga el monto sugerido — pagar el total es lo más común; si el
     // usuario quiere otra cosa, edita desde acá en vez de arrancar de cero
     // (antes obligaba a tipear el monto entero siempre, incluso cuando
@@ -246,11 +250,7 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   // la tarjeta y cambiarlo, el monto de origen se recalcule con la MISMA
   // tasa que el usuario recién ajustó, no con la sugerida original.
   const focusCardField = () => {
-    if (activeField === "source" && source) {
-      const typedSource = safeEvaluate(sourceExpr, source.currencyCode, numberLocale);
-      const impliedRate = typedSource.amount > 0n ? rateFromAmounts(typedSource, cardMoney) : null;
-      if (impliedRate !== null) setRateOverride(impliedRate);
-    }
+    if (impliedRate !== null) setRateOverride(impliedRate);
     setActiveField("card");
   };
 

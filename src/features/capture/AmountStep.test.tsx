@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
-import { rateFromInteger } from "@/lib/fx/rate";
+import { invertRate, rateFromInteger } from "@/lib/fx/rate";
 import messages from "../../../messages/es.json";
 import { AmountStep, type AmountStepProps } from "./AmountStep";
 
@@ -125,5 +125,29 @@ describe("#057 AmountStep: sin cotización", () => {
     fx.isLoading = true;
     renderStep({ currency: "USD" });
     expect(button("Cargar tipo de cambio")).toBeNull();
+  });
+
+  it("el teclado de tasa arranca vacío (nunca 1) y ancla en USD: 40 es 1 USD = 40 UYU", () => {
+    const usd = account({ id: "Dólares", currencyCode: "USD", currentBalance: 1_000n });
+    const onCaptureFxRateChange = vi.fn();
+    renderStep({ kind: "expense", accountId: usd.id, counterAccountId: null, currency: "UYU" }, { account: usd, counterAccount: undefined, onCaptureFxRateChange });
+    fireEvent.click(button("Cargar tipo de cambio")!);
+    const dialog = within(screen.getByRole("dialog"));
+    const done = dialog.getByRole("button", { name: messages.currenciesPage.keypadDone }) as HTMLButtonElement;
+    expect(done.disabled).toBe(true);
+    expect(dialog.getByText("1 USD =")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "4" }));
+    fireEvent.click(dialog.getByRole("button", { name: "0" }));
+    fireEvent.click(done);
+    expect(onCaptureFxRateChange).toHaveBeenCalledWith(invertRate(rateFromInteger(40)));
+  });
+});
+
+describe("#057 AmountStep: transferencia estacionada", () => {
+  it("el monto que espera se muestra en la moneda de su origen aunque cambie la cuenta del ingreso", () => {
+    const usd = account({ id: "Dólares", currencyCode: "USD" });
+    const parkedDraft = { kind: "transfer", amountExpression: "50", currency: "", accountId: usd.id, counterAccountId: dest.id, amountPinnedTo: "account" } as CaptureDraft;
+    renderStep({ kind: "income", counterAccountId: null }, { accounts: [source, dest, usd], counterAccount: undefined, parkedDraft });
+    expect(screen.getByText(/tu transferencia de US\$/)).toBeTruthy();
   });
 });
