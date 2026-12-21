@@ -40,6 +40,17 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.63.1 — 21 de diciembre de 2026
+
+### Mejorado
+
+- Si una cuenta no tiene saldo para una transferencia o para pagar la tarjeta, ahora podés cargar un ingreso, ajustar el saldo o usar otra cuenta desde el mismo aviso.
+- Cuando falta el tipo de cambio, te avisamos y podés cargarlo ahí mismo; si la cuenta no tiene saldo, no se guarda.
+
+### Arreglado
+
+- Al pagar la tarjeta en otra moneda, el pago queda con el monto que escribiste como salida de tu cuenta.
+
 ## 0.63.0 — 19 de diciembre de 2026
 
 - El token de Más → Atajo de Apple Pay ahora también sirve para que un script u otra herramienta te cargue gastos en "Por revisar", con un límite de 30 por minuto. Sigue siendo solo escritura de borradores: no ve tus datos y lo revocás cuando quieras.

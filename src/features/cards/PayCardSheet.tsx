@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -17,11 +18,18 @@ import { todayIso } from "@/lib/repos/ids";
 import { cardPaymentSources } from "@/lib/analytics/card-cycle";
 import { payCard, isValidPayAmount, type PayCardResult } from "@/features/cards/pay-card";
 import { amountToExpression } from "@/features/capture/AmountStep";
+import { FundsShortfallNotice } from "@/features/capture/FundsShortfallNotice";
+import { checkFunds, fundsCheckBlocks, pickAlternativeAccount } from "@/features/capture/insufficient-funds";
+import { useTransactions } from "@/hooks/use-transactions";
+import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
 import { ACCOUNT_KIND_ICON } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
 import type { AccountGroupRow, AccountRow, HouseholdRow } from "@/lib/db/schema";
 import type { Debt } from "@/lib/repos/debts-repo";
 import type { Locale } from "@/i18n/formatting";
+
+// Carga diferida, como en `AmountStep`: solo hace falta al abrirlo.
+const AdjustBalanceSheet = dynamic(() => import("@/features/capture/AdjustBalanceSheet").then((mod) => mod.AdjustBalanceSheet), { ssr: false });
 
 export interface PayCardSheetProps {
   open: boolean;
@@ -51,8 +59,15 @@ type Step = "source" | "amount" | "reconcile";
 export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, installmentDebts, household, userId, numberLocale, locale, onClose, onPaid }: PayCardSheetProps) {
   const t = useTranslations();
   const router = useRouter();
-  const [step, setStep] = useState<Step>("source");
-  const [source, setSource] = useState<AccountRow | null>(null);
+  const [chosenStep, setStep] = useState<Step>("source");
+  // Por id y no una copia: tras "Ajustar saldo" el saldo tiene que ser el nuevo.
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const source = accounts.find((a) => a.id === sourceId) ?? null;
+  // Si el origen desaparece a mitad del pago (sync), se vuelve a elegir.
+  const step: Step = source ? chosenStep : "source";
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [now] = useState(() => new Date());
+  const { data: transactions } = useTransactions(household.id);
   const [expr, setExpr] = useState("");
   const [saving, setSaving] = useState(false);
   // Origen ≠ moneda de la tarjeta: dos campos editables enlazados por una
@@ -80,29 +95,42 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   const sources = cardPaymentSources(accounts, card);
   const crossCurrency = source !== null && source.currencyCode !== card.currencyCode;
   const suggestedRate = useSuggestedFxRate(household.id, source?.currencyCode, card.currencyCode);
+  const cardMoney: Money = safeEvaluate(expr, card.currencyCode, numberLocale);
+  // Lo tipeado en el campo de origen, mientras se lo está editando. Un 0 (o
+  // vacío) no es un débito: se usa el derivado de la tasa.
+  const typedSource = activeField === "source" && source ? safeEvaluate(sourceExpr, source.currencyCode, numberLocale) : null;
+  // Con la tarjeta en 0 (campo vacío) no hay tasa implícita: sería 0.
+  const typedRate = crossCurrency && typedSource && typedSource.amount > 0n ? rateFromAmounts(typedSource, cardMoney) : null;
+  const impliedRate = typedRate !== null && typedRate > 0n ? typedRate : null;
   // `rate` = unidades de `card.currencyCode` por 1 unidad de
   // `source.currencyCode` — misma dirección que `useSuggestedFxRate(source, card)`
-  // y que `counterFxRateOverride` en el resto de la captura.
-  const currentRate: ScaledRate | null = rateOverride ?? suggestedRate.data?.rate ?? null;
+  // y que `counterFxRateOverride` en el resto de la captura. La implícita del
+  // monto que se está tipeando manda: es la que se guarda al confirmar.
+  const currentRate: ScaledRate | null = impliedRate ?? rateOverride ?? suggestedRate.data?.rate ?? null;
 
-  const cardMoney: Money = safeEvaluate(expr, card.currencyCode, numberLocale);
-  // Monto de origen a mostrar/usar: si se está editando ESE campo, el
-  // valor tipeado tal cual (crudo, puede estar a mitad de escribir); si
-  // no, se DERIVA del monto de la tarjeta con la tasa vigente — nunca dos
-  // fuentes de verdad para el mismo número.
-  const sourceMoney: Money | null =
-    activeField === "source"
-      ? safeEvaluate(sourceExpr, source?.currencyCode ?? card.currencyCode, numberLocale)
-      : crossCurrency && currentRate !== null
-        ? convert(cardMoney, source!.currencyCode, invertRate(currentRate))
-        : null;
-  // Cuánto sale REALMENTE de la cuenta de origen, en su propia moneda —
-  // en cross-currency es `sourceMoney`; en la misma moneda no hay
-  // conversión, el monto de la tarjeta ES el débito. Sirve para el gate de
-  // saldo insuficiente, sin importar cuál de los dos campos se esté
-  // editando en este momento.
-  const debitAmount = crossCurrency ? (sourceMoney?.amount ?? null) : cardMoney.amount;
-  const insufficientFunds = source !== null && debitAmount !== null && debitAmount > source.currentBalance;
+  const derivedSource: Money | null = crossCurrency && currentRate !== null ? convert(cardMoney, source!.currencyCode, invertRate(currentRate)) : null;
+  // Monto de origen a mostrar: si se está editando ESE campo, el valor tipeado
+  // tal cual; si no, se DERIVA del monto de la tarjeta con la tasa vigente —
+  // nunca dos fuentes de verdad para el mismo número.
+  const sourceMoney: Money | null = typedSource ?? derivedSource;
+  // Cuánto sale REALMENTE de la cuenta de origen, en su propia moneda. `null` =
+  // otra moneda y sin tasa. En la misma moneda el monto de la tarjeta ES el débito.
+  const debitAmount = crossCurrency ? (typedSource && typedSource.amount > 0n ? typedSource.amount : (derivedSource?.amount ?? null)) : cardMoney.amount;
+  // Acá se chequea CUALQUIER origen, también los pasivos (gate de siempre).
+  const fundsCheck = source ? checkFunds({ debit: debitAmount, available: source.currentBalance, hasAmount: isValidPayAmount(expr, card.currencyCode, numberLocale) }) : null;
+  const blocked = fundsCheckBlocks(fundsCheck);
+  const shownCheck = fundsCheck?.status === "unknownNoRate" && suggestedRate.isLoading ? null : fundsCheck;
+  const alternative =
+    shownCheck && source && pinUnlocked
+      ? pickAlternativeAccount({
+          accounts: sources,
+          current: source,
+          debit: shownCheck.status === "short" ? shownCheck.debit : cardMoney.amount,
+          currency: shownCheck.status === "short" ? source.currencyCode : card.currencyCode,
+          transactions: transactions ?? [],
+          now,
+        })
+      : null;
   // El rate interno (`currentRate`) es "unidades de card por 1 de origen".
   // Para mostrar/leer, `docs/02-design-system.md` fija que si USD
   // participa, SIEMPRE es la moneda ancla ("1 USD = X"), sin importar de
@@ -143,7 +171,8 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
 
   const reset = () => {
     setStep("source");
-    setSource(null);
+    setSourceId(null);
+    setAdjustOpen(false);
     setExpr("");
     setActiveField("card");
     setSourceExpr("");
@@ -151,7 +180,7 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   };
 
   const selectSource = (a: AccountRow) => {
-    setSource(a);
+    switchSource(a);
     // Precarga el monto sugerido — pagar el total es lo más común; si el
     // usuario quiere otra cosa, edita desde acá en vez de arrancar de cero
     // (antes obligaba a tipear el monto entero siempre, incluso cuando
@@ -163,6 +192,24 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   const handleClose = () => {
     reset();
     onClose();
+  };
+
+  // "Usar {cuenta}": conserva el monto de la tarjeta; lo del origen anterior no aplica.
+  const switchSource = (a: AccountRow) => {
+    setSourceId(a.id);
+    setActiveField("card");
+    setSourceExpr("");
+    setRateOverride(null);
+  };
+
+  // #057 — a diferencia de la captura, acá no hay borrador que estacionar: se
+  // cierra el pago y `/add` arranca con el ingreso precargado.
+  const addIncome = () => {
+    if (!source) return;
+    const params = new URLSearchParams({ prefillKind: "income", prefillAccountId: source.id, prefillCurrency: source.currencyCode });
+    if (pinUnlocked && shownCheck?.status === "short") params.set("prefillAmountExpression", amountToExpression(shownCheck.shortfall.shortfall, source.currencyCode, locale));
+    handleClose();
+    router.push(`/add?${params.toString()}`);
   };
 
   const runSave = async (declareSettled: boolean, delta: bigint) => {
@@ -203,11 +250,7 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
   // la tarjeta y cambiarlo, el monto de origen se recalcule con la MISMA
   // tasa que el usuario recién ajustó, no con la sugerida original.
   const focusCardField = () => {
-    if (activeField === "source" && source) {
-      const typedSource = safeEvaluate(sourceExpr, source.currencyCode, numberLocale);
-      const impliedRate = typedSource.amount > 0n ? rateFromAmounts(typedSource, cardMoney) : null;
-      if (impliedRate !== null) setRateOverride(impliedRate);
-    }
+    if (impliedRate !== null) setRateOverride(impliedRate);
     setActiveField("card");
   };
 
@@ -336,6 +379,20 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
                 </div>
               </>
             )}
+            {/* Arriba del teclado: debajo, las salidas quedan fuera de la vista en un teléfono. */}
+            <FundsShortfallNotice
+              check={shownCheck}
+              purpose="cardPayment"
+              account={source}
+              converted={crossCurrency}
+              locked={!pinUnlocked}
+              alternative={alternative}
+              pulse={0}
+              rateAction={{ label: t("capture.funds.setSourceAmount"), onClick: focusSourceField }}
+              onAddIncome={addIncome}
+              onAdjustBalance={LIABILITY_ACCOUNT_KINDS.has(source.kind) ? undefined : () => setAdjustOpen(true)}
+              onUseAccount={switchSource}
+            />
             {/* `operators={false}`: acá se edita un monto único ya precargado,
                 no se arma una expresión — sumar/restar/multiplicar/dividir
                 no tienen ningún efecto que el usuario pueda predecir en
@@ -348,19 +405,18 @@ export function PayCardSheet({ open, card, cardGroup, accounts, expectedDue, ins
                 setActive((s) => (k === "backspace" ? s.slice(0, -1) : s + k));
               }}
               onClear={() => (activeField === "source" ? setSourceExpr("") : setExpr(""))}
-              onSubmit={saving || insufficientFunds || !isValidPayAmount(expr, card.currencyCode, numberLocale) ? undefined : handleConfirmAmount}
+              onSubmit={saving || blocked || !isValidPayAmount(expr, card.currencyCode, numberLocale) ? undefined : handleConfirmAmount}
             />
-            {insufficientFunds ? (
-              <p className="t-caption" style={{ textAlign: "center", color: "var(--critical)", margin: 0 }}>
-                {t("capture.insufficientFunds", { account: source.name })}
-              </p>
-            ) : null}
-            <Button disabled={saving || insufficientFunds || !isValidPayAmount(expr, card.currencyCode, numberLocale)} onClick={handleConfirmAmount}>
+            <Button disabled={saving || blocked || !isValidPayAmount(expr, card.currencyCode, numberLocale)} onClick={handleConfirmAmount}>
               {t("cardCyclePage.confirmSettle")}
             </Button>
           </div>
         ) : null}
       </Sheet>
+
+      {adjustOpen && source ? (
+        <AdjustBalanceSheet open onClose={() => setAdjustOpen(false)} account={source} debit={fundsCheck?.status === "short" ? fundsCheck.debit : null} purpose="cardPayment" />
+      ) : null}
 
       <Sheet open={open && step === "reconcile"} title={t("cardCyclePage.settleExpectedTitle")} onClose={handleClose} height={320}>
         {source

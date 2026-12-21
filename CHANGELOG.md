@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.63.1] — 2026-12-21
+
+### Saldo insuficiente con salida en transferencias, pago de tarjeta y gasto sin cotización (#057)
+
+Sin cambios de esquema ni dependencias.
+
+- **Captura**: las transferencias desde una cuenta de liquidez sin saldo muestran `FundsShortfallNotice` (Cargar ingreso, Ajustar saldo, Usar otra cuenta, nunca el destino) en vez de la línea crítica. "Usar {cuenta}" conserva la moneda del monto y el destino. La edición de un movimiento sigue igual y los pasivos pueden seguir en negativo.
+- **`PayCardSheet`**: mismo aviso y salidas; "Cargar ingreso" abre `/add` precargado (`prefillAccountId`). La cuenta de origen se deriva por id (tras ajustar el saldo se ve el nuevo).
+- **Sin cotización** (nunca rate 1): con saldo <= 0 se bloquea; con saldo positivo no se bloquea y el aviso propone cargar la tasa o usar otra cuenta.
+- **Arreglos**: una transferencia tipeada en otra moneda que la del origen ahora se convierte para el chequeo de saldo; en `PayCardSheet`, confirmar mientras se edita el monto de origen guardaba con la tasa sugerida en vez de la tipeada. El teclado de tasa sin cotización arrancaba en 1: ahora arranca vacío, muestra "1 USD =" y ancla en USD si participa.
+
+---
+
 ## [0.63.0] — 2026-12-19
 
 ### Token personal y endpoint de captura (#088)

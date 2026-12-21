@@ -22,10 +22,11 @@ import type { AccountRow } from "@/lib/db/schema";
 export interface AdjustBalanceSheetProps {
   open: boolean;
   onClose: () => void;
-  /** La cuenta del gasto (de liquidez: los pasivos nunca llegan acá). */
+  /** La cuenta de origen (de liquidez: los pasivos nunca llegan acá). */
   account: AccountRow | undefined;
-  /** Cuánto descuenta el gasto, en la moneda de la cuenta — solo para la pista. */
-  debit: bigint;
+  /** Cuánto se descuenta, en la moneda de la cuenta — solo para la pista. `null` = sin cotización, sin pista. */
+  debit: bigint | null;
+  purpose: "expense" | "transfer" | "cardPayment";
 }
 
 /**
@@ -35,7 +36,7 @@ export interface AdjustBalanceSheetProps {
  * captura y se perdería el borrador. El ajuste es auditable y se puede
  * deshacer desde el toast.
  */
-export function AdjustBalanceSheet({ open, onClose, account, debit }: AdjustBalanceSheetProps) {
+export function AdjustBalanceSheet({ open, onClose, account, debit, purpose }: AdjustBalanceSheetProps) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const haptic = useHaptics();
@@ -84,7 +85,7 @@ export function AdjustBalanceSheet({ open, onClose, account, debit }: AdjustBala
         t("common.undoFailed")
       );
     } catch {
-      // El sheet queda abierto y el gasto intacto: se puede reintentar.
+      // El sheet queda abierto y el borrador intacto: se puede reintentar.
       setFailed(true);
     } finally {
       setSaving(false);
@@ -105,9 +106,11 @@ export function AdjustBalanceSheet({ open, onClose, account, debit }: AdjustBala
             {t("accountsPage.reconcile.yourRecord")}{" "}
             <Amount value={currentBalance} size="label" showSign={false} polarity="neutral" tabular privacy={!pinUnlocked} />
           </div>
-          <div style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)" }}>
-            {t("capture.funds.adjustHint", { debit: formatAmount(money(debit, account.currencyCode), { showSign: false }) })}
-          </div>
+          {debit !== null ? (
+            <div style={{ marginTop: 4, fontSize: 13, color: "var(--text-muted)" }}>
+              {t("capture.funds.adjustHint", { purpose, debit: formatAmount(money(debit, account.currencyCode), { showSign: false }) })}
+            </div>
+          ) : null}
           {negativeLiquidity ? (
             <p role="alert" style={{ marginTop: 8, fontSize: 14, color: "var(--text-primary)" }}>
               {t("accountsPage.reconcile.liquidityNegative")}
@@ -115,7 +118,7 @@ export function AdjustBalanceSheet({ open, onClose, account, debit }: AdjustBala
           ) : null}
           {failed ? (
             <p role="alert" style={{ marginTop: 8, fontSize: 14, color: "var(--text-primary)" }}>
-              {t("capture.funds.adjustFailed")}
+              {t("capture.funds.adjustFailed", { purpose })}
             </p>
           ) : null}
         </div>

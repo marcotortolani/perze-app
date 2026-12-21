@@ -10,7 +10,7 @@ const PREFILLABLE_KINDS: readonly CaptureKind[] = ["income", "expense", "transfe
  * contra el reset-on-mount que existía antes.
  *
  * Dos orígenes distintos, mismo mecanismo:
- * - `prefillKind`/`prefillCounterAccountId`/`prefillAmountExpression`/
+ * - `prefillKind`/`prefillAccountId`/`prefillCounterAccountId`/`prefillAmountExpression`/
  *   `prefillCurrency`/`prefillAmountPinnedTo` — flujos que empujan a
  *   `/add` con algo ya decidido (p. ej. "pagar tarjeta": destino fijo,
  *   monto anclado al destino). `prefillKind` acepta los tres kinds, no
@@ -28,6 +28,10 @@ export function draftFromSearchParams(searchParams: URLSearchParams): Partial<Ca
   if (prefillKind && (PREFILLABLE_KINDS as readonly string[]).includes(prefillKind)) {
     prefill.kind = prefillKind as CaptureKind;
   }
+
+  // #057 — "Cargar ingreso" desde `PayCardSheet`: la cuenta con poco saldo.
+  const prefillAccountId = searchParams.get("prefillAccountId");
+  if (prefillAccountId) prefill.accountId = prefillAccountId;
 
   const prefillCounterAccountId = searchParams.get("prefillCounterAccountId");
   if (prefillCounterAccountId) prefill.counterAccountId = prefillCounterAccountId;

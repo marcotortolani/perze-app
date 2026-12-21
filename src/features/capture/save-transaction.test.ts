@@ -5,9 +5,10 @@ import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { payeesRepo } from "@/lib/repos/payees-repo";
 import { seedManualOverride } from "@/lib/fx/__fixtures__/seed-manual-override";
 import { invertRate, rateFromInteger } from "@/lib/fx/rate";
-import type { HouseholdRow } from "@/lib/db/schema";
+import type { AccountRow, HouseholdRow } from "@/lib/db/schema";
 import type { CaptureDraft } from "@/stores/capture-draft-store";
-import { computeExpenseDebitAmount, hasNonZeroAmount, saveDraftAsTransaction, saveDraftWithDetails } from "./save-transaction";
+import { computeExpenseDebitAmount,
+  computeTransferDebitAmount, hasNonZeroAmount, saveDraftAsTransaction, saveDraftWithDetails } from "./save-transaction";
 
 describe("hasNonZeroAmount — elegir categoría antes de tipear el monto no debería poder guardar en $0", () => {
   it("expresión vacía no es un monto válido", () => {
@@ -647,5 +648,26 @@ describe("saveDraftAsTransaction — tasa de tarjeta del día (#018)", () => {
     });
 
     expect(tx.originalRate).toBe(GENERAL_UYU_TO_USD);
+  });
+});
+
+describe("#057 computeTransferDebitAmount sin anclar", () => {
+  const usd = { currencyCode: "USD" } as AccountRow;
+  const uyu = { currencyCode: "UYU" } as AccountRow;
+  const draft = (over: Partial<CaptureDraft> = {}) => baseDraft({ kind: "transfer", amountExpression: "4200", currency: "UYU", ...over });
+  const USD_PER_UYU = rateFromInteger(1) / 40n;
+
+  it("convierte la moneda tipeada a la de la cuenta de origen", () => {
+    expect(computeTransferDebitAmount(draft(), usd, uyu, null, "es-UY", USD_PER_UYU)).toBe(10_500n);
+    expect(computeTransferDebitAmount(draft({ captureFxRateOverride: rateFromInteger(1) / 50n }), usd, uyu, null, "es-UY", USD_PER_UYU)).toBe(8_400n);
+  });
+
+  it("sin tasa es null, nunca 1", () => {
+    expect(computeTransferDebitAmount(draft(), usd, uyu, rateFromInteger(1), "es-UY")).toBeNull();
+  });
+
+  it("en la moneda de la cuenta no cambia nada", () => {
+    expect(computeTransferDebitAmount(draft({ currency: "" }), usd, uyu, null, "es-UY")).toBe(420_000n);
+    expect(computeTransferDebitAmount(draft(), uyu, usd, null, "es-UY", USD_PER_UYU)).toBe(420_000n);
   });
 });
