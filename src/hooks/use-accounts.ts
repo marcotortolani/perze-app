@@ -2,6 +2,8 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountsRepo } from "@/lib/repos/accounts-repo";
+import { reorderedSortOrders } from "@/lib/reference/account-order";
+import type { AccountRow } from "@/lib/db/schema";
 
 export function accountsKey(householdId: string) {
   return ["accounts", householdId] as const;
@@ -18,6 +20,31 @@ export function useAccounts(householdId: string | undefined) {
 export function useInvalidateAccounts(householdId: string | undefined) {
   const queryClient = useQueryClient();
   return () => householdId && queryClient.invalidateQueries({ queryKey: accountsKey(householdId), refetchType: "all" });
+}
+
+/**
+ * CON-E01: mueve una cuenta dentro de su grupo de moneda y persiste el
+ * `sortOrder` de las que cambiaron. El caché se actualiza antes de escribir:
+ * si no, al soltar la fila vuelve a su lugar viejo hasta el refetch.
+ */
+export function useReorderAccounts(householdId: string | undefined) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateAccounts(householdId);
+  return async (group: AccountRow[], fromIndex: number, toIndex: number): Promise<void> => {
+    if (!householdId) return;
+    const changes = reorderedSortOrders(group, fromIndex, toIndex);
+    queryClient.setQueryData<AccountRow[]>(accountsKey(householdId), (rows) =>
+      rows?.map((a) => {
+        const sortOrder = changes.get(a.id);
+        return sortOrder === undefined ? a : { ...a, sortOrder };
+      })
+    );
+    try {
+      await Promise.all([...changes].map(([id, sortOrder]) => accountsRepo.update(id, { sortOrder })));
+    } finally {
+      invalidate();
+    }
+  };
 }
 
 export function accountKey(id: string) {

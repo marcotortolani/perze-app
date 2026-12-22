@@ -768,7 +768,8 @@
    "archived": "Archived",
    "creditLimitUsage": "{percent}% of limit",
    "errorWhat": "We couldn't load your accounts.",
-   "reorder": "Reorder {name}"
+   "reorder": "Reorder {name}",
+   "position": "Position {index} of {total}"
   },
   "moveUp": "Move up",
   "moveDown": "Move down",

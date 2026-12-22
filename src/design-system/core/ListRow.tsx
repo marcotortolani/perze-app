@@ -25,6 +25,8 @@ export interface ListRowProps {
   chevron?: boolean | undefined;
   /** Control final, p. ej. un Switch. Si está presente la fila es un div clickeable, nunca un botón. */
   right?: ReactNode | undefined;
+  /** Tope de líneas de `label` y `meta`, cada uno con elipsis al final. Sin definir: `label` en una sola línea y `meta` sin tope. */
+  maxLines?: number | undefined;
   destructive?: boolean | undefined;
   disabled?: boolean | undefined;
   onClick?: (() => void) | undefined;
@@ -41,6 +43,7 @@ export function ListRow({
   variant = "navigation",
   chevron,
   right,
+  maxLines,
   destructive = false,
   disabled = false,
   onClick,
@@ -60,6 +63,10 @@ export function ListRow({
       : variant === "action"
         ? "var(--primary-ink)"
         : "var(--text-primary)";
+
+  const clamp: CSSProperties | null = maxLines
+    ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: maxLines, overflow: "hidden", whiteSpace: "normal", overflowWrap: "anywhere" }
+    : null;
 
   return (
     <Tag
@@ -111,12 +118,13 @@ export function ListRow({
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
+            ...clamp,
           }}
         >
           {label}
         </span>
         {meta ? (
-          <span style={{ display: "block", font: "500 13px/18px var(--font-sans)", color: "var(--text-muted)", marginTop: 1 }}>
+          <span style={{ display: "block", font: "500 13px/18px var(--font-sans)", color: "var(--text-muted)", marginTop: 1, ...clamp }}>
             {meta}
           </span>
         ) : null}
