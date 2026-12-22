@@ -81,6 +81,8 @@
   },
   "sidebar": {
    "navLabel": "Main navigation",
+   "expand": "Expand navigation",
+   "collapse": "Collapse navigation",
    "money": "Money",
    "people": "People",
    "system": "System"
@@ -680,7 +682,6 @@
    "loadErrorNext": "Your transactions are still saved on this device."
   },
   "detail": {
-   "windowTitle": "Transaction",
    "selectPrompt": "Pick a transaction from the list to see its detail here.",
    "categoryRadarTitle": "Spending by category · last period",
    "categoryRadarTitleCurrent": "Spending by category · this period",

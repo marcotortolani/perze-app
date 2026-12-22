@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.64.0] — 2026-12-22
+
+### Riel de navegación y split desde 1024 px (#135)
+
+Sin migración de Supabase ni dependencias nuevas.
+
+- **Problema**: entre 1024 y 1279 px la lista quedaba en unos 364 px y el detalle se abría como ventana.
+- **`Sidebar rail`**: riel de íconos de 72 px (`--sidebar-rail-width`) con tooltips y foco visible; se expande por encima del contenido y se cierra con Escape, click afuera, al salir el foco o al navegar.
+- **Cortes**: `SPLIT_BREAKPOINT` pasa a 1024; `WIDE_BREAKPOINT` (1280) conserva la sidebar completa y el home en dos columnas. `Modal` en ventana queda solo para los flujos.
+- **`MasterDetailSplit`**: lista ≥ 360 px y detalle ≥ 480 px; desde 1280 la geometría no cambia.
+- **Listas angostas**: debajo de 1280, el botón "Pagar" de Facturación va debajo de la fila y la lista de usuarios con detalle abierto usa tarjetas.
+- **Íconos**: "Tipos de cambio" (monedas) y "Reglas" (rayo) dejan de compartir ícono con "Recurrentes".
+
+---
+
 ## [0.63.1] — 2026-12-21
 
 ### El cliente conoce los overrides generales de tasa ya cerrados (#060)

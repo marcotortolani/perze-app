@@ -10,19 +10,22 @@ import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
  * `invoices` y `more/admin/users`. La selección sigue siendo un search param
  * (CLAUDE.md: nunca slot paralelo); este componente solo dibuja el layout.
  *
- * - `size="default"`: detalle de 340–504px (cuentas, facturas, usuarios).
- * - `size="wide"`: 360–560px, para el split de movimientos, cuya columna también
+ * - `size="default"`: detalle de 480–504px (cuentas, facturas, usuarios).
+ * - `size="wide"`: 480–560px, para el split de movimientos, cuya columna también
  *   aloja el calendario. La geometría NO depende de quién ocupa la columna: un
  *   ancho que cambie al abrir un detalle produce un salto justo al abrirlo.
  * - `transitionKey`: si se pasa, el detalle se envuelve en `DetailPanelTransition`
  *   con esa key. Sin key (p. ej. usuarios, donde el split recién aparece al haber
  *   selección) no hay nada que animar.
  *
+ * #135 — pisos de 360px (lista) y 480px (detalle): a 1024, con el riel de 72px,
+ * quedan 880px útiles (376/504 y 360/520). Desde 1280 la geometría es la de antes.
+ *
  * Las clases son literales a propósito: Tailwind solo genera las que ve enteras.
  */
 const SIZES = {
-  default: { grid: "grid-cols-[minmax(0,1fr)_minmax(340px,504px)]", detail: "max-w-126" },
-  wide: { grid: "grid-cols-[minmax(0,1fr)_minmax(360px,560px)]", detail: "" },
+  default: { grid: "grid-cols-[minmax(360px,1fr)_minmax(480px,504px)]", detail: "max-w-126" },
+  wide: { grid: "grid-cols-[minmax(360px,1fr)_minmax(480px,560px)]", detail: "" },
 } as const;
 
 export interface MasterDetailSplitProps {

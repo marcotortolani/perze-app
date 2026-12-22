@@ -131,6 +131,7 @@ import {
   ScissorsIcon,
   ShieldCheckIcon,
   ShoppingCartIcon,
+  SidebarSimpleIcon,
   SignOutIcon,
   SkullIcon,
   SneakerIcon,
@@ -258,6 +259,8 @@ export const ICONS = {
   "trending-up": TrendUpIcon,
   // B4 — logout (más/ajustes), agregado con el fix de sesión.
   "sign-out": SignOutIcon,
+  // #135 — expandir/colapsar el riel de navegación.
+  sidebar: SidebarSimpleIcon,
   "square-half": SquareHalfIcon,
   "squares-four": SquaresFourIcon,
   storefront: StorefrontIcon,
