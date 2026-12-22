@@ -6,6 +6,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.64.0] — 2026-12-22
+
+### "Nueva cuenta": descartar con deshacer (#136)
+
+Sin migración ni dependencias nuevas.
+
+- **Esc y la X con campos tocados** cierran, muestran "Borrador descartado · Deshacer" y Deshacer reabre `/accounts/new` en el paso de detalles con los datos. Vale para la ventana de desktop, el modal de mobile y la pantalla completa. Editar una cuenta no cambia.
+- **`account-draft.ts`**: `AccountDraft`, su estado inicial, `isAccountDraftDirty` y `accountDismissPolicy` (la réplica de `capture-dismiss`). "Tocado" ya no depende del paso: volver a la lista de tipos no hace que el click afuera tire lo tipeado.
+- **`src/lib/discarded-draft.ts`**: el borrador descartado en memoria pasa a ser un slot genérico (`createDiscardedDraftSlot`), uno por flujo; la captura lo usa sin cambiar de comportamiento.
+
+---
+
 ## [0.63.1] — 2026-12-21
 
 ### El cliente conoce los overrides generales de tasa ya cerrados (#060)

@@ -1,14 +1,15 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Chip, Icon, IconButton, Input, Keypad, ListRow, OptionCard, SegmentedControl, Sheet, Switch } from "@/design-system";
-import { useModalWindow, type ModalDismissRef } from "@/components/modal";
+import { useModalWindow, type ModalDismissRef, type ModalDismissSource } from "@/components/modal";
 import { ScreenShell } from "@/components/screen-shell";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression } from "@/lib/money/keypad";
-import { decimalsFor, decimalsForNewCurrency } from "@/lib/money/decimals";
+import { decimalsForNewCurrency } from "@/lib/money/decimals";
 import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { accountGroupsRepo } from "@/lib/repos/account-groups-repo";
 import { currenciesRepo } from "@/lib/repos/currencies-repo";
@@ -19,11 +20,13 @@ import { COUNTRIES, countryDisplayName, currencyDisplayName } from "@/lib/refere
 import { CountryCatalogSheet } from "@/components/country-catalog-sheet";
 import { CurrencyCatalogSheet } from "@/components/currency-catalog-sheet";
 import { ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
-import { ACCOUNT_COLOR_KEYS, accountColorVar, type AccountColorKey } from "@/lib/reference/account-colors";
+import { ACCOUNT_COLOR_KEYS, accountColorVar } from "@/lib/reference/account-colors";
 import { todayIso } from "@/lib/repos/ids";
 import { useAccountHasInvoices, visibilityChangeBlocked } from "@/features/invoices/account-visibility-guard";
 import type { AccountKind, AccountRow, Visibility } from "@/lib/db/schema";
 import { decimalSeparatorForLocale, numberLocaleForUiLocale, type Locale } from "@/i18n/formatting";
+import { showUndoToast } from "@/lib/undo-toast";
+import { accountDismissPolicy, accountDraftSlot, initialAccountDraft, moneyToKeypadExpr, type AccountDraft } from "./account-draft";
 
 const KIND_ICON: Record<AccountKind, IconName> = {
   cash: "banknote",
@@ -38,42 +41,40 @@ const KIND_ICON: Record<AccountKind, IconName> = {
   other: "more",
 };
 
-/**
- * Inverso de `evaluateKeypadExpression`: un monto guardado, como el string
- * crudo que el `<Keypad>` produciría si el usuario lo hubiera tipeado — sin
- * separador de miles (el keypad nunca lo muestra mientras se tipea) y sin
- * parte decimal si es cero, para no forzar ",00" en un monto entero. Así
- * el campo arranca en edición mostrando el valor real y editable en el
- * lugar, en vez de una vista previa aparte que se borra entera al tocar
- * la primera tecla.
- */
-function moneyToKeypadExpr(amount: bigint, currency: string, decimalSeparator: string): string {
-  const decimals = decimalsFor(currency);
-  const divisor = 10n ** BigInt(decimals);
-  const negative = amount < 0n;
-  const abs = negative ? -amount : amount;
-  const intPart = abs / divisor;
-  const fracPart = abs % divisor;
-  const fracStr = decimals > 0 && fracPart > 0n ? `${decimalSeparator}${fracPart.toString().padStart(decimals, "0")}` : "";
-  return `${negative ? "-" : ""}${intPart}${fracStr}`;
-}
-
 export interface AccountFormFlowProps {
   householdId: string;
   userId: string;
   existing?: AccountRow | undefined;
   onClose: () => void;
   onSaved: (account: AccountRow) => void;
-  /**
-   * #129 — solo dentro de la ventana de `Modal` en desktop: el click afuera
-   * no cierra si ya se tocó algún campo del formulario. Esc y la X siempre
-   * cierran (el formulario es corto de rehacer: sin toast de deshacer).
-   */
+  /** #129 — solo dentro de la ventana de `Modal`: el flujo decide si se puede cerrar (`accountDismissPolicy`). */
   dismissRef?: ModalDismissRef | undefined;
 }
 
-/** E3 — crear/editar cuenta. Bloque E, Fase 8. */
-export function AccountFormFlow({ householdId, userId, existing, onClose, onSaved, dismissRef }: AccountFormFlowProps) {
+/**
+ * E3 — crear/editar cuenta. Bloque E, Fase 8.
+ *
+ * #136 — "Deshacer" del toast de descarte reabre `/accounts/new` con el
+ * borrador restaurado. Se aplica en un efecto atado a `pathname` y no al
+ * montar, por el mismo motivo que en `CaptureFlow`: con `<Activity>` el flujo
+ * se remonta al OCULTAR la ruta, antes de que nadie pida deshacer. El `key`
+ * remonta el formulario para que cada campo arranque del borrador.
+ */
+export function AccountFormFlow(props: AccountFormFlowProps) {
+  const pathname = usePathname();
+  const isNew = !props.existing;
+  const [restored, setRestored] = useState<{ draft: AccountDraft; id: number } | null>(null);
+  useEffect(() => {
+    const draft = isNew ? accountDraftSlot.peek() : null;
+    // Sincronización genuina con la reapertura de la ruta, no derivable del render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (draft) setRestored((prev) => ({ draft, id: (prev?.id ?? 0) + 1 }));
+  }, [pathname, isNew]);
+  return <AccountForm key={restored?.id ?? 0} {...props} restored={restored?.draft} />;
+}
+
+function AccountForm({ householdId, userId, existing, onClose, onSaved, dismissRef, restored }: AccountFormFlowProps & { restored: AccountDraft | undefined }) {
+  const router = useRouter();
   const t = useTranslations();
   const inWindow = useModalWindow();
   const locale = useLocale() as Locale;
@@ -88,13 +89,14 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
     { id: "receivable", label: t("accounts.form.kindLabel.receivable"), description: t("accounts.form.kindDescription.receivable"), icon: KIND_ICON.receivable },
     { id: "other", label: t("accounts.form.kindLabel.other"), description: t("accounts.form.kindDescription.other"), icon: KIND_ICON.other },
   ];
-  const [kind, setKind] = useState<AccountKind>(existing?.kind ?? "cash");
-  const [name, setName] = useState(existing?.name ?? "");
-  const [countryCode, setCountryCode] = useState(existing?.countryCode ?? "UY");
-  const [currencyCode, setCurrencyCode] = useState(existing?.currencyCode ?? COUNTRIES.find((c) => c.code === "UY")!.defaultCurrency);
-  const [color, setColor] = useState<AccountColorKey | null>(
-    existing?.color && (ACCOUNT_COLOR_KEYS as readonly string[]).includes(existing.color) ? (existing.color as AccountColorKey) : null
-  );
+  // Con qué se compara para saber si se tocó algo: el formulario vacío, también cuando arranca de un borrador restaurado.
+  const [initial] = useState(() => initialAccountDraft(existing, locale));
+  const seed = restored ?? initial;
+  const [kind, setKind] = useState(seed.kind);
+  const [name, setName] = useState(seed.name);
+  const [countryCode, setCountryCode] = useState(seed.countryCode);
+  const [currencyCode, setCurrencyCode] = useState(seed.currencyCode);
+  const [color, setColor] = useState(seed.color);
   const { data: currencies = [] } = useCurrencies();
   const invalidateCurrencies = useInvalidateCurrencies();
   const [addCurrencyOpen, setAddCurrencyOpen] = useState(false);
@@ -104,24 +106,17 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
   const [newCurrencyName, setNewCurrencyName] = useState("");
   const [newCurrencyKind, setNewCurrencyKind] = useState<"fiat" | "crypto">("crypto");
   const [addingCurrency, setAddingCurrency] = useState(false);
-  const [openingExpr, setOpeningExpr] = useState(() =>
-    existing ? moneyToKeypadExpr(existing.openingBalance, currencyCode, decimalSeparatorForLocale(locale)) : ""
-  );
-  const [includeInNetWorth, setIncludeInNetWorth] = useState(existing?.includeInNetWorth ?? true);
-  // "custom" se define en J4 (permisos), no en este formulario — si la
-  // cuenta ya es custom, el toggle simple de acá no la puede representar;
-  // arranca en "household" y J4 sigue siendo la única forma de volver a "custom".
-  const [visibility, setVisibility] = useState<Visibility>(existing?.visibility === "private" ? "private" : "household");
+  const [openingExpr, setOpeningExpr] = useState(seed.openingExpr);
+  const [includeInNetWorth, setIncludeInNetWorth] = useState(seed.includeInNetWorth);
+  const [visibility, setVisibility] = useState(seed.visibility);
   // #069 — una cuenta con facturas que cobran en ella tiene que seguir siendo compartida.
   const hasInvoices = useAccountHasInvoices(existing?.id, existing?.visibility === "household");
-  const [statementDay, setStatementDay] = useState(existing?.statementDay?.toString() ?? "");
-  const [dueDay, setDueDay] = useState(existing?.dueDay?.toString() ?? "");
-  const [creditLimitExpr, setCreditLimitExpr] = useState(() =>
-    existing?.creditLimit != null ? moneyToKeypadExpr(existing.creditLimit, currencyCode, decimalSeparatorForLocale(locale)) : ""
-  );
-  const [interestRate, setInterestRate] = useState(existing?.interestRate ?? "");
-  const [termMonths, setTermMonths] = useState(existing?.termMonths?.toString() ?? "");
-  const [step, setStep] = useState<"kind" | "details">(existing ? "details" : "kind");
+  const [statementDay, setStatementDay] = useState(seed.statementDay);
+  const [dueDay, setDueDay] = useState(seed.dueDay);
+  const [creditLimitExpr, setCreditLimitExpr] = useState(seed.creditLimitExpr);
+  const [interestRate, setInterestRate] = useState(seed.interestRate);
+  const [termMonths, setTermMonths] = useState(seed.termMonths);
+  const [step, setStep] = useState<"kind" | "details">(existing || restored ? "details" : "kind");
   const [saving, setSaving] = useState(false);
 
   // Tanda 4 — tarjeta multi-moneda: `joinGroupId` es el grupo existente al
@@ -140,20 +135,37 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
   const groupMemberCurrencies = (groupId: string, excludeAccountId?: string) =>
     allAccounts.filter((a) => a.accountGroupId === groupId && a.archivedAt === null && a.id !== excludeAccountId).map((a) => a.currencyCode);
   const creditCardGroups = allGroups.filter((g) => g.kind === "credit_card" && g.archivedAt === null);
-  const [joinGroupId, setJoinGroupId] = useState<string | null>(existing?.accountGroupId ?? null);
+  const [joinGroupId, setJoinGroupId] = useState(seed.joinGroupId);
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
-  const [createNewGroup, setCreateNewGroup] = useState(false);
+  const [createNewGroup, setCreateNewGroup] = useState(seed.createNewGroup);
 
-  // #129 — "¿se tocó algo?": firma de los campos del formulario contra la del
-  // primer render. `kind` queda afuera: elegirlo es lo que lleva al paso de
-  // detalles, no un dato tipeado.
-  const formSignature = JSON.stringify([name, countryCode, currencyCode, color, openingExpr, includeInNetWorth, visibility, statementDay, dueDay, creditLimitExpr, interestRate, termMonths, joinGroupId, createNewGroup]);
-  const [initialSignature] = useState(formSignature);
-  const touched = step === "details" && formSignature !== initialSignature;
+  const requestDismiss = (source: ModalDismissSource) => {
+    const current: AccountDraft = { kind, name, countryCode, currencyCode, color, openingExpr, includeInNetWorth, visibility, statementDay, dueDay, creditLimitExpr, interestRate, termMonths, joinGroupId, createNewGroup };
+    const result = accountDismissPolicy(source, current, initial, (discarded) => {
+      // Editar cierra sin más: deshacer reabriría "Nueva cuenta" con los datos de otra.
+      if (existing) return;
+      showUndoToast(
+        t("capture.draftDiscarded"),
+        t("capture.undo"),
+        async () => {
+          accountDraftSlot.stash(discarded);
+          router.push("/accounts/new");
+        },
+        t("common.undoFailed")
+      );
+    });
+    // Todo cierre real olvida el borrador restaurado, también el click afuera sin nada tocado.
+    if (!existing && result === "close") accountDraftSlot.clear();
+    return result;
+  };
   useEffect(() => {
-    if (!dismissRef) return;
-    dismissRef.current = (source) => (source === "backdrop" && touched ? "block" : "close");
-  }, [dismissRef, touched]);
+    if (dismissRef) dismissRef.current = requestDismiss;
+  });
+  // La X propia del flujo (mobile y pantalla completa) no pasa por `Modal`.
+  const handleClose = () => {
+    requestDismiss("close");
+    onClose();
+  };
   const joinedGroup = joinGroupId ? (creditCardGroups.find((g) => g.id === joinGroupId) ?? null) : null;
   // Un grupo solo aparece como destino a UNIRSE si tiene otro miembro vivo
   // que no sea esta cuenta — el propio (re-seleccionarlo es un no-op
@@ -290,6 +302,7 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
           ...patch,
         });
       }
+      if (!existing) accountDraftSlot.clear();
       toast(existing ? t("accounts.form.updated") : t("accounts.form.created"));
       onSaved(saved);
     } finally {
@@ -305,7 +318,7 @@ export function AccountFormFlow({ householdId, userId, existing, onClose, onSave
           <IconButton
             icon={step === "details" && !existing ? "chevron-left" : "close"}
             ariaLabel={step === "details" && !existing ? t("accounts.form.back") : t("accounts.form.close")}
-            onClick={() => (step === "details" && !existing ? setStep("kind") : onClose())}
+            onClick={() => (step === "details" && !existing ? setStep("kind") : handleClose())}
             style={{ margin: -11 }}
           />
           {inWindow ? null : (

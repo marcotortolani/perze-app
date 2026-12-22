@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.64.0 — 22 de diciembre de 2026
+
+- Si cerrás "Nueva cuenta" con datos a medio cargar, ahora podés tocar "Deshacer" y seguir donde estabas.
+
 ## 0.63.1 — 21 de diciembre de 2026
 
 ### Arreglado
