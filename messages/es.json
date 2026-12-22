@@ -768,7 +768,8 @@
    "archived": "Archivadas",
    "creditLimitUsage": "{percent}% del límite",
    "errorWhat": "No pudimos cargar tus cuentas.",
-   "reorder": "Reordenar {name}"
+   "reorder": "Reordenar {name}",
+   "position": "Posición {index} de {total}"
   },
   "moveUp": "Mover hacia arriba",
   "moveDown": "Mover hacia abajo",

@@ -6,6 +6,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.63.2] — 2026-12-22
+
+### Cuentas: reordenar manteniendo presionada la fila, sin asa (#137)
+
+Sin migración ni dependencias nuevas. No cambia el modelo ni el `sortOrder` persistido.
+
+- **Problema**: a 375 el asa y el chevron se comían el ancho de la fila: nombres cortados y subtítulo en dos o tres líneas.
+- **`SortableAccountGroup`** (local de `/accounts`): mantener presionado 400 ms levanta la fila (escala, sombra y vibración si existe) y arrastrar la mueve, con touch y con mouse, en la lista y en la grilla de escritorio. Moverse más de 8 px antes es scroll. Va con pointer events propios: `@dnd-kit` sigue restringido por lint al editor del home. No hay auto-scroll al arrastrar hasta el borde.
+- **Alternativa sin arrastre**: en la lista, mantener presionado y soltar sin mover abre un menú con "Mover hacia arriba / abajo"; el mismo menú tiene un botón por fila para teclado y lector de pantalla, visible solo con foco. En la grilla siguen las flechas, y un click lento en ellas no levanta la tarjeta.
+- **`ListRow`** suma `maxLines` (opcional; sin él nada cambia). Las filas de Cuentas usan dos líneas con elipsis para el nombre y el subtítulo, y pierden el chevron.
+- **`useReorderAccounts`** (reemplaza a `reorderAccounts` de la pantalla): actualiza el caché antes de escribir, así la fila no vuelve a su lugar viejo al soltarla.
+- **Tests**: unitarios de `reorderedSortOrders`, `closestSlot` y `slotOffset`; e2e `accounts-reorder.spec.ts` en demo.
+
+---
+
 ## [0.63.1] — 2026-12-21
 
 ### El cliente conoce los overrides generales de tasa ya cerrados (#060)
