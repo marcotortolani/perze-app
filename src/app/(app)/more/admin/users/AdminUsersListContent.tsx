@@ -11,7 +11,7 @@ import { ACCESS_STATUS_BADGE_STATUS, ACCESS_STATUS_MESSAGE_KEY } from "@/lib/ref
 import { useAccessRequests } from "@/hooks/use-admin-users";
 import { useOwnAccess } from "@/hooks/use-own-access";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
-import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
+import { useIsDesktop, SPLIT_BREAKPOINT, WIDE_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { formatNumericDate, formatRelativeDay, type Locale } from "@/i18n/formatting";
 import { useDateFormatPreference } from "@/stores/format-preferences-store";
 import type { AccessRequest } from "@/lib/repos/admin-repo";
@@ -222,6 +222,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
   const searchParams = useSearchParams();
   const ownAccess = useOwnAccess();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
+  const isWide = useIsDesktop(WIDE_BREAKPOINT);
   const filters = useAdminUsersFilters();
   const deferredCriteria = useDeferredValue(filters.criteria);
 
@@ -243,8 +244,10 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
   };
 
   const gridColumns = activeId ? GRID_COMPACT : GRID_FULL;
-  const variant: "table" | "card" = isSplit ? "table" : "card";
-  const rowHeight = isSplit ? ROW_HEIGHT_DESKTOP : ROW_HEIGHT_MOBILE;
+  // #135 — con el detalle abierto entre 1024 y 1279 la columna deja 368px útiles y
+  // `GRID_COMPACT` pide 456: ahí van las cards.
+  const variant: "table" | "card" = isSplit && (isWide || !activeId) ? "table" : "card";
+  const rowHeight = variant === "table" ? ROW_HEIGHT_DESKTOP : ROW_HEIGHT_MOBILE;
 
   // --- Virtualización (a partir de VIRTUALIZE_THRESHOLD filas) ---
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -312,7 +315,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
 
   if (!ownAccess.isAppAdmin) return null; // redirect ya disparado por el efecto del contenedor
 
-  const columnHeader = isSplit ? (
+  const columnHeader = variant === "table" ? (
     <div style={{ display: "grid", gridTemplateColumns: gridColumns, gap: 12, padding: "0 12px 8px", flexShrink: 0 }}>
       <ColumnHeaderButton label={t("adminPage.users.columnUser")} column="name" criteria={filters.criteria} onSort={filters.setSort} align="left" />
       {gridColumns === GRID_FULL ? <span className="t-caption" style={{ color: "var(--text-muted)" }}>{t("adminPage.users.columnCountry")}</span> : null}
@@ -334,7 +337,7 @@ export function AdminUsersListContent({ activeId, headerEnabled = true }: { acti
         countries={countries}
         resultCount={visible.length}
         totalCount={users?.length ?? 0}
-        showSortPill={!isSplit}
+        showSortPill={variant === "card"}
       />
 
       {/* Header de columnas FUERA del scroller — sin él no hay ninguna

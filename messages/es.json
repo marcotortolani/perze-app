@@ -81,6 +81,8 @@
   },
   "sidebar": {
    "navLabel": "Navegación principal",
+   "expand": "Expandir navegación",
+   "collapse": "Contraer navegación",
    "money": "Dinero",
    "people": "Personas",
    "system": "Sistema"
@@ -680,7 +682,6 @@
    "loadErrorNext": "Tus movimientos siguen guardados en este dispositivo."
   },
   "detail": {
-   "windowTitle": "Movimiento",
    "selectPrompt": "Elegí un movimiento de la lista para ver el detalle acá.",
    "categoryRadarTitle": "Gastos por categoría · último período",
    "categoryRadarTitleCurrent": "Gastos por categoría · este período",

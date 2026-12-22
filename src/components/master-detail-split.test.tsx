@@ -14,14 +14,14 @@ describe("MasterDetailSplit", () => {
     const { container } = render(<MasterDetailSplit left={<p>left</p>} right={<p>right</p>} />);
     expect(screen.getByText("left")).toBeTruthy();
     expect(screen.getByText("right")).toBeTruthy();
-    expect(container.firstElementChild?.className).toContain("grid-cols-[minmax(0,1fr)_minmax(340px,504px)]");
+    expect(container.firstElementChild?.className).toContain("grid-cols-[minmax(360px,1fr)_minmax(480px,504px)]");
     expect(container.querySelector(".scroll-fade-bottom")?.className).toContain("max-w-126");
     expect(screen.queryByTestId("transition")).toBeNull();
   });
 
   it("uses the wider track without a max width for size=wide", () => {
     const { container } = render(<MasterDetailSplit size="wide" left={null} right={null} />);
-    expect(container.firstElementChild?.className).toContain("minmax(360px,560px)");
+    expect(container.firstElementChild?.className).toContain("grid-cols-[minmax(360px,1fr)_minmax(480px,560px)]");
     expect(container.querySelector(".scroll-fade-bottom")?.className).not.toContain("max-w-126");
   });
 

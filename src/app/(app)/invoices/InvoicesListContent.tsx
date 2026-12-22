@@ -8,7 +8,7 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useInvoicePartners, useInvoiceSyncMap, useInvoices } from "@/hooks/use-invoices";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
-import { SPLIT_BREAKPOINT, useIsDesktop } from "@/hooks/use-is-desktop";
+import { SPLIT_BREAKPOINT, WIDE_BREAKPOINT, useIsDesktop } from "@/hooks/use-is-desktop";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useTags } from "@/hooks/use-tags";
 import { decimalSeparatorForLocale, formatNumericDate, type Locale } from "@/i18n/formatting";
@@ -60,6 +60,8 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
   const { data: syncMap = {} } = useInvoiceSyncMap();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
   const isDesktop = useIsDesktop();
+  // #135 — entre 1024 y 1279 la columna de lista mide 376px: "Pagar" al lado cortaba el título del pasivo.
+  const isWide = useIsDesktop(WIDE_BREAKPOINT);
   const errorState = useQueryErrorState(invoicesQuery, { what: t("invoicing.list.errorWhat"), next: t("invoicing.list.errorNext") });
   const [showAllCollected, setShowAllCollected] = useState(false);
   const [showVoided, setShowVoided] = useState(false);
@@ -189,13 +191,13 @@ export function InvoicesListContent({ activeId, headerEnabled = true }: Invoices
             <SectionGroup headerLevel="label" label={t("invoicing.list.sections.payable")} count={liabilities.length}>
               {liabilities.map((r) => (
                 // La fila lleva al historial del pasivo (M5); "Pagar" abre el sheet M4 sin salir de la lista.
-                // En mobile el botón va debajo, en su propia fila, para que el título y el subtítulo usen todo el ancho.
-              <div key={r.account.id} className={isSplit ? "flex items-center gap-2" : "flex flex-col gap-1"}>
+                // Debajo de 1280 (#135) el botón va debajo, en su propia fila, para que el título y el subtítulo usen todo el ancho.
+              <div key={r.account.id} className={isWide ? "flex items-center gap-2" : "flex flex-col gap-1"}>
                 <div className="min-w-0 flex-1">
                   <ListRow label={liabilityLabel(r)} meta={liabilityMeta(r)} value={<Amount value={money(r.credit > 0n ? r.credit : r.owed, r.account.currencyCode)} size="label" showSign={false} polarity="neutral" tabular />} variant="value" chevron onClick={() => router.push(`/accounts?account=${r.account.id}`)} />
                 </div>
                 <div className="shrink-0">
-                  <PayLiabilityButton account={r.account} variant="secondary" size={isSplit ? "sm" : "md"} fullWidth={!isSplit} />
+                  <PayLiabilityButton account={r.account} variant="secondary" size={isWide ? "sm" : "md"} fullWidth={!isWide} />
                 </div>
               </div>
             ))}
