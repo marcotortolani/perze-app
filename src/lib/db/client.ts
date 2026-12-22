@@ -9,6 +9,7 @@ import type {
   CountryRow,
   CurrencyRow,
   FxCardOverrideRow,
+  FxClosedOverrideRow,
   FxRateRow,
   GoalRow,
   HouseholdFxPreferenceRow,
@@ -63,6 +64,8 @@ export class PerzeDatabase extends Dexie {
   fxRates!: Table<FxRateRow>;
   /** #018 — tasa de tarjeta del día. */
   fxCardOverrides!: EntityTable<FxCardOverrideRow, "id">;
+  /** #060 — overrides generales ya cerrados, para cargas retroactivas. */
+  fxClosedOverrides!: EntityTable<FxClosedOverrideRow, "id">;
   /** Clave compuesta `[householdId+currencyPair]`. */
   householdFxPreferences!: Table<HouseholdFxPreferenceRow>;
   outbox!: EntityTable<OutboxEntryRow, "id">;
@@ -314,6 +317,11 @@ export class PerzeDatabase extends Dexie {
             row.invoiceLeg ??= null;
           });
       });
+
+    /** #060 — overrides generales ya cerrados. Tabla nueva: la llena el próximo `syncFromServer`. */
+    this.version(15).stores({
+      fxClosedOverrides: "id, householdId",
+    });
   }
 }
 

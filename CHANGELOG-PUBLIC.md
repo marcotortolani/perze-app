@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.63.1 — 21 de diciembre de 2026
+
+### Arreglado
+
+- Si cargás un gasto con fecha de hace unas semanas, ahora usa la cotización manual que regía ese día, aunque después la hayas cambiado o quitado.
+
 ## 0.63.0 — 19 de diciembre de 2026
 
 - El token de Más → Atajo de Apple Pay ahora también sirve para que un script u otra herramienta te cargue gastos en "Por revisar", con un límite de 30 por minuto. Sigue siendo solo escritura de borradores: no ve tus datos y lo revocás cuando quieras.
