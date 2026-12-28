@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AccountRow } from "@/lib/db/schema";
-import { compareAccountsForDisplay } from "./account-order";
+import { compareAccountsForDisplay, reorderedSortOrders } from "./account-order";
 
 function account(overrides: Partial<AccountRow> & Pick<AccountRow, "id" | "name" | "currencyCode" | "sortOrder">): AccountRow {
   return {
@@ -71,5 +71,21 @@ describe("compareAccountsForDisplay", () => {
     const usdSecond = account({ id: "2", name: "Cocos", currencyCode: "USD", sortOrder: 1 });
     const sorted = [arsFirst, usdSecond].sort(compareAccountsForDisplay("USD"));
     expect(sorted.map((a) => a.id)).toEqual(["2", "1"]);
+  });
+});
+
+describe("reorderedSortOrders", () => {
+  const group = ["a", "b", "c", "d"].map((id, sortOrder) => account({ id, name: id, currencyCode: "UYU", sortOrder }));
+
+  it("bajar una cuenta corre a las que quedan en el medio y no toca el resto", () => {
+    expect([...reorderedSortOrders(group, 0, 2)]).toEqual([["b", 0], ["c", 1], ["a", 2]]);
+  });
+
+  it("subir una cuenta corre a las que quedan en el medio y no toca el resto", () => {
+    expect([...reorderedSortOrders(group, 3, 2)]).toEqual([["d", 2], ["c", 3]]);
+  });
+
+  it("soltarla en su lugar no cambia nada", () => {
+    expect(reorderedSortOrders(group, 1, 1).size).toBe(0);
   });
 });
