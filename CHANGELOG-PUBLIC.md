@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.66.1 — 28 de diciembre de 2026
+
+- En iPhone, los avisos de arriba (como el de "Actualizar") ya no quedan tapados por la barra de estado y se pueden tocar.
+
 ## 0.66.0 — 28 de diciembre de 2026
 
 ### Nuevo
