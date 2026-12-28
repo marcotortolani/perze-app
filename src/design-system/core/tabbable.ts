@@ -1,4 +1,4 @@
-const FOCUSABLE = 'input, button, [href], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'input, textarea, select, button, [href], [tabindex]:not([tabindex="-1"])';
 
 /**
  * Controles a los que Tab realmente llega: el `first`/`last` del trap de

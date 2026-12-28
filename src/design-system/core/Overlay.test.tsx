@@ -125,6 +125,19 @@ describe("Overlay — panel abierto", () => {
     expect(document.activeElement).toBe(screen.getByRole("dialog"));
   });
 
+  it("un textarea cuenta como control del ciclo de Tab", () => {
+    render(
+      <Host>
+        <textarea aria-label="nota" />
+      </Host>
+    );
+    openFromTrigger();
+    // Desde el panel, Tab lo mueve el navegador: el handler no lo cancela.
+    expect(fireEvent.keyDown(document.activeElement!, { key: "Tab" })).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByLabelText("nota"));
+  });
+
   it("un sheet que se remonta ya abierto (por `key`) con autoFocus devuelve el foco al disparador", async () => {
     function KeyedHost() {
       const [open, setOpen] = useState(false);
