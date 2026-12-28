@@ -40,7 +40,7 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
-## 0.63.1 — 21 de diciembre de 2026
+## 0.63.3 — 21 de diciembre de 2026
 
 ### Mejorado
 
@@ -50,6 +50,18 @@ inventes de memoria.
 ### Arreglado
 
 - Al pagar la tarjeta en otra moneda, el pago queda con el monto que escribiste como salida de tu cuenta.
+
+## 0.63.2 — 22 de diciembre de 2026
+
+### Mejorado
+
+- En Cuentas, el nombre y el tipo de cada cuenta se leen mejor en el teléfono. Para cambiar el orden, mantené presionada una cuenta y arrastrala; si la soltás sin moverla, podés subirla o bajarla con botones.
+
+## 0.63.1 — 21 de diciembre de 2026
+
+### Arreglado
+
+- Si cargás un gasto con fecha de hace unas semanas, ahora usa la cotización manual que regía ese día, aunque después la hayas cambiado o quitado.
 
 ## 0.63.0 — 19 de diciembre de 2026
 

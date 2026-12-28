@@ -136,7 +136,7 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 
 ### ListRow
 - **Existe para:** la fila de lista de todo el producto.
-- **Props:** `label: string` · `meta?: ReactNode` · `value?: ReactNode` · `secondaryValue?: ReactNode` · `icon?: IconName` · `iconBackground?: string` (fondo de la baldosa del ícono, default `--surface-2`; con uno propio el glifo pasa a blanco — ver `accountColorVar()`) · `variant?: 'navigation'|'action'|'static'` · `chevron?: boolean` · `right?: ReactNode` · `destructive?: boolean` · `disabled?: boolean` · `onClick?: () => void`.
+- **Props:** `label: string` · `meta?: ReactNode` · `value?: ReactNode` · `secondaryValue?: ReactNode` · `icon?: IconName` · `iconBackground?: string` (fondo de la baldosa del ícono, default `--surface-2`; con uno propio el glifo pasa a blanco — ver `accountColorVar()`) · `variant?: 'navigation'|'action'|'static'` · `chevron?: boolean` · `right?: ReactNode` · `maxLines?: number` (tope de líneas de `label` y de `meta`, con elipsis; sin definir, `label` va en una línea y `meta` sin tope) · `destructive?: boolean` · `disabled?: boolean` · `onClick?: () => void`.
 - **Estados:** navegación · acción (label en `--primary-ink`, y entonces es la acción primaria de la pantalla) · estática · destructiva · deshabilitada · presionada (`scale(.96)`).
 - **Tokens:** `--text-primary --text-muted --text-secondary --primary-ink --critical --surface-2 --press-scale`.
 - **A11y:** con `right` la fila es `div` y el control anidado porta el rol (un `button` no puede contener contenido interactivo). Sin `right` e interactiva, es `button`. `meta` acepta ReactNode: si lleva un `StatusBadge`, el badge aporta su propio `role="status"`.
@@ -668,7 +668,7 @@ ficha de ese componente en § 2/§ 2.5, no acá dos veces.
 - **Mecánica:** el drag vertical mueve de a una posición por cada `rowHeight` de recorrido; el gesto reporta `(fromIndex, toIndex)`, no reordena la lista solo — el caller es dueño del array.
 - **Tokens:** `--surface-1 --duration-fast --ease-spring-snappy`.
 - **A11y:** el asa es un `button` de 44×44 con `aria-label` obligatorio.
-- **Bloques:** I8, K5, E1.
+- **Bloques:** I8, K5. E1 ya no lo usa (#137): ahí el asa se comía el ancho del nombre a 375 y se reordena manteniendo presionada la fila (`accounts/SortableAccountGroup.tsx`, local de la feature).
 
 ### ComparisonBars (LIB-14)
 - **Existe para:** comparar dos miembros por categoría (J8) — 6px de aire, sin separador.
