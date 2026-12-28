@@ -658,7 +658,8 @@
    "categorize": "Categorize",
    "categorizeComingSoon": "Bulk categorizing isn't available yet.",
    "errorWhat": "We couldn't load your movements.",
-   "dayCount": "{count, plural, one {# transaction} other {# transactions}}"
+   "dayCount": "{count, plural, one {# transaction} other {# transactions}}",
+   "byCategory": "By category"
   },
   "history": {
    "empty": "No transactions saved yet.",
@@ -757,6 +758,29 @@
     "partner": "{name} · to pay",
     "viewInvoice": "View invoice"
    }
+  },
+  "categories": {
+   "title": "Spending by category",
+   "other": "Other",
+   "tableCategory": "Category",
+   "tableAmount": "Amount",
+   "tableShare": "%",
+   "share": "{value}%",
+   "shareLessThanOne": "<1%",
+   "direct": "No subcategory",
+   "directChip": "{name} · no subcategory",
+   "back": "Back to all categories",
+   "empty": "No expenses in this period.",
+   "emptyFiltered": "No expenses match these filters.",
+   "clearFilters": "Remove filters",
+   "notExpense": "This view shows expenses only, and the Type filter leaves something else: there are no expenses to show.",
+   "showExpenses": "Show expenses",
+   "focusEmpty": "No expenses in this category match these filters.",
+   "seeAll": "Show all",
+   "needsHistory": "{days, plural, one {# day} other {# days}} to go to see your categories",
+   "needsHistoryBody": "This view needs one closed period. Your current one hasn't closed yet.",
+   "loadError": "We couldn't load spending by category.",
+   "loadErrorNext": "Your transactions are still saved on this device."
   }
  },
  "accountsPage": {

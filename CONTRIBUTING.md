@@ -56,6 +56,11 @@ Estas son las que más cuestan si se rompen — están en `CLAUDE.md` con el det
   `docs/contrato-componentes.md` o en `docs/01-arquitectura-datos.md`, abrí la discusión en
   el PR o el issue antes de escribirlo.
 
+## Changelog y versión
+
+Tu PR agrega un archivo en [`changes/`](changes/README.md) y no toca la versión de `package.json`
+ni los changelogs: los escribe `pnpm release` al publicar.
+
 ## Estilo de commits
 
 Mensajes en imperativo, describiendo el *por qué* más que el *qué* (el diff ya dice el qué).

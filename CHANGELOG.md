@@ -6,6 +6,53 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.66.3] — 2026-12-28
+
+### Un archivo de cambios por PR
+
+Sin migración ni dependencias nuevas.
+
+- **`changes/`**: cada PR deja su entrada en un archivo propio. Ya no edita la versión ni los changelogs, que eran la causa de 10 de los últimos 11 merges con conflictos.
+- **`pnpm release`** (`scripts/release.mjs`): junta los archivos pendientes en una versión, escribe los dos changelogs y los borra. No commitea.
+
+---
+
+## [0.66.2] — 2026-12-28
+
+### Los sheets toman el foco al abrir (#131)
+
+Sin migración ni dependencias nuevas.
+
+- **Problema**: al abrir un `Sheet` u `Overlay` desde cerrado, el efecto de foco corría antes de que el panel existiera; sin un `autoFocus` adentro, el foco quedaba en el botón que lo abrió.
+- **`Overlay`**: el foco va al panel cuando termina de montarse y vuelve al disparador al cerrar. Un `autoFocus` del contenido se respeta. Antes, un sheet montado ya abierto enfocaba su primer botón; ahora también enfoca el panel, igual que `Modal`.
+- **Misma causa**: el ciclo de Tab dentro del sheet y el teclado físico de un `Keypad` dentro de un sheet no funcionaban, y ahora sí.
+- **`tabbable.ts`**: `tabbableIn` sale de `modal.tsx` y lo comparten `Modal` y `Overlay`.
+
+---
+
+## [0.66.1] — 2026-12-28
+
+### Avisos detrás del notch en iPhone
+
+Sin migración ni dependencias nuevas.
+
+- **`src/components/ui/sonner.tsx`**: el `<Toaster>` global suma `--safe-top` al margen superior (`offset` y `mobileOffset`). Con `viewportFit: "cover"`, el margen fijo de sonner dejaba los avisos debajo de la barra de estado, y "Actualizar" no se podía tocar. Sin notch la posición no cambia.
+
+---
+
+## [0.66.0] — 2026-12-28
+
+### Vista "Por categoría" en Movimientos (#133)
+
+Sin migración ni dependencias nuevas.
+
+- **Chip "Por categoría"** junto a Calendario e Historial (`?view=categories`): donut de las 5 mayores más "Otros", tabla y ranking de todas las categorías padre con monto y porcentaje. Respeta los filtros activos y el rango de fecha de la lista.
+- **Foco** (`?cat=` / `?sub=`): al tocar una categoría la lista se filtra y el panel muestra sus subcategorías; queda como chip removible al cerrar. Abrir Calendario o Historial lo quita.
+- **Solo gasto**: los movimientos sin cotización quedan fuera de los montos, con su conteo visible. Necesita un período cerrado.
+- **`category-breakdown.ts`** (agregado sobre `expenseByCategory`, cuyos límites de fecha pasan a ser opcionales) y **`effective-date-range.ts`** (el rango de la lista, ahora compartido con el panel).
+
+---
+
 ## [0.65.1] — 2026-12-28
 
 ### Migraciones 110 a 113 aplicadas en producción
