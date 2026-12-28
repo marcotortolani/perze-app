@@ -161,3 +161,4 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | 110 | `20261211090000` | transactions_draft | ✅ | — |
 | 111 | `20261212090000` | wallet_capture | ✅ | — |
 | 112 | `20261219090000` | capture_draft | ✅ | — |
+| 113 | `20261221090000` | recurring_fx_preference | ✅ | — |

@@ -1,36 +1,26 @@
 "use client";
 
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Amount, Card, DragRow, EmptyState, ErrorState, Icon, ListRow, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
+import { Amount, Card, EmptyState, ErrorState, Icon, ListRow, Sheet, Skeleton, SkeletonRow, StatusBadge, usePageHeader } from "@/design-system";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useScrollOverflow } from "@/hooks/use-scroll-overflow";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
-import { useAccounts, useInvalidateAccounts } from "@/hooks/use-accounts";
+import { useAccounts, useReorderAccounts } from "@/hooks/use-accounts";
 import { useNetWorth } from "@/hooks/use-net-worth";
 import { NetWorthSourcesNotice } from "@/components/net-worth-sources-notice";
 import { useQueryErrorState } from "@/hooks/use-query-error-state";
 import { useTransactions } from "@/hooks/use-transactions";
 import { useScopeStore } from "@/stores/scope-store";
 import { accountMatchesScope } from "@/lib/scope/match-scope";
-import { accountsRepo } from "@/lib/repos/accounts-repo";
 import { money, zero } from "@/lib/money/money";
 import { ACCOUNT_KIND_ICON, ACCOUNT_KIND_MESSAGE_KEY } from "@/lib/reference/account-kind-labels";
 import { accountColorVar } from "@/lib/reference/account-colors";
 import { countryDisplayName } from "@/lib/reference/countries-currencies";
 import { isPendingTransfer } from "@/lib/fx/missing-rate";
 import type { AccountRow } from "@/lib/db/schema";
-
-/** CON-E01/LIB-13: reordena `group` y persiste `sortOrder` para las cuentas que cambiaron de posición. */
-async function reorderAccounts(group: AccountRow[], fromIndex: number, toIndex: number, invalidate: () => void): Promise<void> {
-  const next = [...group];
-  const [moved] = next.splice(fromIndex, 1);
-  if (!moved) return;
-  next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, moved);
-  await Promise.all(next.map((a, i) => (a.sortOrder === i ? Promise.resolve() : accountsRepo.update(a.id, { sortOrder: i }))));
-  invalidate();
-}
+import { SortableAccountGroup } from "./SortableAccountGroup";
 
 export interface AccountsListContentProps {
   /** Cuenta cuyo detalle se está viendo (`?account=` en la URL) — la resalta
@@ -57,7 +47,8 @@ export function AccountsListContent({ activeId, headerEnabled = true }: Accounts
   const scopedAccounts = useMemo(() => (accounts ?? []).filter((a) => accountMatchesScope(a.visibility, scope)), [accounts, scope]);
   const scopedAccountIds = useMemo(() => new Set(scopedAccounts.map((a) => a.id)), [scopedAccounts]);
   const netWorth = useNetWorth(household?.id, household?.baseCurrency, scopedAccounts, household?.enabledModules.includes("investments"));
-  const invalidateAccounts = useInvalidateAccounts(household?.id);
+  const reorderAccounts = useReorderAccounts(household?.id);
+  const [menuAccountId, setMenuAccountId] = useState<string | null>(null);
   const pendingFxCount = transactions.filter((t) => (t.fxRate === null || isPendingTransfer(t)) && scopedAccountIds.has(t.accountId)).length;
 
   const baseCurrency = household?.baseCurrency ?? "UYU";
@@ -100,31 +91,35 @@ export function AccountsListContent({ activeId, headerEnabled = true }: Accounts
     return <EmptyState message={t("accountsPage.list.empty")} actionLabel={t("accountsPage.list.emptyAction")} onAction={() => router.push("/accounts/new")} />;
   }
 
-  const renderGroup = (group: AccountRow[], trailing?: ReactNode) =>
-    isDesktop ? (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
-        {group.map((a, i) => (
-          <DesktopAccountCard
-            key={a.id}
-            account={a}
-            active={a.id === activeId}
-            onClick={() => router.push(`/accounts?account=${a.id}`, { scroll: false })}
-            onMoveUp={i > 0 ? () => reorderAccounts(group, i, i - 1, invalidateAccounts) : undefined}
-            onMoveDown={i < group.length - 1 ? () => reorderAccounts(group, i, i + 1, invalidateAccounts) : undefined}
-          />
-        ))}
-        {trailing}
-      </div>
-    ) : (
-      <div>
-        {group.map((a, i) => (
-          <DragRow key={a.id} id={a.id} index={i} rowHeight={64} dragLabel={t("accountsPage.list.reorder", { name: a.name })} onReorder={(from, to) => reorderAccounts(group, from, to, invalidateAccounts)}>
-            <AccountCard account={a} active={a.id === activeId} onClick={() => router.push(`/accounts?account=${a.id}`, { scroll: false })} />
-          </DragRow>
-        ))}
-        {trailing}
-      </div>
+  const openAccount = (a: AccountRow) => router.push(`/accounts?account=${a.id}`, { scroll: false });
+
+  const renderGroup = (group: AccountRow[], trailing?: ReactNode) => {
+    const renderAccount = (a: AccountRow, i: number) =>
+      isDesktop ? (
+        <DesktopAccountCard
+          account={a}
+          active={a.id === activeId}
+          onClick={() => openAccount(a)}
+          onMoveUp={i > 0 ? () => reorderAccounts(group, i, i - 1) : undefined}
+          onMoveDown={i < group.length - 1 ? () => reorderAccounts(group, i, i + 1) : undefined}
+        />
+      ) : (
+        <AccountCard account={a} active={a.id === activeId} onClick={() => openAccount(a)} />
+      );
+    return (
+      <SortableAccountGroup
+        accounts={group}
+        layout={isDesktop ? "grid" : "list"}
+        renderAccount={renderAccount}
+        onReorder={(from, to) => reorderAccounts(group, from, to)}
+        onOpenMenu={isDesktop ? undefined : setMenuAccountId}
+        trailing={trailing}
+      />
     );
+  };
+
+  const menuAccount = active.find((a) => a.id === menuAccountId);
+  const menuGroup = menuAccount ? (byCurrency.get(menuAccount.currencyCode) ?? []) : [];
 
   const newAccountCard = <NewAccountCard compact={!isDesktop} onClick={() => router.push("/accounts/new")} />;
 
@@ -206,16 +201,37 @@ export function AccountsListContent({ activeId, headerEnabled = true }: Accounts
           </div>
         ) : null}
       </div>
+
+      <Sheet open={menuAccount !== undefined} title={menuAccount ? t("accountsPage.list.reorder", { name: menuAccount.name }) : undefined} onClose={() => setMenuAccountId(null)}>
+        {menuAccount ? <MoveAccountMenu index={menuGroup.indexOf(menuAccount)} total={menuGroup.length} onMove={(from, to) => reorderAccounts(menuGroup, from, to)} /> : null}
+      </Sheet>
+    </div>
+  );
+}
+
+/** #137 — la alternativa sin gesto al arrastre. No se cierra al mover: subir tres lugares son tres toques. */
+function MoveAccountMenu({ index, total, onMove }: { index: number; total: number; onMove: (fromIndex: number, toIndex: number) => void }) {
+  const t = useTranslations();
+  const ref = useRef<HTMLDivElement>(null);
+  // Al llegar a una punta, la fila que tenía el foco deja de ser un botón:
+  // sin esto el foco cae en `body`, fuera del diálogo.
+  useEffect(() => {
+    if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector("button")?.focus();
+  }, [index]);
+  return (
+    <div ref={ref}>
+      <p role="status" className="t-caption text-text-muted">{t("accountsPage.list.position", { index: index + 1, total })}</p>
+      <ListRow icon="arrow-up" label={t("accountsPage.moveUp")} chevron={false} disabled={index === 0} onClick={() => onMove(index, index - 1)} />
+      <ListRow icon="arrow-down" label={t("accountsPage.moveDown")} chevron={false} disabled={index === total - 1} onClick={() => onMove(index, index + 1)} />
     </div>
   );
 }
 
 /**
  * Tarjeta de cuenta para la grilla de escritorio (≥1024px) — `/dev/components`
- * la registra como pantalla-patrón nueva. Sin arrastre: en la grilla el
- * reorden es por menú (subir/bajar), porque `DragRow` asume índices 1-D y
- * una grilla es 2-D — ver la nota de la Fase 4 en el plan de auditoría
- * responsive. En móvil/tablet (`<1024px`) se sigue usando `DragRow`.
+ * la registra como pantalla-patrón nueva. Se reordena manteniendo presionada
+ * la tarjeta (`SortableAccountGroup`) o con las flechas, que son su
+ * alternativa sin gesto.
  */
 function DesktopAccountCard({
   account,
@@ -242,6 +258,7 @@ function DesktopAccountCard({
         display: "flex",
         flexDirection: "column",
         gap: 12,
+        height: "100%",
         cursor: "pointer",
         // Selección por superficie, mismo criterio que `AccountCarousel` —
         // el detalle abierto se resalta acá cuando esta lista se arma a
@@ -260,7 +277,8 @@ function DesktopAccountCard({
         ) : (
           <Icon name={ACCOUNT_KIND_ICON[account.kind]} size={22} color="var(--text-secondary)" />
         )}
-        <div className="flex gap-0.5">
+        {/* Sin propagar: un click lento en una flecha no debe levantar la tarjeta. */}
+        <div className="flex gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
           <button
             type="button"
             aria-label={t("accountsPage.moveUp")}
@@ -365,6 +383,8 @@ function AccountCard({ account, active = false, onClick, muted = false }: { acco
       <ListRow
         icon={ACCOUNT_KIND_ICON[account.kind]}
         iconBackground={accountColorVar(account.color)}
+        chevron={false}
+        maxLines={2}
         label={account.name}
         meta={`${t(ACCOUNT_KIND_MESSAGE_KEY[account.kind])}${account.countryCode ? ` · ${countryDisplayName(account.countryCode, locale)}` : ""}`}
         value={

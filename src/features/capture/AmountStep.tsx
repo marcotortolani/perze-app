@@ -9,23 +9,22 @@ import { useModalWindow } from "@/components/modal";
 import { AmountScrubber, Button, Chip, FxEditor, Icon, IconButton, Keypad, KeypadKey, SegmentedControl, Sheet } from "@/design-system";
 import type { IconName } from "@/design-system/core/Icon";
 import { evaluateKeypadExpression, firstOperand, formatKeypadExpressionPreview, hasKeypadOperator } from "@/lib/money/keypad";
-import { convert, formatRateTrimmed, invertRate, rateFromAmounts, rateFromInteger, roundRateForDisplay, shouldInvertRateForDisplay, type ScaledRate } from "@/lib/fx/rate";
+import { convert, formatRateTrimmed, invertRate, rateFromAmounts, roundRateForDisplay, shouldInvertRateForDisplay, type ScaledRate } from "@/lib/fx/rate";
 import { appendKeypadRateDigit, parseKeypadRate } from "@/lib/fx/rate-keypad";
 import { CURRENCY_SYMBOLS, formatAmount, formatAmountCompact } from "@/lib/money/format";
 import { decimalsFor } from "@/lib/money/decimals";
 import { money } from "@/lib/money/money";
 import type { AccountRow, CategoryRow, TransactionRow } from "@/lib/db/schema";
 import type { CaptureDraft, CaptureKind } from "@/stores/capture-draft-store";
-import { computeExpenseDebitAmount, computeTransferDebitAmount, resolveAmountCurrency } from "./save-transaction";
-import { LIABILITY_ACCOUNT_KINDS } from "@/lib/analytics/balances";
+import { computeTransferDebitAmount, resolveAmountCurrency } from "./save-transaction";
 import { usePinUnlocked } from "@/components/pin-gate";
 import { VISUALLY_HIDDEN_STYLE } from "@/design-system/money/KeypadKey";
 import { FundsShortfallNotice } from "./FundsShortfallNotice";
 import { CardRateNotice } from "./CardRateNotice";
 import { captureScopeFor, shouldShowCardRateNotice } from "./card-rate-override";
 import { useCardOverridesSync } from "./use-card-overrides-sync";
-import { computeFundsShortfall, pickAlternativeAccount } from "./insufficient-funds";
-import { transferBlockedByBalance } from "@/lib/analytics/transfer-guard";
+import { checkDraftFunds, fundsCheckBlocks, pickAlternativeAccount } from "./insufficient-funds";
+import { sourcePickerAccounts } from "@/lib/analytics/transfer-suggestion";
 
 // Carga diferida: el sheet arrastra repos y mutaciones que solo hacen falta
 // al abrirlo (la captura tiene que abrir al toque), y mantiene a `AmountStep`
@@ -76,7 +75,7 @@ export interface AmountStepProps {
   /** #031 — "Usar {cuenta}": mismo camino único que el selector (resetea overrides de tasa). */
   onSelectAccount?: ((account: AccountRow) => void) | undefined;
   /**
-   * #031 — "Cargar ingreso": estaciona el gasto y pasa la captura a ingreso
+   * #031 — "Cargar ingreso": estaciona el movimiento y pasa la captura a ingreso
    * en la cuenta. `shortfall` es el faltante en la moneda de la cuenta, o
    * `null` con el PIN bloqueado (no se prefija nada que revele saldos).
    * Los flujos sin captura nueva (edición de un movimiento) no lo pasan y
@@ -129,6 +128,11 @@ export function amountToExpression(rawAmount: bigint, currency: string, locale: 
   const fracPart = fracPartRaw.replace(/0+$/, "");
   const separator = decimalSeparatorForLocale(locale);
   return `${negative ? "-" : ""}${intPart}${fracPart ? `${separator}${fracPart}` : ""}`;
+}
+
+/** `true` si entre las dos monedas la que ancla ("1 USD = X") es `candidate`. */
+function anchorsOnUsd(candidate: string | undefined, other: string | undefined): boolean {
+  return candidate === "USD" && other !== "USD";
 }
 
 /** C1 — el paso que abre el FAB. El primer frame es interactivo: se puede escribir en el keypad al toque. */
@@ -272,7 +276,9 @@ export function AmountStep({
   // como se lee — el criterio real no depende de qué código es, depende de
   // cuál vale más. Mientras el rate no resolvió, arranca sin invertir (no
   // hay nada todavía que decida lo contrario).
-  const rateNumeratorIsSource = !(suggestedRate.data?.rate != null && shouldInvertRateForDisplay(suggestedRate.data.rate));
+  // Sin cotización no hay con qué decidirlo: ancla en USD si participa. Si no,
+  // tipear "40" en el teclado querría decir "1 UYU = 40 USD".
+  const rateNumeratorIsSource = suggestedRate.data?.rate != null ? !shouldInvertRateForDisplay(suggestedRate.data.rate) : !anchorsOnUsd(counterAccount?.currencyCode, account?.currencyCode);
   const toInternalRate = (displayRate: bigint) => (rateNumeratorIsSource ? displayRate : invertRate(displayRate));
   const toDisplayRate = (internalRate: bigint) => (rateNumeratorIsSource ? internalRate : invertRate(internalRate));
   // Cuánto sale REALMENTE de la cuenta de origen — mismo cálculo que usa
@@ -282,16 +288,14 @@ export function AmountStep({
   // recalcula igual al confirmar.
   const transferDebit = computeTransferDebitAmount(draft, account, counterAccount, suggestedRate.data?.rate ?? null, numberLocale);
   const pinnedSourcePreview = pinnedToCounter && crossCurrencyTransfer && transferDebit !== null ? money(transferDebit, account!.currencyCode) : null;
-  const insufficientFunds = isTransfer && transferBlockedByBalance(account, transferDebit);
-  // Mismo criterio que `CaptureFlow.expenseInsufficientFunds()` — vista
-  // previa de solo lectura, la validación real vuelve a calcularse ahí al
-  // confirmar. Nunca para cuentas de tipo pasivo (tarjeta/préstamo): esas
-  // pueden ir en negativo por diseño.
   // La conversión de CAPTURA (moneda tipeada → moneda de la cuenta), que es
   // otra distinta de la de la transferencia. Solo existe cuando se tipeó en
   // una moneda que no es la de la cuenta.
   const capturedCrossCurrency = !isTransfer && !!account && currency !== account.currencyCode;
-  const captureRate = useSuggestedFxRate(householdId, capturedCrossCurrency ? currency : undefined, capturedCrossCurrency ? account.currencyCode : undefined, {
+  // #057 — una transferencia no anclada tipeada en otra moneda necesita la
+  // misma tasa para el chequeo de saldo (sin el bloque visual de abajo).
+  const needsCaptureRate = !pinnedToCounter && !!account && currency !== account.currencyCode;
+  const captureRate = useSuggestedFxRate(householdId, needsCaptureRate ? currency : undefined, needsCaptureRate ? account.currencyCode : undefined, {
     date: rateDate,
     scope: captureScopeFor(account, draft),
   });
@@ -312,7 +316,7 @@ export function AmountStep({
   // Mismo criterio que `rateNumeratorIsSource` de arriba: ancla en la
   // moneda que vale más, no en USD a ciegas. El rate interno sigue siendo
   // siempre "moneda de cuenta por 1 de la capturada".
-  const captureNumeratorIsCaptured = !(captureRate.data?.rate != null && shouldInvertRateForDisplay(captureRate.data.rate));
+  const captureNumeratorIsCaptured = captureRate.data?.rate != null ? !shouldInvertRateForDisplay(captureRate.data.rate) : !anchorsOnUsd(account?.currencyCode, currency);
   // `roundRateForDisplay` acá y no solo al editar: invertir una tasa
   // arrastra ruido de la división (1/41,5 invertido vuelve como
   // 41,500000000291), y eso terminaba impreso tal cual debajo del monto.
@@ -328,18 +332,34 @@ export function AmountStep({
   // cuenta que hay, en una moneda que esa cuenta no tiene.
   const { currencies: trackedCurrencies } = useTrackedCurrencies(householdId, baseCurrency, accounts, transactions);
   const multiCurrency = trackedCurrencies.length > 1;
-  const expenseDebit = draft.kind === "expense" ? computeExpenseDebitAmount(draft, account, captureRate.data?.rate ?? null, numberLocale) : null;
-  // #031 — un solo cálculo del faltante para el aviso y sus salidas. Misma
-  // condición que el gate de `CaptureFlow` (débito > saldo, nunca en pasivos).
-  const fundsShortfall =
-    draft.kind === "expense" && !!account && !LIABILITY_ACCOUNT_KINDS.has(account.kind) && expenseDebit !== null
-      ? computeFundsShortfall({ debit: expenseDebit, available: account.currentBalance })
-      : null;
+  // #031/#057 — el mismo chequeo que el gate de `CaptureFlow`, para el aviso y sus salidas.
+  const fundsCheck = checkDraftFunds({
+    draft,
+    account,
+    counterAccount,
+    transferRate: suggestedRate.data?.rate ?? null,
+    captureRate: captureRate.data?.rate ?? null,
+    numberLocale,
+  });
+  // Mientras la cotización carga no se sabe si falta: no se avisa. Offline la
+  // query queda pausada (`isLoading` false) y sí se avisa.
+  const rateLoading = pinnedToCounter ? suggestedRate.isLoading : captureRate.isLoading;
+  const shownCheck = fundsCheck?.status === "unknownNoRate" && rateLoading ? null : fundsCheck;
+  const askingForRate = !!onAddIncome && shownCheck?.status === "unknownNoRate";
   const pinLocked = !usePinUnlocked();
   const [now] = useState(() => new Date());
+  // Sin cotización no hay débito en la moneda de la cuenta: la otra cuenta se
+  // busca en la moneda del monto.
   const alternativeAccount =
-    fundsShortfall && account && expenseDebit !== null && !pinLocked
-      ? pickAlternativeAccount({ accounts, current: account, debit: expenseDebit, transactions: transactions ?? [], now })
+    shownCheck && account && !pinLocked
+      ? pickAlternativeAccount({
+          accounts: sourcePickerAccounts(accounts, draft.kind, draft.counterAccountId),
+          current: account,
+          debit: shownCheck.status === "short" ? shownCheck.debit : evaluated.amount,
+          currency: shownCheck.status === "short" ? account.currencyCode : currency,
+          transactions: transactions ?? [],
+          now,
+        })
       : null;
   const [adjustOpen, setAdjustOpen] = useState(false);
   // Re-anuncio para lector de pantalla al cambiar de cuenta desde el aviso:
@@ -354,12 +374,18 @@ export function AmountStep({
   // Mientras se ve el aviso se compacta la pantalla (diseño §3.1): sin
   // Voz/Detalles y con menos aire, para que Siguiente/Guardar y el keypad
   // queden lo más a la vista posible.
-  const noticeVisible = !!onAddIncome && fundsShortfall !== null;
-  // Hint del ingreso estacionado: cuánto es el gasto que está esperando.
+  const noticeVisible = !!onAddIncome && fundsCheckBlocks(fundsCheck);
+  // Hint del ingreso estacionado: cuánto es el movimiento que está esperando.
   let parkedAmountLabel: string | null = null;
   if (parkedDraft && draft.kind === "income" && account) {
     try {
-      const parkedCurrency = resolveAmountCurrency(parkedDraft, account, undefined);
+      // Una transferencia anclada al destino se muestra en la moneda de ese destino.
+      // Y sin moneda explícita vale la de SU cuenta, aunque la del ingreso haya cambiado.
+      const parkedCurrency = resolveAmountCurrency(
+        parkedDraft,
+        accounts.find((a) => a.id === parkedDraft.accountId) ?? account,
+        accounts.find((a) => a.id === parkedDraft.counterAccountId)
+      );
       parkedAmountLabel = formatAmount(evaluateKeypadExpression(parkedDraft.amountExpression || "0", parkedCurrency, numberLocale), { showSign: false });
     } catch {
       parkedAmountLabel = null;
@@ -376,17 +402,23 @@ export function AmountStep({
 
   // Mismo patrón que `/currencies`: arranca el teclado desde el rate que
   // ya se está mostrando (no el interno), sin ceros finales.
-  const seedRateKeypad = (rate: ScaledRate) => {
+  // Sin cotización arranca vacío: un 1 precargado se confirmaría sin querer.
+  const seedRateKeypad = (rate: ScaledRate | null) => {
+    if (rate === null) {
+      setRateKeypadDigits("");
+      return;
+    }
     const [wholePart, decPart] = formatRateTrimmed(rate).split(".");
     setRateKeypadDigits(decPart ? `${wholePart}${decimalSeparator}${decPart}` : wholePart!);
   };
   const openRateKeypad = () => {
     setRateKeypadTarget("counter");
-    seedRateKeypad(toDisplayRate(draft.counterFxRateOverride ?? suggestedRate.data?.rate ?? rateFromInteger(1)));
+    const rate = draft.counterFxRateOverride ?? suggestedRate.data?.rate ?? null;
+    seedRateKeypad(rate === null ? null : toDisplayRate(rate));
   };
   const openCaptureRateKeypad = () => {
     setRateKeypadTarget("capture");
-    seedRateKeypad(toCaptureDisplay(effectiveCaptureRate ?? rateFromInteger(1)));
+    seedRateKeypad(effectiveCaptureRate === null ? null : toCaptureDisplay(effectiveCaptureRate));
   };
   const commitRateKeypad = () => {
     if (rateKeypadDigits !== null) {
@@ -428,7 +460,7 @@ export function AmountStep({
     <div
       ref={rootRef}
       className={inWindow ? "capture-window" : undefined}
-      style={{ display: "flex", flexDirection: "column", gap: noticeVisible || showCardRateNotice ? 6 : inWindow ? "var(--capture-window-gap)" : 20, flex: 1 }}
+      style={{ display: "flex", flexDirection: "column", gap: noticeVisible || askingForRate || showCardRateNotice ? 6 : inWindow ? "var(--capture-window-gap)" : 20, flex: 1 }}
     >
       <SegmentedControl options={KIND_OPTIONS} value={draft.kind} onChange={(id) => onKindChange(id as CaptureKind)} />
 
@@ -490,22 +522,23 @@ export function AmountStep({
         </p>
       ) : null}
 
-      {/* Transferencias: sigue el aviso de siempre (fuera del alcance de #031). */}
-      {insufficientFunds || (!onAddIncome && fundsShortfall) ? (
+      {/* Sin `onAddIncome` (edición de un movimiento): la línea de siempre, sin salidas. */}
+      {!onAddIncome && fundsCheck?.status === "short" ? (
         <p className="t-caption" style={{ textAlign: "center", color: "var(--critical)", margin: 0 }}>
           {t("capture.insufficientFunds", { account: account!.name })}
         </p>
       ) : null}
 
       <FundsShortfallNotice
-        shortfall={onAddIncome ? fundsShortfall : null}
+        check={onAddIncome ? shownCheck : null}
+        purpose={isTransfer ? "transfer" : "expense"}
         account={account}
-        debit={expenseDebit ?? 0n}
-        converted={capturedCrossCurrency}
+        converted={!!account && currency !== account.currencyCode}
         locked={pinLocked}
         alternative={alternativeAccount}
         pulse={fundsPulse}
-        onAddIncome={() => onAddIncome?.(pinLocked || !fundsShortfall ? null : fundsShortfall.shortfall)}
+        rateAction={{ label: t("capture.funds.setRate"), onClick: pinnedToCounter ? openRateKeypad : openCaptureRateKeypad }}
+        onAddIncome={() => onAddIncome?.(!pinLocked && shownCheck?.status === "short" ? shownCheck.shortfall.shortfall : null)}
         onAdjustBalance={() => setAdjustOpen(true)}
         onUseAccount={(next) => {
           onSelectAccount?.(next);
@@ -523,7 +556,7 @@ export function AmountStep({
       {parkedAmountLabel && account ? (
         // Sin `t-caption`: esa clase va en mayúsculas y esto es una frase.
         <p style={{ textAlign: "center", color: "var(--text-muted)", margin: 0, fontSize: 13 }}>
-          {t("capture.funds.parkedHint", { account: account.name, amount: parkedAmountLabel })}
+          {t("capture.funds.parkedHint", { purpose: parkedDraft?.kind === "transfer" ? "transfer" : "expense", account: account.name, amount: parkedAmountLabel })}
         </p>
       ) : null}
 
@@ -591,15 +624,15 @@ export function AmountStep({
                   : `1 ${account!.currencyCode} = ${formatRateTrimmed(toCaptureDisplay(effectiveCaptureRate!))} ${currency}`}
               </button>
             </>
-          ) : (
+          ) : askingForRate ? null : (
             // Sin cotización no se bloquea nada: se guarda igual y queda
             // pendiente de resolver (`needs_capture_fx`) — pero antes esto
             // era un `<span>` muerto sin forma de cargarla en el momento, y
             // no hay ninguna pantalla en la app que resuelva
             // `needs_capture_fx` después (a diferencia de `needs_fx`
             // cuenta→base, que sí tiene `/accounts/resolve-fx`). Tocarlo
-            // abre el mismo teclado de tasa que la rama de arriba, arrancando
-            // en 1 — la persona que ya sabe el tipo de cambio del día
+            // abre el mismo teclado de tasa que la rama de arriba, vacío
+            // — la persona que ya sabe el tipo de cambio del día
             // (viaje, ticket con la conversión impresa) puede cargarlo sin
             // salir de la captura.
             <button type="button" onClick={openCaptureRateKeypad} className="t-caption tap-44" style={{ background: "none", border: 0, cursor: "pointer", padding: 4, color: "var(--text-muted)" }}>
@@ -688,11 +721,14 @@ export function AmountStep({
         </div>
       </div>
 
-      {adjustOpen ? <AdjustBalanceSheet open onClose={() => setAdjustOpen(false)} account={account} debit={expenseDebit ?? 0n} /> : null}
+      {adjustOpen ? <AdjustBalanceSheet open onClose={() => setAdjustOpen(false)} account={account} debit={fundsCheck?.status === "short" ? fundsCheck.debit : null} purpose={isTransfer ? "transfer" : "expense"} /> : null}
 
       <Sheet open={rateKeypadDigits !== null} title={t("capture.editRate")} onClose={() => setRateKeypadDigits(null)}>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ textAlign: "center" }}>
+            <div className="t-caption text-text-muted">
+              {`1 ${(rateKeypadTarget === "capture" ? (captureNumeratorIsCaptured ? currency : account?.currencyCode) : rateNumeratorIsSource ? account?.currencyCode : counterAccount?.currencyCode) ?? ""} =`}
+            </div>
             <div style={{ fontFamily: "var(--font-sans)", fontSize: "var(--text-hero-size)", lineHeight: "var(--text-hero-line)", fontWeight: 600, marginTop: 4 }}>
               {/* La moneda del DENOMINADOR de lo que se está tipeando: en
                   "1 USD = X UYU", lo que se tipea son UYU. Cambia según cuál

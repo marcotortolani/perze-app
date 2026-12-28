@@ -71,8 +71,6 @@ export default function MovementsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
-  // Entre 1024 y 1279 el detalle es una ventana con título; en mobile la cabecera queda como estaba (#129).
-  const isWindow = useIsDesktop();
   const calendarView = useCalendarView();
   const historyView = useHistoryView();
   const { data: household } = useCurrentHousehold();
@@ -209,7 +207,7 @@ export default function MovementsPage() {
     return (
       <>
         {list}
-        {detail ? <Modal contained title={isWindow ? t("transactions.detail.windowTitle") : undefined}>{detail}</Modal> : null}
+        {detail ? <Modal contained>{detail}</Modal> : null}
       </>
     );
   }
