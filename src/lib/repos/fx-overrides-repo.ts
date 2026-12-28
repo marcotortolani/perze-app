@@ -10,6 +10,8 @@ export interface FxOverrideRow {
   quoteCurrency: string;
   rate: ScaledRate;
   validFrom: string;
+  /** Último día de vigencia (`YYYY-MM-DD`, inclusive); `null` = sigue abierto. */
+  validTo: string | null;
   createdBy: string | null;
   /** ISO tal cual lo devuelve el servidor (`…+00:00`): comparar siempre con `Date.parse`. */
   createdAt: string;
@@ -40,28 +42,32 @@ export interface FxCardOverrideServerRow {
  */
 export const fxOverridesRepo = {
   /**
-   * Overrides GENERALES vigentes (`valid_to IS NULL`, `scope = 'all'`) del
-   * household — para hidratar el cache local de otros dispositivos/miembros.
+   * Overrides GENERALES (`scope = 'all'`) del household: los abiertos y, desde
+   * #060, los cerrados que rigieron algún día desde `since` (`YYYY-MM-DD`) —
+   * para hidratar el cache local de otros dispositivos/miembros. Una sola
+   * consulta: si otro miembro cierra uno mientras tanto, aparece una vez, no
+   * cero ni dos. Los anulados (`valid_to < valid_from`) no rigen nunca.
    * Los de tarjeta (#018) tienen siempre `valid_to` y van por
    * `listCardDayOverrides`.
    */
-  async listActive(householdId: string): Promise<FxOverrideRow[]> {
+  async listGeneralSince(householdId: string, since: string): Promise<FxOverrideRow[]> {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("fx_overrides")
-      .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, created_by, created_at")
+      .select("id, household_id, base_currency, quote_currency, rate::text, valid_from, valid_to, created_by, created_at")
       .eq("household_id", householdId)
       .eq("scope", "all")
-      .is("valid_to", null)
-      .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; created_by: string | null; created_at: string }>>();
+      .or(`valid_to.is.null,valid_to.gte.${since}`)
+      .returns<Array<{ id: string; household_id: string; base_currency: string; quote_currency: string; rate: string; valid_from: string; valid_to: string | null; created_by: string | null; created_at: string }>>();
     if (error) throw error;
-    return (data ?? []).map((r) => ({
+    return (data ?? []).filter((r) => r.valid_to === null || r.valid_to >= r.valid_from).map((r) => ({
       id: r.id,
       householdId: r.household_id,
       baseCurrency: r.base_currency,
       quoteCurrency: r.quote_currency,
       rate: parseRate(r.rate),
       validFrom: r.valid_from,
+      validTo: r.valid_to,
       createdBy: r.created_by,
       createdAt: r.created_at,
     }));

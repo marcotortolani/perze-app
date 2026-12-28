@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, IconButton, usePageHeader } from "@/design-system";
-import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
+import { useIsDesktop, WIDE_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { useHomeLayout } from "@/hooks/use-home-layout";
 import { DEFAULT_LEFT_COLUMN, DEFAULT_RIGHT_COLUMN, HOME_BLOCK_REGISTRY, HOME_LAYOUT_CATALOG } from "./blocks/registry";
 import { resolveHomeLayout } from "./layout/resolve-layout";
@@ -24,7 +24,7 @@ const HomeLayoutEditor = dynamic(() => import("./edit/HomeLayoutEditor"), { ssr:
 export function HomeBlocksLayout() {
   const t = useTranslations();
   const data = useHomeData();
-  const isDesktop = useIsDesktop(SPLIT_BREAKPOINT);
+  const isDesktop = useIsDesktop(WIDE_BREAKPOINT);
   const { doc, save } = useHomeLayout();
   const [editing, setEditing] = useState(false);
   const [workingDoc, setWorkingDoc] = useState<StoredHomeLayoutDoc>(null);
@@ -76,12 +76,11 @@ export function HomeBlocksLayout() {
   const resolved = resolveHomeLayout(doc, HOME_LAYOUT_CATALOG);
 
   return (
-    // Desktop ancho (`xl`, 1280px — `SPLIT_BREAKPOINT`, la misma que ya
-    // usan `/accounts` y `/transactions` para su split de lista+detalle
-    // por el mismo motivo): dos columnas para aprovechar el ancho de
+    // Desktop ancho (`xl`, 1280px — `WIDE_BREAKPOINT`, donde además la
+    // sidebar pasa de riel a completa, #135): dos columnas para aprovechar el ancho de
     // `--content-max-width-wide` (el ancho único de toda la app — ver
     // `(app)/app-shell.tsx`) en vez de una sola columna de lectura angosta.
-    // NO `lg` (1024px): ahí el sidebar ya ocupa su espacio, y partir en 2
+    // NO `lg` (1024px): ahí el riel ya ocupa su espacio, y partir en 2
     // columnas AL MISMO TIEMPO dejaba el bento de cuentas apretado en
     // media página real (~350-400px) — muy poco para que sus cards no
     // desborden. Entre 1024 y 1279px el home queda en 1 sola columna con

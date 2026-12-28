@@ -68,3 +68,13 @@ describe("isPreloadedDraft", () => {
     expect(isPreloadedDraft({ amountExpression: "50" })).toBe(true);
   });
 });
+
+describe("#057 prefillAccountId", () => {
+  it("precarga la cuenta del ingreso", () => {
+    expect(draftFromSearchParams(new URLSearchParams("prefillKind=income&prefillAccountId=acc-1"))).toEqual({ kind: "income", accountId: "acc-1" });
+  });
+
+  it("la cuenta sola no convierte el borrador en precargado", () => {
+    expect(isPreloadedDraft({ kind: "income", accountId: "acc-1" })).toBe(false);
+  });
+});

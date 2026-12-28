@@ -4,6 +4,8 @@ import { getDb, resetDbForTests } from "../db/client";
 import { accountsRepo } from "../repos/accounts-repo";
 import { transactionsRepo } from "../repos/transactions-repo";
 import { outbox } from "../offline/outbox";
+import { categoriesRepo } from "../repos/categories-repo";
+import { rankRecentCategoriesByUsage } from "../analytics/category-usage";
 import { seedDemoHousehold } from "./demo-household";
 
 describe("seedDemoHousehold", () => {
@@ -40,6 +42,19 @@ describe("seedDemoHousehold", () => {
     const accounts = await accountsRepo.list(householdId);
     for (const account of accounts) {
       expect(typeof account.currentBalance).toBe("bigint");
+    }
+  });
+
+  // #132 — `e2e/expense-2-taps.spec.ts` toca el chip "Supermercado" en la
+  // captura: tiene que estar siempre entre las 5 frecuentes del demo, no por
+  // azar. Se siembra varias veces porque el resto del reparto es aleatorio.
+  it("Supermercado siempre está entre las categorías frecuentes de gasto (#132)", async () => {
+    for (let run = 0; run < 5; run++) {
+      const { householdId } = await seedDemoHousehold();
+      const categories = await categoriesRepo.list(householdId);
+      const transactions = await transactionsRepo.list(householdId);
+      const frequent = rankRecentCategoriesByUsage(categories, transactions, { kind: "expense", limit: 5, now: new Date() });
+      expect(frequent.map((c) => c.name)).toContain("Supermercado");
     }
   });
 

@@ -25,7 +25,8 @@ test("gasto en 2 taps: monto + categoría frecuente guarda sin pasos extra", asy
   // Tap 2: la categoría frecuente guarda directo — nunca se toca "Siguiente"/"Guardar".
   await page.getByRole("button", { name: "Supermercado" }).click();
 
-  await expect(page.getByText("Movimiento guardado")).toBeVisible();
+  // El toast de guardado resume el movimiento (`capture.savedSummary.expense`, v0.48.0).
+  await expect(page.getByText(/^Gasto .*500,00 · Supermercado$/)).toBeVisible();
   const elapsedMs = Date.now() - start;
 
   await page.waitForURL("/");

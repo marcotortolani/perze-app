@@ -36,8 +36,6 @@ export default function AdminUsersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
-  // Entre 1024 y 1279 el detalle es una ventana con título; en mobile la cabecera queda como estaba (#129).
-  const isWindow = useIsDesktop();
   const ownAccess = useOwnAccess();
 
   useEffect(() => {
@@ -60,7 +58,7 @@ export default function AdminUsersPage() {
     return (
       <>
         {list}
-        {detail ? <Modal contained title={isWindow ? (selectedUser?.displayName?.trim() || selectedUser?.email || undefined) : undefined}>{detail}</Modal> : null}
+        {detail ? <Modal contained>{detail}</Modal> : null}
       </>
     );
   }

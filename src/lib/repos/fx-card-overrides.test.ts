@@ -11,7 +11,7 @@ import { todayIso } from "./ids";
 // (Dexie + meta) y qué le pide al servidor, nunca la red.
 const { overridesRepo, demo } = vi.hoisted(() => ({
   overridesRepo: {
-    listActive: vi.fn(async (): Promise<unknown[]> => []),
+    listGeneralSince: vi.fn(async (): Promise<unknown[]> => []),
     setOverride: vi.fn(async () => undefined),
     clearOverride: vi.fn(async () => undefined),
     insertCardDayOverride: vi.fn<(row: unknown) => Promise<void>>(async () => undefined),
@@ -46,7 +46,7 @@ beforeEach(() => {
   resetDbForTests(`perze-test-fx-card-${crypto.randomUUID()}`);
   demo.active = false;
   for (const fn of Object.values(overridesRepo)) fn.mockClear();
-  overridesRepo.listActive.mockResolvedValue([]);
+  overridesRepo.listGeneralSince.mockResolvedValue([]);
   overridesRepo.listCardDayOverrides.mockResolvedValue([]);
   overridesRepo.insertCardDayOverride.mockResolvedValue(undefined);
   overridesRepo.voidCardDayOverride.mockResolvedValue(undefined);
@@ -111,13 +111,64 @@ describe("fxRepo.syncFromServer — filas manuales heredadas (C06)", () => {
   it("después del sync queda una fila por override activo del servidor", async () => {
     // Un dispositivo que sincronizó tres días distintos dejó tres filas con asOf = día del sync.
     for (const day of ["2026-11-01", "2026-11-02", "2026-11-03"]) await getDb().fxRates.put(manualRow("USD", "UYU", day, "40"));
-    overridesRepo.listActive.mockResolvedValue([
-      { id: "o1", householdId: HH, baseCurrency: "USD", quoteCurrency: "UYU", rate: parseRate("41"), validFrom: "2026-10-15", createdBy: null, createdAt: "2026-10-15T09:00:00+00:00" },
+    overridesRepo.listGeneralSince.mockResolvedValue([
+      { id: "o1", householdId: HH, baseCurrency: "USD", quoteCurrency: "UYU", rate: parseRate("41"), validFrom: "2026-10-15", validTo: null, createdBy: null, createdAt: "2026-10-15T09:00:00+00:00" },
     ]);
     await fxRepo.syncFromServer(HH);
     const rows = (await getDb().fxRates.toArray()).filter((r) => r.provider === "manual");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ asOf: "2026-10-15", rate: parseRate("41"), fetchedAt: "2026-10-15T09:00:00+00:00" });
+  });
+});
+
+describe("overrides generales ya cerrados (#060)", () => {
+  /** `YYYY-MM-DD` de hoy menos `n` días. */
+  const daysAgo = (n: number) => {
+    const d = new Date(`${TODAY}T12:00:00.000Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const general = (id: string, rate: string, validFrom: string, validTo: string | null, over: Record<string, unknown> = {}) => ({
+    id, householdId: HH, baseCurrency: "USD", quoteCurrency: "UYU", rate: parseRate(rate), validFrom, validTo, createdBy: null, createdAt: `${validFrom}T09:00:00+00:00`, ...over,
+  });
+  const resolveOn = (date: string, base = "USD", quote = "UYU") => fxRepo.resolve({ householdId: HH, base, quote, date });
+
+  it("una carga retroactiva dentro de un override cerrado usa ese override, no la cotización de la API (igual que el cron)", async () => {
+    await fxRepo.cacheQuotes([{ base: "USD", quote: "UYU", asOf: daysAgo(15), provider: "dolarapi", quoteKind: "oficial", rate: parseRate("39"), fetchedAt: `${daysAgo(15)}T10:00:00Z` }]);
+    overridesRepo.listGeneralSince.mockResolvedValue([general("closed", "41", daysAgo(20), daysAgo(10)), general("open", "43", daysAgo(5), null)]);
+    await fxRepo.syncFromServer(HH);
+
+    // La misma ventana que el cron (`current_date - 62`), con un día de margen por el corte UTC.
+    expect(overridesRepo.listGeneralSince).toHaveBeenCalledWith(HH, daysAgo(63));
+    for (const day of [daysAgo(20), daysAgo(15), daysAgo(10)]) {
+      expect(await resolveOn(day)).toMatchObject({ source: "manual", rate: parseRate("41") });
+    }
+    expect((await resolveOn(daysAgo(15), "UYU", "USD")).rate).toBe(invertRate(parseRate("41")));
+    // Entre el cierre y el siguiente override no rige ninguno.
+    expect(await fxRepo.getManualOverride(HH, "USD", "UYU", daysAgo(7))).toBeNull();
+    expect((await resolveOn(TODAY)).rate).toBe(parseRate("43"));
+  });
+
+  it("desempata cerrados y abiertos con la misma regla que `fx_override_rate`: valid_from, después created_at", async () => {
+    overridesRepo.listGeneralSince.mockResolvedValue([
+      general("open-old", "40", daysAgo(40), null, { baseCurrency: "UYU", quoteCurrency: "USD", rate: parseRate("0.025") }),
+      general("closed-a", "41", daysAgo(20), daysAgo(10)),
+      general("closed-b", "42", daysAgo(20), daysAgo(10), { createdAt: `${daysAgo(20)}T09:05:00+00:00` }),
+    ]);
+    await fxRepo.syncFromServer(HH);
+    expect((await resolveOn(daysAgo(15))).rate).toBe(parseRate("42"));
+    expect((await resolveOn(daysAgo(7))).rate).toBe(parseRate("40"));
+  });
+
+  it("un cerrado no ancla la moneda ni se mezcla con otro hogar, y el próximo sync lo reemplaza", async () => {
+    overridesRepo.listGeneralSince.mockResolvedValue([general("closed", "41", daysAgo(20), daysAgo(10))]);
+    await fxRepo.syncFromServer(HH);
+    expect((await getDb().fxRates.toArray()).filter((r) => r.provider === "manual")).toEqual([]);
+    expect(await fxRepo.getManualOverride("otro-hogar", "USD", "UYU", daysAgo(15))).toBeNull();
+
+    overridesRepo.listGeneralSince.mockResolvedValue([]);
+    await fxRepo.syncFromServer(HH);
+    expect(await fxRepo.getManualOverride(HH, "USD", "UYU", daysAgo(15))).toBeNull();
   });
 });
 

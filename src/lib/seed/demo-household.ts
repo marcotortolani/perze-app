@@ -263,16 +263,23 @@ export async function seedDemoHousehold(): Promise<{ householdId: string }> {
       (c) => categoryByName.get(c.name)!
     );
     const salary = categoryByName.get("Sueldo")!;
+    const supermarket = categoryByName.get("Supermercado")!;
 
     // ~40 gastos verosímiles en los últimos 60 días
     for (let i = 0; i < 34; i++) {
       const account = pick(expenseAccounts);
-      const topLevel = pick(expenseCategories);
+      // #132 — los primeros 12 van fijos al padre "Supermercado": desde que el
+      // resto se reparte entre padre e hijas (#126), el padre quedaba con ~1-2
+      // movimientos y salía del top-5 de frecuentes de la captura por azar.
+      // Con 12 es el chip frecuente obvio del demo (lo toca
+      // `e2e/expense-2-taps.spec.ts`).
+      const fixedSupermarket = i < 12;
+      const topLevel = fixedSupermarket ? supermarket : pick(expenseCategories);
       // Determinístico: el movimiento i va al padre o a una de sus hijas según
       // `i`, así cada subcategoría con padre elegido recibe movimientos y el
       // demo siempre muestra el padre con hijas en Categorías.
       const options = [topLevel, ...(childrenByParentId.get(topLevel.id) ?? [])];
-      const category = options[i % options.length] ?? topLevel;
+      const category = fixedSupermarket ? supermarket : (options[i % options.length] ?? topLevel);
       const payee = PAYEES.find((p) => p.category === topLevel.name) ?? pick(PAYEES);
       const amountUyu = BigInt(200 + Math.floor(Math.random() * 180)) * 100n; // 200-380 pesos en centavos
 

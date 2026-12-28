@@ -593,7 +593,7 @@ independientes).
 
 | ID | Pantalla | Tamaño | Estado | Notas |
 |---|---|---|---|---|
-| CONS-E01 | E1 lista de cuentas (usa `DragRow` LIB-13) | mediano | **hecho** | `(app)/accounts/page.tsx`, agrupada por moneda, con monograma (CON-29) y reorden real vía `DragRow` (persiste `sortOrder`). De paso: corregido un link roto a `/monedas` (la ruta real es `/currencies`) encontrado al escribir esto |
+| CONS-E01 | E1 lista de cuentas (usa `DragRow` LIB-13) | mediano | **hecho** | `(app)/accounts/page.tsx`, agrupada por moneda, con monograma (CON-29) y reorden real (persiste `sortOrder`; vía `DragRow` hasta el #137, después con mantener presionado y arrastrar). De paso: corregido un link roto a `/monedas` (la ruta real es `/currencies`) encontrado al escribir esto |
 | CONS-E02 | E2 | mediano | **hecho** | `(app)/accounts/[id]/page.tsx` |
 | CONS-E03 | E3 (+E3.1, E3.2) | mediano | **hecho** | `accounts/new`, `accounts/[id]/edit` — resuelto (§ 1.10, CON-29): monograma; resuelto (§ 1.11, CON-30): país sin bandera |
 | CONS-E04 | E4 tarjeta de crédito (+E4.1, E4.2) | grande | pendiente | Bloqueado de verdad — requiere `card_statements`, que no existe en `01-arquitectura-datos.md` ni en las migraciones. No se puede escribir sin antes decidir ese schema (ver la lista de gaps de esquema abiertos) |
