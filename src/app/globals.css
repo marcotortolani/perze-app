@@ -475,6 +475,8 @@ html[data-backdrop-intensity="vivid"] {
   --content-max-width: 560px;
   --content-max-width-wide: 1200px;
   --sidebar-width: 248px;
+  /* #135 — riel de íconos, 1024-1279 (`Sidebar rail`). */
+  --sidebar-rail-width: 72px;
 
   /* --radius-* declarados arriba, en `@theme` (ver comentario de esa sección) */
 

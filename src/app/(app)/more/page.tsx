@@ -167,7 +167,7 @@ export default function MorePage() {
                   ser el 4to tab). */}
               {fourthTab !== "analytics" ? <ListRow icon="chart" label={t("nav.analysis")} onClick={() => router.push("/analytics")} /> : null}
               {fourthTab !== "accounts" ? <ListRow icon="wallet" label={t("morePage.accounts")} onClick={() => router.push("/accounts")} /> : null}
-              {isMultiCurrency ? <ListRow icon="refresh" label={t("settingsPage.fxSources")} onClick={() => router.push("/currencies")} /> : null}
+              {isMultiCurrency ? <ListRow icon="coins" label={t("settingsPage.fxSources")} onClick={() => router.push("/currencies")} /> : null}
               {modules.includes("budgets") && fourthTab !== "budgets" ? <ListRow icon="target" label={t("morePage.budgets")} onClick={() => router.push("/budgets")} /> : null}
               {modules.includes("goals") ? <ListRow icon="flag" label={t("morePage.goals")} onClick={() => router.push("/goals")} /> : null}
               {modules.includes("recurring") ? <ListRow icon="refresh" label={t("morePage.recurring")} onClick={() => router.push("/recurring")} /> : null}
@@ -176,7 +176,7 @@ export default function MorePage() {
               {modules.includes("investments") && fourthTab !== "investments" ? <ListRow icon="invest" label={t("nav.investments")} onClick={() => router.push("/investments")} /> : null}
               <ListRow icon="square-half" label={t("morePage.categories")} onClick={() => router.push("/more/categories")} />
               <ListRow icon="tag" label={t("morePage.tagsAndPayees")} onClick={() => router.push("/more/tags")} />
-              <ListRow icon="refresh" label={t("morePage.rules")} onClick={() => router.push("/more/rules")} />
+              <ListRow icon="lightning" label={t("morePage.rules")} onClick={() => router.push("/more/rules")} />
               <ListRow icon="smartphone" label={t("walletShortcutPage.title")} onClick={() => router.push("/more/wallet-shortcut")} />
             </Card>
           </section>

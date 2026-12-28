@@ -22,7 +22,7 @@ Estas seis reglas se verifican en revisión de código, no en revisión de dise�
    usa `--primary-fill` ni `--primary-ink` por decoración. `Switch` encendido es la única
    excepción declarada del sistema, y por eso una pantalla con switches no lleva otra
    acción primaria compitiendo.
-3. **Cero sombras.** `--shadow-sheet` sólo en `Sheet` y en el FAB de `TabBar`. Ninguna
+3. **Cero sombras.** `--shadow-sheet` sólo en `Sheet`, en el FAB de `TabBar` y en el riel de `Sidebar` expandido (#135). Ninguna
    sombra interior, ninguna sombra de color.
 4. **Cero degradados.** La única rampa admisible es de datos (`--ramp-*` en un heatmap o
    en una escala secuencial). `conic-gradient` en `RadialDial` es un indicador de valor,
@@ -246,17 +246,22 @@ usado de la app, y el keypad de captura es la pieza donde el producto se gana o 
 - **Nota:** entra y sale con animación real (240ms, `--ease-spring-snappy`; 0 con intensidad "mínima") — `Overlay` desmonta recién cuando termina la transición de salida, no en el mismo frame en que `open` pasa a `false`. Un cierre por arrastre que llega al umbral continúa el mismo recorrido en vez de saltar a 0 antes de irse. Esto no aplica a los sheets que se cierran vía cambio de `key` (remount forzado, p. ej. `EditCategorySheet`) — ahí React desmonta de inmediato, sin animación de salida.
 
 ### Modal
-- **Existe para:** envolver las rutas interceptadas (`/add`, `/accounts/new`) y los detalles que no caben en split (movimiento, cuenta, factura, usuario admin, posición de inversión, entre 1024 y 1279 px). Vive en `src/components/modal.tsx`.
+- **Existe para:** envolver las rutas interceptadas de los flujos (`/add`, `/accounts/new`) y, en mobile, los detalles (movimiento, cuenta, factura, usuario admin, posición de inversión). Desde 1024 px los detalles van en split, no en ventana (#135). Vive en `src/components/modal.tsx`.
 - **Props:** `children` · `contained?: boolean` (header con título + padding; en mobile también el chevron de volver) · `title?: string` · `height?: 'auto'|'fixed'` (default `auto`) · `onDismiss?: (source: 'backdrop'|'esc'|'close') => 'close'|'block'`.
 - **Mobile (< 1024 px):** sin cambios — hoja a pantalla completa con deslizamiento desde abajo.
-- **Desktop (≥ 1024 px, `useIsDesktop`):** ventana centrada, portal a `document.body`, `z-index: 150` (encima del chrome, debajo de `Overlay` = 200). Ancho `min(560px, 100vw − 48px)` (`--content-max-width`), fondo `--page`, esquinas `--radius-sheet`, `--shadow-sheet`, scrim `--scrim`. Header de 56 px: título a la izquierda y X de 44×44 a la derecha. Cuerpo con scroll interno; el de atrás no scrollea. Sin prop `size`: los siete casos usan el mismo ancho.
+- **Desktop (≥ 1024 px, `useIsDesktop`):** ventana centrada, portal a `document.body`, `z-index: 150` (encima del chrome, debajo de `Overlay` = 200). Ancho `min(560px, 100vw − 48px)` (`--content-max-width`), fondo `--page`, esquinas `--radius-sheet`, `--shadow-sheet`, scrim `--scrim`. Header de 56 px: título a la izquierda y X de 44×44 a la derecha. Cuerpo con scroll interno; el de atrás no scrollea. Sin prop `size`: todos los casos usan el mismo ancho.
 - **`height`:** `auto` crece con el contenido hasta 85dvh; `fixed` = `min(800px, 90dvh)` (captura y nueva cuenta, para que no salte de alto entre pasos). Solo desktop.
 - **`onDismiss`:** se llama con el origen del pedido de cierre (click en el scrim, Escape, X). Devolver `'block'` deja la ventana abierta. El cierre desde adentro del flujo (`useModalClose()`, p. ej. al guardar) no pasa por acá. Como el estado que decide vive dentro del flujo, el `page.tsx` guarda el handler en un ref (`ModalDismissRef`) que el flujo reemplaza.
-- **Captura:** el click afuera nunca cierra; Esc o la X con borrador descartan y muestran el toast "Borrador descartado · Deshacer" (reabre `/add` con el borrador restaurado); sin borrador cierran directo. **Nueva cuenta:** el click afuera no cierra si se tocó algún campo; Esc y X cierran. **Detalles:** los tres cierran.
+- **Captura:** el click afuera nunca cierra; Esc o la X con borrador descartan y muestran el toast "Borrador descartado · Deshacer" (reabre `/add` con el borrador restaurado); sin borrador cierran directo. **Nueva cuenta:** el click afuera no cierra si se tocó algún campo; Esc y X cierran.
 - **Motion:** entrada/salida con escala 0.96 → 1 + fundido, 240 ms, `--ease-spring-snappy`; intensidad "reducida" solo fundido de 120 ms; "mínima" 0 ms.
 - **A11y:** `role="dialog"`, `aria-modal="true"`, `aria-labelledby` al título (o `aria-label` genérico sin título). El foco va a la ventana al abrir, Tab/Shift+Tab ciclan adentro, y vuelve al origen al cerrar. Entra a la misma pila que `Overlay` (`registerOverlay`): con un Sheet encima, Escape cierra solo el Sheet.
 - **Contexto:** `useModalWindow()` es `true` dentro de la ventana de desktop; `ScreenShell` y los flujos lo leen para no duplicar la X ni el `min-height: 100svh`.
 - **Bloques:** C1, E3, detalles de F, I, K.
+
+### Sidebar
+- **Existe para:** la navegación de desktop (≥ 1024 px). Vive en `src/design-system/nav/Sidebar.tsx`.
+- **`rail?: boolean` (#135):** riel de 72px (1024–1279). Controles de 44×44 con solo ícono; el nombre accesible es la etiqueta, los títulos de grupo quedan para lectores de pantalla y cada control muestra tooltip en hover y foco. Sin `rail`, sidebar completa de 248px y sin botón de expandir.
+- **Expandir:** botón con `aria-expanded`/`aria-controls`. El panel se superpone (no empuja) y se cierra con Escape (el foco vuelve al botón), click afuera, al salir el foco, al navegar o al pasar a ≥ 1280. No se persiste.
 
 ### ScopeSwitcher — **eliminado**
 - El bloque B lo resolvió con `SegmentedControl emphasis="brand"` dentro de `AppHeader`.

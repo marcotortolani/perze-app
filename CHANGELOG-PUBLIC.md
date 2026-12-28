@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.64.0 — 22 de diciembre de 2026
+
+### Mejorado
+
+- En pantallas medianas ahora ves la lista y el detalle lado a lado, sin ventanas encima.
+- El menú lateral se achica a íconos para dar más lugar, y lo podés expandir cuando quieras.
+
 ## 0.63.4 — 21 de diciembre de 2026
 
 - Los gastos e ingresos recurrentes que se cargan solos ahora usan la cotización que elegiste para esa moneda (blue, oficial, tarjeta), si está disponible.
