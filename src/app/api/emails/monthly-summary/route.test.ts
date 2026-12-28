@@ -138,6 +138,50 @@ describe("POST /api/emails/monthly-summary — validación y formato", () => {
   });
 });
 
+describe("POST /api/emails/monthly-summary — capturas sin tasa (#055)", () => {
+  const capture = {
+    kind: "expense",
+    amountBase: "0",
+    occurredAt: "2026-07-12T14:00:00.000Z",
+    categoryId: null,
+    categoryName: null,
+    fxRate: "1.000000000000",
+    originalAmount: "3800000",
+    originalCurrency: "ARS",
+    originalRate: null,
+  };
+  const renderWith = async (extra: Record<string, unknown>) => {
+    const res = await post({ ...validBody, transactions: [...validBody.transactions, extra] });
+    expect(res.status).toBe(200);
+    return render(sendEmail.mock.calls[0]![0].react);
+  };
+
+  it("la deja fuera de los totales y la cuenta como excluida", async () => {
+    const html = await renderWith(capture);
+    expect(html).toContain("Hay 1 movimiento sin cotización");
+    expect(html).toContain("3.200");
+  });
+
+  it("el payload viejo, sin los campos nuevos, se comporta como antes", async () => {
+    await post(validBody);
+    const html = await render(sendEmail.mock.calls[0]![0].react);
+    expect(html).not.toContain("sin cotización");
+    expect(html).toContain("3.200");
+  });
+
+  it("una captura con originalRate cuenta normal", async () => {
+    const html = await renderWith({ ...capture, amountBase: "40000", originalRate: "0.026000000000" });
+    expect(html).not.toContain("sin cotización");
+    expect(html).toContain("3.600");
+  });
+
+  it("rechaza una tasa que no es un decimal antes de mandar nada", async () => {
+    const res = await post({ ...validBody, transactions: [{ ...capture, originalRate: "1e3" }] });
+    expect(res.status).toBe(400);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/emails/monthly-summary — el anual", () => {
   const annualBody = {
     ...validBody,
