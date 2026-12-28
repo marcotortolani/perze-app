@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { seedDemoHousehold } from "./helpers";
 
 /**
@@ -27,6 +27,11 @@ import { seedDemoHousehold } from "./helpers";
  */
 test.describe.configure({ mode: "serial" });
 
+/** En dev, la pastilla de avisos de Next (abajo a la izquierda) tapa los primeros tabs. Se oculta en vez de usar `dispatchEvent`: acá el click real ES la aserción. */
+async function hideNextDevIndicator(page: Page) {
+  await page.addStyleTag({ content: "nextjs-portal { display: none }" });
+}
+
 test("volver desde /add interceptado no deja el overlay tapando la pantalla", async ({ page }) => {
   await seedDemoHousehold(page);
 
@@ -46,6 +51,7 @@ test("volver desde /add interceptado no deja el overlay tapando la pantalla", as
   await expect(page.getByRole("button", { name: "Siguiente" })).toBeHidden();
   // ...y la pantalla de abajo recibe eventos de verdad. Si el overlay quedara
   // huérfano, este click fallaría por "intercepts pointer events".
+  await hideNextDevIndicator(page);
   await page.getByRole("link", { name: "Movim." }).click();
   await page.waitForURL("/transactions");
 });
@@ -68,6 +74,7 @@ test("volver desde /accounts/new interceptado no deja el overlay tapando la pant
   // Igual que en /add: acá el subárbol SÍ queda montado y oculto, así que
   // exigir que desaparezca del DOM sería exigir un detalle de implementación.
   await expect(page.getByText("Billetes y monedas", { exact: true })).toBeHidden();
+  await hideNextDevIndicator(page);
   await page.getByRole("link", { name: "Movim." }).click();
   await page.waitForURL("/transactions");
 });

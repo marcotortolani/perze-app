@@ -73,7 +73,7 @@ export default defineConfig({
       : [
           {
             // El build entero, así que el timeout no puede ser el de un `dev`.
-            command: `next build && next start --port ${PWA_PORT}`,
+            command: `pnpm build && next start --port ${PWA_PORT}`,
             url: pwaBaseURL,
             reuseExistingServer: !process.env.CI,
             timeout: 600_000,
