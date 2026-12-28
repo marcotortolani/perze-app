@@ -262,6 +262,9 @@ export function Modal({
     };
   }, [isDesktop]);
 
+  // Next también renderiza la ruta interceptada en el servidor (prefetch): ahí no hay `body` donde portalear.
+  if (typeof document === "undefined") return null;
+
   const shown = visible && !closing;
   const content = (
     <ModalCloseContext.Provider value={close}>
