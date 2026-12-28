@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.65.1] — 2026-12-28
+
+### Los sheets toman el foco al abrir (#131)
+
+Sin migración ni dependencias nuevas.
+
+- **Problema**: al abrir un `Sheet` u `Overlay` desde cerrado, el efecto de foco corría antes de que el panel existiera; sin un `autoFocus` adentro, el foco quedaba en el botón que lo abrió.
+- **`Overlay`**: el foco va al panel cuando termina de montarse y vuelve al disparador al cerrar. Un `autoFocus` del contenido se respeta. Antes, un sheet montado ya abierto enfocaba su primer botón; ahora también enfoca el panel, igual que `Modal`.
+- **Misma causa**: el ciclo de Tab dentro del sheet y el teclado físico de un `Keypad` dentro de un sheet no funcionaban, y ahora sí.
+- **`tabbable.ts`**: `tabbableIn` sale de `modal.tsx` y lo comparten `Modal` y `Overlay`.
+
+---
+
 ## [0.65.0] — 2026-12-22
 
 ### "Nueva cuenta": descartar con deshacer (#136)

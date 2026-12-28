@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.65.1 — 28 de diciembre de 2026
+
+### Arreglado
+
+- Si usás teclado o lector de pantalla, al abrir un panel el foco entra al panel, y al cerrarlo vuelve al botón que lo abrió.
+- En la computadora, el teclado numérico de los paneles ahora acepta los números de tu teclado.
+
 ## 0.65.0 — 22 de diciembre de 2026
 
 - Si cerrás "Nueva cuenta" con datos a medio cargar, ahora podés tocar "Deshacer" y seguir donde estabas.

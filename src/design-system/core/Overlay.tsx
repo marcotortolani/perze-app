@@ -6,6 +6,7 @@ import { useDrag } from "@use-gesture/react";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useMotionIntensity } from "@/components/motion/use-motion-intensity";
 import { normalizeSize } from "./size";
+import { tabbableIn } from "./tabbable";
 
 /** Arrastrar más allá de esto (o soltar con velocidad) cierra el sheet. */
 const DRAG_CLOSE_THRESHOLD = 120;
@@ -23,7 +24,7 @@ const SHEET_DESKTOP_MAX_WIDTH = 560;
  * de otro (calendario de "Otra fecha" sobre detalles) los dos handlers
  * corrían y Escape cerraba ambos. Solo el de arriba reacciona.
  */
-const overlayStack: { id: symbol; panel: HTMLElement | null }[] = [];
+const overlayStack: { id: symbol; readonly panel: HTMLElement | null }[] = [];
 
 /**
  * ¿`el` vive en la capa de arriba? Con un overlay abierto, solo el que está
@@ -89,6 +90,10 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
   const isDesktop = useIsDesktop();
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
+  // Un sheet que se monta ya abierto (p. ej. `CategorySheet`, por `key`) con
+  // un `autoFocus` adentro pierde al disparador antes de cualquier efecto:
+  // hay que leerlo en el primer render.
+  const [focusedAtMount] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   const intensity = useMotionIntensity();
   const animated = intensity !== "minimal";
   const duration = animated ? TRANSITION_MS : 0;
@@ -189,23 +194,19 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDragY(0);
     setDragging(false);
-    previouslyFocused.current = document.activeElement;
-    const panel = panelRef.current;
-    // Nunca el primer `<input>` de texto: enfocarlo de entrada levanta el
-    // teclado nativo apenas se abre el sheet, sin que el usuario haya
-    // tocado nada — molesto en un buscador que la mayoría de las veces se
-    // usa tocando la lista, no escribiendo. Se prefiere un control no-input
-    // (botón, fila, chip); si no hay ninguno, el foco va al panel mismo
-    // (`tabIndex=-1`), nunca a un input por default.
-    const focusable = panel?.querySelector<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])');
-    if (focusable) focusable.focus();
-    else panel?.focus();
-
+    previouslyFocused.current = panelRef.current?.contains(document.activeElement) ? focusedAtMount : document.activeElement;
     const originalOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
 
     const overlayId = Symbol("overlay");
-    overlayStack.push({ id: overlayId, panel });
+    overlayStack.push({
+      id: overlayId,
+      // Se lee al consultarlo: al abrir desde cerrado, este efecto corre
+      // antes de que el panel exista (ver el efecto de foco, más abajo).
+      get panel() {
+        return panelRef.current;
+      },
+    });
 
     function onKeyDown(e: KeyboardEvent) {
       if (overlayStack[overlayStack.length - 1]?.id !== overlayId) return;
@@ -214,12 +215,16 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
         onCloseRef.current();
         return;
       }
+      const panel = panelRef.current;
       if (e.key !== "Tab" || !panel) return;
-      const items = panel.querySelectorAll<HTMLElement>('input, button, [href], [tabindex]:not([tabindex="-1"])');
-      if (items.length === 0) return;
+      const items = tabbableIn(panel);
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
       const first = items[0]!;
       const last = items[items.length - 1]!;
-      if (e.shiftKey && document.activeElement === first) {
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -236,7 +241,24 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
       document.documentElement.style.overflow = originalOverflow;
       if (previouslyFocused.current instanceof HTMLElement) previouslyFocused.current.focus();
     };
-  }, [open]);
+  }, [open, focusedAtMount]);
+
+  // Mover el foco va aparte del efecto de arriba: al abrir desde cerrado,
+  // `open` ya es `true` pero `phase` todavía es "closed" y el panel no está
+  // en el DOM; recién se monta en el render siguiente. El disparador, en
+  // cambio, se captura arriba, antes de que un `autoFocus` del contenido se
+  // lleve el foco.
+  const mounted = phase !== "closed";
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const panel = panelRef.current;
+    if (!panel || panel.contains(document.activeElement)) return;
+    // Al panel y no a su primer control, igual que `Modal`: un input
+    // levantaría el teclado nativo sin que nadie lo pida, y un botón se
+    // activaría con el Enter que abrió el sheet. `preventScroll`: en este
+    // momento el panel todavía está fuera de la pantalla (entra deslizando).
+    panel.focus({ preventScroll: true });
+  }, [open, mounted]);
 
   if (phase === "closed" || typeof document === "undefined") return null;
 
@@ -290,14 +312,14 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        // Fallback de foco cuando el panel no tiene ningún control que no
-        // sea un `<input>` de texto — ver el efecto de arriba.
+        // Recibe el foco al abrir — ver el efecto de arriba.
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={
           isSheet
             ? {
                 position: "relative",
+                outline: "none",
                 // A partir de `lg` (1024px, mismo corte que el sidebar) un
                 // sheet a todo el ancho estira inputs, filas y teclado:
                 // diálogo centrado de 560px como máximo.
@@ -334,6 +356,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
               }
             : isDesktop
               ? {
+                  outline: "none",
                   width: 640,
                   maxWidth: "92vw",
                   maxHeight: "70dvh",
@@ -348,6 +371,7 @@ export function Overlay({ open, onClose, labelledBy, children, variant = "dialog
                   transition: dialogTransition,
                 }
               : {
+                  outline: "none",
                   width: "100%",
                   maxHeight: "85dvh",
                   background: "var(--surface-1)",
