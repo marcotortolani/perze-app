@@ -22,7 +22,8 @@ import { useRecurringRule } from "@/hooks/use-recurring-rules";
 import { useTrade } from "@/hooks/use-investments";
 import { isCreditCardAccount } from "@/lib/analytics/card-cycle";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
-import { resolvePendingFx } from "@/features/movements/resolve-pending-fx";
+import { canResolveCaptureFx, resolvePendingFx } from "@/features/movements/resolve-pending-fx";
+import { ResolveCaptureFxSheet } from "@/features/movements/ResolveCaptureFxSheet";
 import { useGeneratedLockNotice } from "@/features/invoices/use-generated-lock-notice";
 import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-transaction";
 import { fxRepo } from "@/lib/repos/fx-repo";
@@ -119,6 +120,8 @@ export function TransactionDetailContent({ id }: { id: string }) {
   const [resolveRate, setResolveRate] = useState<ScaledRate>(rateFromInteger(1));
   const [resolveKeypadDigits, setResolveKeypadDigits] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
+  // #055 — la otra conversión (moneda tipeada → cuenta) tiene su propia hoja.
+  const [captureFxOpen, setCaptureFxOpen] = useState(false);
 
   if (isLoading || !household) {
     return (
@@ -426,6 +429,11 @@ export function TransactionDetailContent({ id }: { id: string }) {
               {t("transactions.detail.fxUnresolved", { from: transaction.originalCurrency, to: transaction.currencyCode })}
             </StatusBadge>
           )}
+          {canResolveCaptureFx(transaction) ? (
+            <Button variant="secondary" onClick={() => setCaptureFxOpen(true)} style={{ marginTop: 4 }}>
+              {t("transactions.detail.resolveFx")}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -528,6 +536,17 @@ export function TransactionDetailContent({ id }: { id: string }) {
           </>
         )}
       </div>
+
+      {transaction.originalCurrency !== null ? (
+        <ResolveCaptureFxSheet
+          key={transaction.id}
+          open={captureFxOpen}
+          onClose={() => setCaptureFxOpen(false)}
+          transaction={transaction}
+          account={account}
+          household={household}
+        />
+      ) : null}
 
       <Sheet
         open={resolveOpen}

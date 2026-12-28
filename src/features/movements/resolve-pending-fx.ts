@@ -1,3 +1,4 @@
+import { hasMissingCaptureRate, type MissingRateInput } from "@/lib/fx/missing-rate";
 import { convert, type ScaledRate } from "@/lib/fx/rate";
 import { money } from "@/lib/money/money";
 import { transactionsRepo } from "@/lib/repos/transactions-repo";
@@ -71,4 +72,54 @@ export async function resolvePendingTransferFx({ transactionId, rate }: ResolveP
 
   const counterAmount = convert(money(tx.amount, tx.currencyCode), tx.counterCurrencyCode, rate).amount;
   return transactionsRepo.update(transactionId, { counterAmount, counterFxRate: rate });
+}
+
+/**
+ * #055 — captura en otra moneda sin tasa que se puede resolver desde el
+ * detalle. Solo gasto e ingreso: en una transferencia habría que recalcular
+ * también el destino.
+ */
+export function canResolveCaptureFx(tx: MissingRateInput): boolean {
+  return (tx.kind === "expense" || tx.kind === "income") && hasMissingCaptureRate(tx);
+}
+
+export interface ResolvePendingCaptureFxParams {
+  transactionId: string;
+  /** Moneda base del household. */
+  baseCurrency: string;
+  /** Rate `originalCurrency -> currencyCode`, ya resuelto por el caller. */
+  rate: ScaledRate;
+}
+
+/**
+ * #055 — completa la primera conversión (moneda tipeada → cuenta):
+ * `originalRate` y `amount`. `fxRate` está congelado y no se toca; si ya
+ * existe, `amountBase` sigue al monto nuevo (misma regla que
+ * `update-transaction.ts`). `transactionsRepo.update` ajusta el saldo y
+ * encola. Nunca pisa un `originalRate`.
+ */
+export async function resolvePendingCaptureFx({ transactionId, baseCurrency, rate }: ResolvePendingCaptureFxParams): Promise<TransactionRow> {
+  const tx = await transactionsRepo.get(transactionId);
+  if (!tx) throw new Error(`Movimiento ${transactionId} no encontrado`);
+  if (!canResolveCaptureFx(tx)) return tx;
+
+  const amount = convert(money(tx.originalAmount!, tx.originalCurrency!), tx.currencyCode, rate);
+  // El CHECK `amount_sign` solo acepta 0 con `original_rate` NULL: escribirlo trabaría el outbox.
+  if (amount.amount === 0n) throw new Error(`La tasa deja el movimiento ${transactionId} en 0`);
+
+  return transactionsRepo.update(transactionId, {
+    amount: amount.amount,
+    originalRate: rate,
+    amountBase: tx.fxRate === null ? null : convert(amount, baseCurrency, tx.fxRate).amount,
+  });
+}
+
+/**
+ * #055 — patch inverso para "Deshacer". Incluye los `fx*`: si en el medio se
+ * resolvió la conversión a base, restaurar solo `amountBase: null` violaría el
+ * CHECK `fx_pair`.
+ */
+export function buildCaptureFxUndoPatch(tx: TransactionRow): Partial<TransactionRow> {
+  const { amount, originalRate, amountBase, fxRate, fxSource, fxProvider, fxQuoteKind, fxResolvedAt } = tx;
+  return { amount, originalRate, amountBase, fxRate, fxSource, fxProvider, fxQuoteKind, fxResolvedAt };
 }
