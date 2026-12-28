@@ -41,15 +41,11 @@ supabase db query --linked --workdir $W -o csv "$Q"
 | 2026-12-10 | Marco aplicó `20261210090000_recurring_archived_guard` en producción. Producción y TEST tienen las mismas 108 migraciones, idénticas a `supabase/migrations/`; en los dos existe el trigger `transactions_recurring_archived_guard` y `dispatch_due_notifications()` filtra `archived_at IS NULL`. |
 | 2026-12-10 | Marco aplicó `20261210100000_recurring_archived_guard_scope` en producción. Producción y TEST tienen las mismas 109 migraciones, idénticas a `supabase/migrations/`; `guard_recurring_archived_insert()` en producción filtra por hogar y corta en UTC. |
 | 2026-12-28 | Solo lectura: TEST tiene las 113 migraciones y producción llega hasta la 109. Las filas 110 a 113 estaban marcadas en la columna equivocada (✅ en Producción en vez de TEST); corregidas. |
+| 2026-12-28 | Marco aplicó las migraciones 110 a 113 en producción. Producción y TEST tienen las mismas 113 migraciones, idénticas a `supabase/migrations/`; las funciones de captura y `materialize_recurring_transactions()` son iguales en los dos. |
 
 ## Pendientes
 
-Aplicadas en TEST, pendientes en producción. Las aplica Marco con `pnpm db:push:prod`, que las corre en este orden:
-
-- `20261211090000_transactions_draft` (fila 110)
-- `20261212090000_wallet_capture` (fila 111)
-- `20261219090000_capture_draft` (fila 112)
-- `20261221090000_recurring_fx_preference` (fila 113)
+Ninguna.
 
 ## Migraciones
 
@@ -164,7 +160,7 @@ Aplicadas en TEST, pendientes en producción. Las aplica Marco con `pnpm db:push
 | 107 | `20261208110000` | admin_purge_single_owner | ✅ | ✅ |
 | 108 | `20261210090000` | recurring_archived_guard | ✅ | ✅ |
 | 109 | `20261210100000` | recurring_archived_guard_scope | ✅ | ✅ |
-| 110 | `20261211090000` | transactions_draft | — | ✅ |
-| 111 | `20261212090000` | wallet_capture | — | ✅ |
-| 112 | `20261219090000` | capture_draft | — | ✅ |
-| 113 | `20261221090000` | recurring_fx_preference | — | ✅ |
+| 110 | `20261211090000` | transactions_draft | ✅ | ✅ |
+| 111 | `20261212090000` | wallet_capture | ✅ | ✅ |
+| 112 | `20261219090000` | capture_draft | ✅ | ✅ |
+| 113 | `20261221090000` | recurring_fx_preference | ✅ | ✅ |

@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.65.1] — 2026-12-28
+## [0.66.2] — 2026-12-28
 
 ### Los sheets toman el foco al abrir (#131)
 
@@ -16,6 +16,39 @@ Sin migración ni dependencias nuevas.
 - **`Overlay`**: el foco va al panel cuando termina de montarse y vuelve al disparador al cerrar. Un `autoFocus` del contenido se respeta. Antes, un sheet montado ya abierto enfocaba su primer botón; ahora también enfoca el panel, igual que `Modal`.
 - **Misma causa**: el ciclo de Tab dentro del sheet y el teclado físico de un `Keypad` dentro de un sheet no funcionaban, y ahora sí.
 - **`tabbable.ts`**: `tabbableIn` sale de `modal.tsx` y lo comparten `Modal` y `Overlay`.
+
+---
+
+## [0.66.1] — 2026-12-28
+
+### Avisos detrás del notch en iPhone
+
+Sin migración ni dependencias nuevas.
+
+- **`src/components/ui/sonner.tsx`**: el `<Toaster>` global suma `--safe-top` al margen superior (`offset` y `mobileOffset`). Con `viewportFit: "cover"`, el margen fijo de sonner dejaba los avisos debajo de la barra de estado, y "Actualizar" no se podía tocar. Sin notch la posición no cambia.
+
+---
+
+## [0.66.0] — 2026-12-28
+
+### Vista "Por categoría" en Movimientos (#133)
+
+Sin migración ni dependencias nuevas.
+
+- **Chip "Por categoría"** junto a Calendario e Historial (`?view=categories`): donut de las 5 mayores más "Otros", tabla y ranking de todas las categorías padre con monto y porcentaje. Respeta los filtros activos y el rango de fecha de la lista.
+- **Foco** (`?cat=` / `?sub=`): al tocar una categoría la lista se filtra y el panel muestra sus subcategorías; queda como chip removible al cerrar. Abrir Calendario o Historial lo quita.
+- **Solo gasto**: los movimientos sin cotización quedan fuera de los montos, con su conteo visible. Necesita un período cerrado.
+- **`category-breakdown.ts`** (agregado sobre `expenseByCategory`, cuyos límites de fecha pasan a ser opcionales) y **`effective-date-range.ts`** (el rango de la lista, ahora compartido con el panel).
+
+---
+
+## [0.65.1] — 2026-12-28
+
+### Migraciones 110 a 113 aplicadas en producción
+
+Sin cambios de código. Marco aplicó `transactions_draft`, `wallet_capture`, `capture_draft` y `recurring_fx_preference` con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 113 migraciones.
+
+- **`supabase/MIGRACIONES.md`**: filas 110 a 113 con ✅ en producción, entrada nueva en Verificaciones y Pendientes vacía.
 
 ---
 

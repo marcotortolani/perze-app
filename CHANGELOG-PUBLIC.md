@@ -40,12 +40,22 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
-## 0.65.1 — 28 de diciembre de 2026
+## 0.66.2 — 28 de diciembre de 2026
 
 ### Arreglado
 
 - Si usás teclado o lector de pantalla, al abrir un panel el foco entra al panel, y al cerrarlo vuelve al botón que lo abrió.
 - En la computadora, el teclado numérico de los paneles ahora acepta los números de tu teclado.
+
+## 0.66.1 — 28 de diciembre de 2026
+
+- En iPhone, los avisos de arriba (como el de "Actualizar") ya no quedan tapados por la barra de estado y se pueden tocar.
+
+## 0.66.0 — 28 de diciembre de 2026
+
+### Nuevo
+
+- En Movimientos podés ver tus gastos por categoría, según los filtros que tengas puestos, y tocar una para ver sus movimientos y subcategorías.
 
 ## 0.65.0 — 22 de diciembre de 2026
 

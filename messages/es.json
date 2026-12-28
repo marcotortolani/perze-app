@@ -658,7 +658,8 @@
    "categorize": "Categorizar",
    "categorizeComingSoon": "Categorizar en lote todavía no está disponible.",
    "errorWhat": "No pudimos cargar tus movimientos.",
-   "dayCount": "{count, plural, one {# movimiento} other {# movimientos}}"
+   "dayCount": "{count, plural, one {# movimiento} other {# movimientos}}",
+   "byCategory": "Por categoría"
   },
   "history": {
    "empty": "Todavía no hay movimientos guardados.",
@@ -757,6 +758,29 @@
     "partner": "{name} · a pagar",
     "viewInvoice": "Ver factura"
    }
+  },
+  "categories": {
+   "title": "Gasto por categoría",
+   "other": "Otros",
+   "tableCategory": "Categoría",
+   "tableAmount": "Monto",
+   "tableShare": "%",
+   "share": "{value} %",
+   "shareLessThanOne": "<1 %",
+   "direct": "Sin subcategoría",
+   "directChip": "{name} · sin subcategoría",
+   "back": "Volver a todas las categorías",
+   "empty": "No hay gastos en este período.",
+   "emptyFiltered": "No hay gastos con estos filtros.",
+   "clearFilters": "Quitar filtros",
+   "notExpense": "Esta vista muestra solo gastos, y el filtro Tipo deja otra cosa: no hay gastos para mostrar.",
+   "showExpenses": "Ver gastos",
+   "focusEmpty": "No hay gastos en esta categoría con estos filtros.",
+   "seeAll": "Ver todas",
+   "needsHistory": "Faltan {days, plural, one {# día} other {# días}} para ver tus categorías",
+   "needsHistoryBody": "La vista necesita un período cerrado. El tuyo en curso todavía no cerró.",
+   "loadError": "No pudimos cargar el gasto por categoría.",
+   "loadErrorNext": "Tus movimientos siguen guardados en este dispositivo."
   }
  },
  "accountsPage": {
