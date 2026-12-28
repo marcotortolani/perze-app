@@ -17,7 +17,7 @@ const now = new Date();
 const TODAY = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 const TODAY_LONG = now.toLocaleDateString("es", { dateStyle: "long" });
 const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-const release = () => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+const release = (...args: string[]) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8" });
 const snapshot = () => [read("package.json"), read("CHANGELOG.md"), read("CHANGELOG-PUBLIC.md"), fs.readdirSync(path.join(dir, "changes"))];
 
 beforeEach(() => {
@@ -85,7 +85,17 @@ describe("pnpm release", () => {
     expect(snapshot()).toEqual(before);
   });
 
+  it("rejects any argument instead of ignoring it and releasing", () => {
+    write("changes/a.md", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n");
+    const before = snapshot();
+    const result = release("--dry-run");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("--dry-run");
+    expect(snapshot()).toEqual(before);
+  });
+
   it.each([
+    ["an unclosed code fence", "---\nbump: patch\n---\n\n## Técnico\n\n```\nx\n\n## Público\n\n### Nuevo\n\n- x\n", "sin cerrar"],
     ["an unknown bump", "---\nbump: big\n---\n\n## Técnico\n\n### A\n\n- x\n", "bump"],
     ["no technical section", "---\nbump: patch\n---\n\n## Público\n\n### Nuevo\n\n- x\n", "## Técnico"],
     ["an unknown section", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n\n## Publico\n\n### Nuevo\n\n- x\n", "Publico"],

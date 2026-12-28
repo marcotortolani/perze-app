@@ -1,6 +1,7 @@
 // @ts-check
 import fs from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { addPublicEntry, addTechnicalEntry, nextVersion, readChanges } from "./release-notes.mjs";
 
 /**
@@ -10,6 +11,7 @@ import { addPublicEntry, addTechnicalEntry, nextVersion, readChanges } from "./r
  * inválido corta sin tocar nada.
  */
 try {
+  parseArgs(); // no acepta opciones: `--dry-run` tiene que fallar, no publicar
   // `sv` formatea como AAAA-MM-DD, en la hora local de quien publica.
   const date = new Intl.DateTimeFormat("sv").format(new Date());
   const root = process.cwd();

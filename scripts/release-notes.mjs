@@ -43,6 +43,8 @@ function parseChange(text) {
     section = name;
   }
 
+  if (inFence) throw new Error("hay un bloque de código sin cerrar");
+
   const technical = sections["Técnico"]?.trim();
   if (!technical) throw new Error('falta el contenido de "## Técnico"');
 
