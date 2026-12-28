@@ -58,7 +58,8 @@ export function TransactionsCategoriesPanel({ focus, onSelectCategory, onToggleS
   const { data: household } = useCurrentHousehold();
   const { data: yearRange, isLoading: yearsLoading } = useTransactionYearRange(household?.id);
   const directoryLabel = useCategoryDirectory(household?.id);
-  const categoryIndex = useCategoryIndex(household?.id);
+  const categoryQuery = useCategoryIndex(household?.id);
+  const categoryIndex = categoryQuery.index;
   const baseCurrency = household?.baseCurrency ?? "UYU";
   const periodStartDay = household?.periodStartDay || 1;
   // El mismo "hoy" que la lista (D10).
@@ -81,9 +82,12 @@ export function TransactionsCategoriesPanel({ focus, onSelectCategory, onToggleS
   );
 
   const [chartView, setChartView] = useState<"chart" | "table">("chart");
-  const errorState = useQueryErrorState(txQuery, { what: t("transactions.categories.loadError"), next: t("transactions.categories.loadErrorNext") });
+  const errorCopy = { what: t("transactions.categories.loadError"), next: t("transactions.categories.loadErrorNext") };
+  const errorState = useQueryErrorState(txQuery, errorCopy);
+  const categoryErrorState = useQueryErrorState(categoryQuery, errorCopy);
 
   if (errorState) return <ErrorState {...errorState} />;
+  if (!categoryIndex && categoryErrorState) return <ErrorState {...categoryErrorState} />;
   if (!household || yearsLoading || txLoading || !categoryIndex) {
     return (
       <div className={PANEL_CLASS}>

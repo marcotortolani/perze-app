@@ -270,7 +270,15 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   const history = useHistoryView();
   const categoriesView = useCategoriesView();
   const { focus } = categoriesView;
-  const categoryIndex = useCategoryIndex(household?.id);
+  const categoryQuery = useCategoryIndex(household?.id);
+  const categoryIndex = categoryQuery.index;
+  // Sin las categorías el foco no se puede aplicar: se ofrece quitarlo, porque su chip no llega a dibujarse.
+  const focusErrorState = useQueryErrorState(categoryQuery, {
+    what: t("transactions.categories.loadError"),
+    next: t("transactions.categories.loadErrorNext"),
+    alternativeLabel: t("transactions.categories.seeAll"),
+    onAlternative: categoriesView.clearFocus,
+  });
   const directoryLabel = useCategoryDirectory(household?.id);
 
   // Resultados del buscador flotante (`?category=` / `?payee=`) aterrizan
@@ -493,6 +501,8 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
       },
     });
   };
+
+  if (focus && !categoryIndex && focusErrorState) return <ErrorState {...focusErrorState} />;
 
   if (!household || accountsLoading || txLoading || (focus && !categoryIndex)) {
     return (
