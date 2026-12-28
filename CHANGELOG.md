@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.65.1] — 2026-12-28
+
+### Migraciones 110 a 113 aplicadas en producción
+
+Sin cambios de código. Marco aplicó `transactions_draft`, `wallet_capture`, `capture_draft` y `recurring_fx_preference` con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 113 migraciones.
+
+- **`supabase/MIGRACIONES.md`**: filas 110 a 113 con ✅ en producción, entrada nueva en Verificaciones y Pendientes vacía.
+
+---
+
 ## [0.65.0] — 2026-12-22
 
 ### "Nueva cuenta": descartar con deshacer (#136)
