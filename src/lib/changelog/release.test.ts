@@ -18,7 +18,7 @@ const TODAY = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => 
 const TODAY_LONG = now.toLocaleDateString("es", { dateStyle: "long" });
 const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const release = (...args: string[]) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, encoding: "utf8" });
-const snapshot = () => [read("package.json"), read("CHANGELOG.md"), read("CHANGELOG-PUBLIC.md"), fs.readdirSync(path.join(dir, "changes"))];
+const snapshot = () => [read("package.json"), read("CHANGELOG.md"), read("CHANGELOG-PUBLIC.md"), fs.readdirSync(path.join(dir, "changes")).map((name) => [name, read(`changes/${name}`)])];
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "perze-release-"));
