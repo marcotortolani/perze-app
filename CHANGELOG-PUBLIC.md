@@ -40,6 +40,13 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.66.2 — 28 de diciembre de 2026
+
+### Arreglado
+
+- Si usás teclado o lector de pantalla, al abrir un panel el foco entra al panel, y al cerrarlo vuelve al botón que lo abrió.
+- En la computadora, el teclado numérico de los paneles ahora acepta los números de tu teclado.
+
 ## 0.66.1 — 28 de diciembre de 2026
 
 - En iPhone, los avisos de arriba (como el de "Actualizar") ya no quedan tapados por la barra de estado y se pueden tocar.
