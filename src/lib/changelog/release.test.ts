@@ -13,8 +13,11 @@ const PKG = '{\n  "name": "x",\n  "version": "0.66.1",\n  "private": true\n}\n';
 
 let dir: string;
 const write = (file: string, text: string) => fs.writeFileSync(path.join(dir, file), text);
+const now = new Date();
+const TODAY = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const TODAY_LONG = now.toLocaleDateString("es", { dateStyle: "long" });
 const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-const release = () => spawnSync(process.execPath, [SCRIPT, "--date", "2027-01-05"], { cwd: dir, encoding: "utf8" });
+const release = () => spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
 const snapshot = () => [read("package.json"), read("CHANGELOG.md"), read("CHANGELOG-PUBLIC.md"), fs.readdirSync(path.join(dir, "changes"))];
 
 beforeEach(() => {
@@ -39,12 +42,12 @@ describe("pnpm release", () => {
     expect(result.stdout).toContain("0.66.1 → 0.67.0");
     expect(read("package.json")).toBe(PKG.replace("0.66.1", "0.67.0"));
     expect(read("CHANGELOG.md")).toBe(
-      TECH.replace("## [0.66.1]", "## [0.67.0] — 2027-01-05\n\n### Arreglo A\n\n- detalle a\n\n### Vista B (#133)\n\n- detalle b\n\n---\n\n## [0.66.1]"),
+      TECH.replace("## [0.66.1]", `## [0.67.0] — ${TODAY}\n\n### Arreglo A\n\n- detalle a\n\n### Vista B (#133)\n\n- detalle b\n\n---\n\n## [0.66.1]`),
     );
     expect(parsePublicChangelog(read("CHANGELOG-PUBLIC.md"))[0]).toEqual({
       type: "version",
       version: "0.67.0",
-      date: "5 de enero de 2027",
+      date: TODAY_LONG,
       groups: [
         { heading: "Nuevo", items: ["Podés ver B, con detalle."] },
         { heading: "Arreglado", items: ["Se arregló A."] },
@@ -52,6 +55,13 @@ describe("pnpm release", () => {
     });
     expect(read("CHANGELOG-PUBLIC.md")).toContain("- Viejo.");
     expect(fs.readdirSync(path.join(dir, "changes"))).toEqual(["README.md"]);
+  });
+
+  it("accepts CRLF files and `## ` lines inside code fences", () => {
+    write("changes/a.md", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n```markdown\n## Ejemplo\n```\n".replaceAll("\n", "\r\n"));
+    const result = release();
+    expect(result.stderr).toBe("");
+    expect(read("CHANGELOG.md")).toContain(`## [0.66.2] — ${TODAY}\n\n### A\n\n\`\`\`markdown\n## Ejemplo\n\`\`\`\n\n---\n`);
   });
 
   it("leaves the public changelog alone when no change is user-facing", () => {
@@ -64,7 +74,7 @@ describe("pnpm release", () => {
   it("omits the category heading when the version brings a single public item", () => {
     write("changes/a.md", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n\n## Público\n\n### Arreglado\n\n- Se arregló A.\n");
     expect(release().status).toBe(0);
-    expect(read("CHANGELOG-PUBLIC.md")).toContain("## 0.66.2 — 5 de enero de 2027\n\n- Se arregló A.\n\n## 0.66.1");
+    expect(read("CHANGELOG-PUBLIC.md")).toContain(`## 0.66.2 — ${TODAY_LONG}\n\n- Se arregló A.\n\n## 0.66.1`);
   });
 
   it("fails without touching anything when there are no changes", () => {
@@ -81,6 +91,7 @@ describe("pnpm release", () => {
     ["an unknown section", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n\n## Publico\n\n### Nuevo\n\n- x\n", "Publico"],
     ["an unknown public category", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n\n## Público\n\n### Fixes\n\n- x\n", "Fixes"],
     ["a public item without category", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n\n## Público\n\n- x\n", "categoría"],
+    ["an indented line right after a category", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n\n## Público\n\n### Nuevo\n\n- x\n\n### Arreglado\n\n  - suelta\n", "suelta"],
   ])("rejects %s, names the file and writes nothing", (_name, text, message) => {
     write("changes/good.md", "---\nbump: patch\n---\n\n## Técnico\n\n### A\n\n- x\n");
     write("changes/zz-bad.md", text);

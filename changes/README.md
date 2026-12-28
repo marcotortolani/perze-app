@@ -38,6 +38,6 @@ bump: minor
 
 En `test`, antes de pasar a `main`:
 
-1. `pnpm release` junta los cambios en una sola versión (el `bump` más alto), escribe los dos
-   changelogs y borra los archivos usados.
+1. `pnpm release` junta los cambios en una sola versión (el `bump` más alto), escribe los
+   changelogs (el público, solo si algún cambio trae `## Público`) y borra los archivos usados.
 2. Revisá el diff y commiteá.

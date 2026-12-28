@@ -1,7 +1,6 @@
 // @ts-check
 import fs from "node:fs";
 import path from "node:path";
-import { parseArgs } from "node:util";
 import { addPublicEntry, addTechnicalEntry, nextVersion, readChanges } from "./release-notes.mjs";
 
 /**
@@ -11,9 +10,8 @@ import { addPublicEntry, addTechnicalEntry, nextVersion, readChanges } from "./r
  * inválido corta sin tocar nada.
  */
 try {
-  const { values } = parseArgs({ options: { date: { type: "string" } } });
   // `sv` formatea como AAAA-MM-DD, en la hora local de quien publica.
-  const date = values.date ?? new Intl.DateTimeFormat("sv").format(new Date());
+  const date = new Intl.DateTimeFormat("sv").format(new Date());
   const root = process.cwd();
   const read = (/** @type {string} */ file) => fs.readFileSync(path.join(root, file), "utf8");
 
@@ -21,11 +19,11 @@ try {
   if (pending.length === 0) throw new Error("No hay cambios en changes/: nada que publicar.");
   const changes = pending.map((p) => p.change);
 
-  const packageJson = read("package.json");
-  const current = JSON.parse(packageJson).version;
+  const packageJson = JSON.parse(read("package.json"));
+  const current = packageJson.version;
   const version = nextVersion(current, changes);
   const output = {
-    "package.json": packageJson.replace(`"version": "${current}"`, `"version": "${version}"`),
+    "package.json": `${JSON.stringify({ ...packageJson, version }, null, 2)}\n`,
     "CHANGELOG.md": addTechnicalEntry(read("CHANGELOG.md"), version, date, changes),
     "CHANGELOG-PUBLIC.md": addPublicEntry(read("CHANGELOG-PUBLIC.md"), version, date, changes),
   };

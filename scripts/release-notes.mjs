@@ -27,17 +27,23 @@ function parseChange(text) {
 
   /** @type {Record<string, string>} */
   const sections = {};
-  const [preamble, ...blocks] = text.slice(frontmatter[0].length).split(/^## /m);
-  if (preamble?.trim()) throw new Error('hay texto antes de "## Técnico"');
-  for (const block of blocks) {
-    const [title = "", ...body] = block.split("\n");
-    const name = title.trim();
+  let section = "";
+  let inFence = false;
+  for (const line of text.slice(frontmatter[0].length).split("\n")) {
+    if (line.trimStart().startsWith("```")) inFence = !inFence;
+    const name = inFence ? undefined : line.match(/^## (.+)$/)?.[1]?.trim();
+    if (name === undefined) {
+      if (section) sections[section] += `${line}\n`;
+      else if (line.trim()) throw new Error('hay texto antes de "## Técnico"');
+      continue;
+    }
     if (name !== "Técnico" && name !== "Público") throw new Error(`sección desconocida "## ${name}": solo "## Técnico" y "## Público"`);
     if (name in sections) throw new Error(`sección repetida "## ${name}"`);
-    sections[name] = body.join("\n").trim();
+    sections[name] = "";
+    section = name;
   }
 
-  const technical = sections["Técnico"];
+  const technical = sections["Técnico"]?.trim();
   if (!technical) throw new Error('falta el contenido de "## Técnico"');
 
   /** @type {Change["publicItems"]} */
@@ -54,7 +60,7 @@ function parseChange(text) {
       publicItems.push({ category, item: line });
     } else {
       const last = publicItems.at(-1);
-      if (!last || !line.startsWith("  ")) throw new Error(`línea inesperada en "## Público": ${line}`);
+      if (!last || last.category !== category || !line.startsWith("  ")) throw new Error(`línea inesperada en "## Público": ${line}`);
       last.item += `\n${line}`;
     }
   }
@@ -72,7 +78,7 @@ export function readChanges(dir) {
     .map((name) => {
       const file = path.join(dir, name);
       try {
-        return { file, change: parseChange(fs.readFileSync(file, "utf8")) };
+        return { file, change: parseChange(fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n")) };
       } catch (error) {
         throw new Error(`changes/${name}: ${error instanceof Error ? error.message : error}`);
       }
