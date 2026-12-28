@@ -103,6 +103,7 @@ export async function wipeLocalHouseholdData(householdId: string): Promise<void>
     db.categorizationRules.where("householdId").equals(householdId).delete(),
     db.invoices.where("householdId").equals(householdId).delete(),
     db.invoicePartners.where("householdId").equals(householdId).delete(),
+    db.fxClosedOverrides.where("householdId").equals(householdId).delete(),
     db.householdFxPreferences.where("householdId").equals(householdId).delete(),
     // Clones del household únicamente — las filas globales (`householdId: null`)
     // del catálogo compartido no matchean `.equals(householdId)`.

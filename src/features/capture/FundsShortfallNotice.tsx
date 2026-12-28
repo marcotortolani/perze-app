@@ -7,51 +7,57 @@ import { AnimatedBanner, useMotionIntensity } from "@/components/motion";
 import type { AccountRow } from "@/lib/db/schema";
 import { formatAmount } from "@/lib/money/format";
 import { money } from "@/lib/money/money";
-import { resolveFundsActions, resolveFundsMessage, type FundsShortfall } from "./insufficient-funds";
+import { resolveFundsActions, resolveFundsMessage, type FundsCheck } from "./insufficient-funds";
 
 export interface FundsShortfallNoticeProps {
   /** `null` = el saldo alcanza (o no aplica): no se dibuja nada. */
-  shortfall: FundsShortfall | null;
+  check: FundsCheck | null;
+  /** Qué se está cargando: cambia cómo lo nombra el texto. */
+  purpose: "expense" | "transfer" | "cardPayment";
   account: AccountRow | undefined;
-  /** Cuánto descuenta el gasto, en la moneda de la cuenta. */
-  debit: bigint;
-  /** El gasto se tipeó en otra moneda que la de la cuenta. */
+  /** El monto se tipeó en otra moneda que la de la cuenta. */
   converted: boolean;
   /** PIN activo y bloqueado: sin cifras ni salidas que las insinúen. */
   locked: boolean;
   alternative: AccountRow | null;
   /** Sube cada vez que se toca un chip de categoría bloqueado: pulso + re-anuncio. */
   pulse: number;
+  /** Salida para `unknownNoRate`: cargar la cotización que falta. */
+  rateAction?: { label: string; onClick: () => void } | undefined;
   onAddIncome: () => void;
-  onAdjustBalance: () => void;
+  /** Sin handler no se ofrece (un origen pasivo no se ajusta desde acá). */
+  onAdjustBalance?: (() => void) | undefined;
   onUseAccount: (account: AccountRow) => void;
 }
 
 /**
- * #031 — aviso inline bajo el monto cuando la cuenta no cubre el gasto.
+ * #031 — aviso inline bajo el monto cuando la cuenta no cubre el movimiento.
  * Reemplaza a la línea crítica de antes: propone la salida (cargar ingreso,
  * ajustar saldo, usar otra cuenta) en vez de solo nombrar el problema. Tono
  * `warning`: es una guía, no un error de quien tipea.
  */
-export function FundsShortfallNotice({ shortfall, account, debit, converted, locked, alternative, pulse, onAddIncome, onAdjustBalance, onUseAccount }: FundsShortfallNoticeProps) {
+export function FundsShortfallNotice({ check, purpose, account, converted, locked, alternative, pulse, rateAction, onAddIncome, onAdjustBalance, onUseAccount }: FundsShortfallNoticeProps) {
   const t = useTranslations();
   const intensity = useMotionIntensity();
-  const show = shortfall !== null && !!account;
+  const show = check !== null && !!account;
 
   let content = null;
-  if (shortfall && account) {
-    const actions = resolveFundsActions({ locked, hasAlternative: alternative !== null });
-    const key = resolveFundsMessage({ empty: shortfall.isEmpty, converted, locked });
+  if (check && account) {
+    const short = check.status === "short" ? check : null;
+    const actions = resolveFundsActions({ locked, hasAlternative: alternative !== null, status: check.status });
+    const key = resolveFundsMessage({ status: check.status, empty: short?.shortfall.isEmpty ?? false, converted, locked });
     const fmt = (amount: bigint) => formatAmount(money(amount, account.currencyCode), { showSign: false });
     const text = t(`capture.funds.${key}`, {
+      purpose,
       account: account.name,
-      available: fmt(shortfall.available),
-      shortfall: fmt(shortfall.shortfall),
-      debit: fmt(debit),
+      available: fmt(short?.shortfall.available ?? 0n),
+      shortfall: fmt(short?.shortfall.shortfall ?? 0n),
+      debit: fmt(short?.debit ?? 0n),
     });
     const buttons: { label: string; onClick: () => void }[] = [];
+    if (actions.setRate && rateAction) buttons.push(rateAction);
     if (actions.addIncome) buttons.push({ label: t("capture.funds.addIncome"), onClick: onAddIncome });
-    if (actions.adjustBalance) buttons.push({ label: t("capture.funds.adjustBalance"), onClick: onAdjustBalance });
+    if (actions.adjustBalance && onAdjustBalance) buttons.push({ label: t("capture.funds.adjustBalance"), onClick: onAdjustBalance });
     if (actions.useAccount && alternative) buttons.push({ label: t("capture.funds.useAccount", { account: alternative.name }), onClick: () => onUseAccount(alternative) });
 
     content = (

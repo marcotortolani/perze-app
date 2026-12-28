@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.63.1] — 2026-12-21
+## [0.63.4] — 2026-12-21
 
 ### El cron de recurrentes respeta la cotización preferida del hogar (#059)
 
@@ -14,6 +14,47 @@ Migración `20261221090000_recurring_fx_preference` (aplicada en TEST; en produc
 
 - **`materialize_recurring_transactions()`**: sin override manual, las dos conversiones (regla → cuenta y cuenta → base) prefieren la fila de `fx_rates` que coincide con el `preferred_provider`/`preferred_quote_kind` del par en `household_fx_preferences`, aunque haya otra variante más reciente: la misma preferencia que ya usan el cliente y `/api/fx`. Sin preferencia, o sin filas de esa variante hasta ese día, sigue tomando la más reciente. Los movimientos ya cargados no se recalculan.
 - Test pgTAP `44_recurring_fx_preference.sql` (15 casos). Suite pgTAP completa en verde en TEST.
+
+---
+
+## [0.63.3] — 2026-12-21
+
+### Saldo insuficiente con salida en transferencias, pago de tarjeta y gasto sin cotización (#057)
+
+Sin cambios de esquema ni dependencias.
+
+- **Captura**: las transferencias desde una cuenta de liquidez sin saldo muestran `FundsShortfallNotice` (Cargar ingreso, Ajustar saldo, Usar otra cuenta, nunca el destino) en vez de la línea crítica. "Usar {cuenta}" conserva la moneda del monto y el destino. La edición de un movimiento sigue igual y los pasivos pueden seguir en negativo.
+- **`PayCardSheet`**: mismo aviso y salidas; "Cargar ingreso" abre `/add` precargado (`prefillAccountId`). La cuenta de origen se deriva por id (tras ajustar el saldo se ve el nuevo).
+- **Sin cotización** (nunca rate 1): con saldo <= 0 se bloquea; con saldo positivo no se bloquea y el aviso propone cargar la tasa o usar otra cuenta.
+- **Arreglos**: una transferencia tipeada en otra moneda que la del origen ahora se convierte para el chequeo de saldo; en `PayCardSheet`, confirmar mientras se edita el monto de origen guardaba con la tasa sugerida en vez de la tipeada. El teclado de tasa sin cotización arrancaba en 1: ahora arranca vacío, muestra "1 USD =" y ancla en USD si participa.
+
+---
+
+## [0.63.2] — 2026-12-22
+
+### Cuentas: reordenar manteniendo presionada la fila, sin asa (#137)
+
+Sin migración ni dependencias nuevas. No cambia el modelo ni el `sortOrder` persistido.
+
+- **Problema**: a 375 el asa y el chevron se comían el ancho de la fila: nombres cortados y subtítulo en dos o tres líneas.
+- **`SortableAccountGroup`** (local de `/accounts`): mantener presionado 400 ms levanta la fila (escala, sombra y vibración si existe) y arrastrar la mueve, con touch y con mouse, en la lista y en la grilla de escritorio. Moverse más de 8 px antes es scroll. Va con pointer events propios: `@dnd-kit` sigue restringido por lint al editor del home. No hay auto-scroll al arrastrar hasta el borde.
+- **Alternativa sin arrastre**: en la lista, mantener presionado y soltar sin mover abre un menú con "Mover hacia arriba / abajo"; el mismo menú tiene un botón por fila para teclado y lector de pantalla, visible solo con foco. En la grilla siguen las flechas, y un click lento en ellas no levanta la tarjeta.
+- **`ListRow`** suma `maxLines` (opcional; sin él nada cambia). Las filas de Cuentas usan dos líneas con elipsis para el nombre y el subtítulo, y pierden el chevron.
+- **`useReorderAccounts`** (reemplaza a `reorderAccounts` de la pantalla): actualiza el caché antes de escribir, así la fila no vuelve a su lugar viejo al soltarla.
+- **Tests**: unitarios de `reorderedSortOrders`, `closestSlot` y `slotOffset`; e2e `accounts-reorder.spec.ts` en demo.
+
+---
+
+## [0.63.1] — 2026-12-21
+
+### El cliente conoce los overrides generales de tasa ya cerrados (#060)
+
+Sin migración de Supabase ni dependencias nuevas. Dexie pasa a la versión 15 (tabla nueva, sin transformar datos).
+
+- **Problema**: el cliente sincronizaba solo los overrides generales abiertos. Una carga retroactiva dentro de la vigencia de uno ya cerrado congelaba la cotización de la API en el dispositivo y la del override en el cron.
+- **`fxOverridesRepo.listGeneralSince`** (reemplaza a `listActive`): trae en una consulta los abiertos y los cerrados que rigieron dentro de la ventana de 62 días del cron, sin los anulados.
+- **`fxClosedOverrides`** (Dexie): los cerrados con `validFrom`/`validTo`, aparte de `fxRates`. `syncFromServer` los reemplaza enteros y el vaciado del hogar los borra.
+- **`fxRepo.getManualOverride`** los suma a los abiertos y elige con `pickOverride`, la misma regla que `fx_override_rate`.
 
 ---
 

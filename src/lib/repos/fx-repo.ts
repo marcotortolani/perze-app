@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 import { getDb } from "../db/client";
 import { isLocalDemoData } from "../demo/demo-session";
-import type { FxCardOverrideRow, FxRateRow } from "../db/schema";
+import type { FxCardOverrideRow, FxClosedOverrideRow, FxRateRow } from "../db/schema";
 import { dayBefore } from "../dates/day-before";
 import { pickOverride } from "../fx/override-pick";
 import { type FxRateRecord, type FxResolution, resolveFxRate } from "../fx/resolve";
@@ -54,8 +54,8 @@ interface PendingCardPush {
   voided?: boolean;
 }
 
-/** Ventana que sincroniza `syncCardOverrides`: la misma que usa el cron (`current_date - 62`). */
-const CARD_OVERRIDE_WINDOW_DAYS = 62;
+/** Ventana de overrides que se sincroniza (los de tarjeta y los generales ya cerrados): la misma que usa el cron (`current_date - 62`). */
+const OVERRIDE_WINDOW_DAYS = 62;
 
 /** Última consulta de tasas de tarjeta por `householdId|day` — evita repetir la ida al servidor en una ráfaga de capturas. */
 const CARD_SYNC_TTL_MS = 2 * 60_000;
@@ -90,6 +90,9 @@ function todayIsoMinusDays(days: number): string {
   d.setUTCDate(d.getUTCDate() - days);
   return d.toISOString().slice(0, 10);
 }
+
+/** Primer día de la ventana de overrides, con un día de margen por el corte UTC. */
+const overrideWindowStart = (): string => dayBefore(todayIsoMinusDays(OVERRIDE_WINDOW_DAYS));
 
 /** Insert idempotente de una tasa de tarjeta; borra la clave `meta` solo cuando el servidor ya la tiene (o la rechazó por permisos). */
 async function pushCardOverride(row: FxCardOverrideRow, createdBy: string): Promise<void> {
@@ -274,10 +277,11 @@ export const fxRepo = {
    *
    * A8 — scoped por `householdId`: antes cualquier household con el mismo
    * par de monedas leía el override del otro (mismo `provider`/`quoteKind`
-   * por default, sin dimensión de household en la fila). Sigue sin haber
-   * vigencia real (`valid_from`/`valid_to` como sí tiene `fx_overrides` en
-   * el servidor) — el modelo local sigue siendo "el último que se
-   * escribió gana", ver nota de alcance en `lib/db/client.ts` versión 6.
+   * por default, sin dimensión de household en la fila).
+   *
+   * #060 — a los abiertos (`fxRates`) se suman los ya cerrados
+   * (`fxClosedOverrides`): una carga retroactiva dentro de la vigencia de un
+   * override cerrado congela la misma tasa que el cron.
    */
   async getManualOverride(
     householdId: string,
@@ -294,25 +298,32 @@ export const fxRepo = {
     // direcciones compiten con la MISMA regla que el servidor
     // (`pickOverride` = `fx_override_rate`): vigentes a `date`
     // (`asOf <= date`), la más nueva gana, la inversa vuelve como 1/rate.
-    const [direct, inverse] = await Promise.all([ratesForPair(base, quote), ratesForPair(quote, base)]);
+    const [direct, inverse, closed] = await Promise.all([
+      ratesForPair(base, quote),
+      ratesForPair(quote, base),
+      getDb().fxClosedOverrides.where("householdId").equals(householdId).toArray(),
+    ]);
     const manual = [...direct, ...inverse].filter((r) => r.provider === MANUAL_PROVIDER && r.householdId === householdId);
-    if (manual.length === 0) return null;
     const picked = pickOverride(
-      manual.map((r) => ({
-        id: manualRowId(r),
-        base: r.base,
-        quote: r.quote,
-        rate: r.rate,
-        validFrom: r.asOf,
-        validTo: null,
-        scope: "all" as const,
-        createdAt: r.fetchedAt,
-      })),
+      [
+        ...manual.map((r) => ({
+          id: manualRowId(r),
+          base: r.base,
+          quote: r.quote,
+          rate: r.rate,
+          validFrom: r.asOf,
+          validTo: null,
+          scope: "all" as const,
+          createdAt: r.fetchedAt,
+        })),
+        ...closed.map((r) => ({ ...r, scope: "all" as const })),
+      ],
       { from: base, to: quote, day: date, scope: "all" },
     );
     if (!picked) return null;
     const row = manual.find((r) => manualRowId(r) === picked.id);
-    return row ? { rate: picked.rate, quoteKind: row.quoteKind } : null;
+    // Un cerrado vino del servidor, que no guarda variante: "custom", igual que `/api/fx`.
+    return { rate: picked.rate, quoteKind: row?.quoteKind ?? "custom" };
   },
 
   /**
@@ -448,7 +459,21 @@ export const fxRepo = {
       }
     }
 
-    const [overrides, preferences] = await Promise.all([overridesRepo.listActive(householdId), preferencesRepo.listForHousehold(householdId)]);
+    const [general, preferences] = await Promise.all([
+      overridesRepo.listGeneralSince(householdId, overrideWindowStart()),
+      preferencesRepo.listForHousehold(householdId),
+    ]);
+    const overrides = general.filter((o) => o.validTo === null);
+    // #060 — los cerrados se reemplazan enteros: nunca se editan en local, el servidor manda.
+    const closed = general.flatMap((o): FxClosedOverrideRow[] =>
+      o.validTo === null
+        ? []
+        : [{ id: o.id, householdId, base: o.baseCurrency, quote: o.quoteCurrency, rate: o.rate, validFrom: o.validFrom, validTo: o.validTo, createdAt: o.createdAt }],
+    );
+    await getDb().transaction("rw", getDb().fxClosedOverrides, async () => {
+      await getDb().fxClosedOverrides.where("householdId").equals(householdId).delete();
+      await getDb().fxClosedOverrides.bulkPut(closed);
+    });
     await Promise.all([
       ...overrides.filter((o) => !stillPending.has(`${o.baseCurrency}|${o.quoteCurrency}`)).map((o) => putManualOverrideLocal(householdId, o.baseCurrency, o.quoteCurrency, o.rate, "custom", o.validFrom, o.createdAt)),
       ...preferences.filter((p) => !prefsStillPending.has(p.currencyPair)).map((p) => getDb().householdFxPreferences.put({ householdId, currencyPair: p.currencyPair, preferredProvider: p.preferredProvider, preferredQuoteKind: p.preferredQuoteKind })),
@@ -586,7 +611,7 @@ export const fxRepo = {
       }
     }
 
-    const since = dayBefore(todayIsoMinusDays(CARD_OVERRIDE_WINDOW_DAYS));
+    const since = overrideWindowStart();
     const server = await repo.listCardDayOverrides(householdId, since);
     // El TTL se marca recién con la consulta lograda: un fallo de red no bloquea el reintento.
     if (ttlKey) cardSyncAttemptedAt.set(ttlKey, Date.now());

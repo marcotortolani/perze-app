@@ -9,7 +9,7 @@ import type { AccountRow } from "@/lib/db/schema";
  * esa misma pantalla, con el nombre como desempate estable.
  *
  * `sortOrder` SOLO tiene significado DENTRO de un grupo de moneda:
- * `reorderAccounts` (`AccountsListContent.tsx`) lo reinicia en 0 en cada
+ * `reorderedSortOrders` lo reinicia en 0 en cada
  * grupo por separado, así que comparar `sortOrder` cruzando monedas
  * distintas no significaría nada — por eso la comparación de moneda va
  * primero y corta ahí.
@@ -24,6 +24,15 @@ export function compareAccountsForDisplay(baseCurrency: string) {
     if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
     return a.name.localeCompare(b.name);
   };
+}
+
+/** `sortOrder` nuevo de las cuentas que cambian al mover `group[fromIndex]` a `toIndex`. `group` viene en el orden en que se ve. */
+export function reorderedSortOrders(group: readonly AccountRow[], fromIndex: number, toIndex: number): Map<string, number> {
+  const next = [...group];
+  const [moved] = next.splice(fromIndex, 1);
+  if (!moved) return new Map();
+  next.splice(toIndex, 0, moved);
+  return new Map(next.flatMap((a, i) => (a.sortOrder === i ? [] : [[a.id, i] as const])));
 }
 
 /**
