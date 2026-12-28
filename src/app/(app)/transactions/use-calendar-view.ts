@@ -5,8 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CUSTOM_RANGE_PARAM } from "@/features/movements/custom-range";
 import { dayRange, monthRange, periodKeyFromParams, scopeFromParams, type CalendarScope, type DateRange } from "@/features/movements/calendar-scope";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
+import type { CategoryFocus } from "@/lib/analytics/category-breakdown";
 import { periodBoundsAt } from "@/lib/analytics/history";
 import { parseHistoryView, type HistoryPeriod, type HistoryViewMode } from "@/lib/analytics/history-series";
+
+/** El foco de "Por categoría" (#133): calendario e historial no lo conocen y mostrarían otra cosa que la lista. */
+function deleteCategoryFocus(params: URLSearchParams) {
+  params.delete("cat");
+  params.delete("sub");
+}
 
 /**
  * La vista de calendario de `/transactions`, leída y escrita desde la URL.
@@ -99,6 +106,7 @@ export function useCalendarView(): CalendarView {
     push((params) => {
       params.set("view", "calendar");
       params.delete("tx");
+      deleteCategoryFocus(params);
       applyRange(params, monthRange(scopeFromParams(null, null, new Date()).month));
     });
   }, [push]);
@@ -202,6 +210,7 @@ export function useHistoryView(): HistoryView {
     push((params) => {
       params.set("view", "history");
       params.delete("tx");
+      deleteCategoryFocus(params);
     });
   }, [push]);
 
@@ -237,4 +246,76 @@ export function useHistoryView(): HistoryView {
   );
 
   return { open, selectedPeriod, periodStartDay, view, setView, openHistory, closeHistory, selectPeriod };
+}
+
+/**
+ * La vista "Por categoría" (#133): `?view=categories`, con el foco en `?cat=<padre | none>` y
+ * `?sub=<categoría exacta>`. No toca `from`/`to` (analiza lo que la lista ya muestra) y usa params
+ * propios, no `?category=`, que es el deep link del buscador y fuerza el período a "todo".
+ */
+export interface CategoriesView {
+  open: boolean;
+  focus: CategoryFocus | null;
+  openCategories: () => void;
+  /** Solo cierra el panel: el foco queda aplicado a la lista, con su chip. */
+  closeCategories: () => void;
+  selectCategory: (id: string) => void;
+  /** Tocar la subcategoría ya elegida la quita. */
+  toggleSubcategory: (id: string) => void;
+  clearFocus: () => void;
+}
+
+export function useCategoriesView(): CategoriesView {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const open = searchParams.get("view") === "categories";
+  const cat = searchParams.get("cat");
+  const sub = searchParams.get("sub");
+  const focus = useMemo<CategoryFocus | null>(() => (cat ? { cat, sub } : null), [cat, sub]);
+
+  const push = useCallback(
+    (mutate: (params: URLSearchParams) => void) => {
+      const next = new URLSearchParams(searchParams);
+      mutate(next);
+      const query = next.toString();
+      router.push(query ? `/transactions?${query}` : "/transactions", { scroll: false });
+    },
+    [router, searchParams]
+  );
+
+  const openCategories = useCallback(() => {
+    push((params) => {
+      params.set("view", "categories");
+      params.delete("tx");
+    });
+  }, [push]);
+
+  const closeCategories = useCallback(() => push((params) => params.delete("view")), [push]);
+
+  const selectCategory = useCallback(
+    (id: string) => {
+      push((params) => {
+        params.set("cat", id);
+        params.delete("sub");
+        params.delete("tx");
+      });
+    },
+    [push]
+  );
+
+  const toggleSubcategory = useCallback(
+    (id: string) => {
+      push((params) => {
+        if (params.get("sub") === id) params.delete("sub");
+        else params.set("sub", id);
+        params.delete("tx");
+      });
+    },
+    [push]
+  );
+
+  const clearFocus = useCallback(() => push(deleteCategoryFocus), [push]);
+
+  return { open, focus, openCategories, closeCategories, selectCategory, toggleSubcategory, clearFocus };
 }

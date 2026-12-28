@@ -19,7 +19,8 @@ import { TransactionDetailContent } from "./TransactionDetailContent";
 import { TransactionsDetailEmpty } from "./TransactionsDetailEmpty";
 import { TransactionsMonthCalendar } from "./TransactionsMonthCalendar";
 import { TransactionsHistoryPanel } from "./TransactionsHistoryPanel";
-import { useCalendarView, useHistoryView } from "./use-calendar-view";
+import { TransactionsCategoriesPanel } from "./TransactionsCategoriesPanel";
+import { useCalendarView, useCategoriesView, useHistoryView } from "./use-calendar-view";
 
 /**
  * Registra el header del shell para el detalle abierto en desktop (el botón
@@ -73,6 +74,7 @@ export default function MovementsPage() {
   const isSplit = useIsDesktop(SPLIT_BREAKPOINT);
   const calendarView = useCalendarView();
   const historyView = useHistoryView();
+  const categoriesView = useCategoriesView();
   const { data: household } = useCurrentHousehold();
   // Acotado al mes que el calendario está mostrando — es lo único que el
   // heatmap necesita (`heatmapTransactions` más abajo), no el historial
@@ -181,10 +183,23 @@ export default function MovementsPage() {
     />
   ) : null;
 
+  const categoriesPanel = categoriesView.open ? (
+    <TransactionsCategoriesPanel
+      focus={categoriesView.focus}
+      onSelectCategory={categoriesView.selectCategory}
+      onToggleSubcategory={categoriesView.toggleSubcategory}
+      onClearFocus={categoriesView.clearFocus}
+      filters={filters}
+      onFiltersChange={setFilters}
+      payeeId={payeeIdParam}
+      onClearPayee={clearPayee}
+    />
+  ) : null;
+
   // Calendario e historial se pelean la misma columna que el detalle — y
   // entre ellos no hay pelea posible: `view` es UN param, así que abrir uno
   // cierra el otro por construcción (ver `use-calendar-view.ts`).
-  const rightPanel = calendar ?? historyPanel;
+  const rightPanel = calendar ?? historyPanel ?? categoriesPanel;
 
   // En escritorio los dos viven en la segunda columna, así que no bajan
   // como slot; en mobile y tablet van adentro del scroller de la lista,
@@ -195,6 +210,8 @@ export default function MovementsPage() {
       calendarSlot={isSplit ? undefined : calendar}
       historyOpen={historyView.open}
       historySlot={isSplit ? undefined : historyPanel}
+      categoriesOpen={categoriesView.open}
+      categoriesSlot={isSplit ? undefined : categoriesPanel}
       filters={filters}
       onFiltersChange={setFilters}
     />

@@ -40,6 +40,12 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.66.0 — 28 de diciembre de 2026
+
+### Nuevo
+
+- En Movimientos podés ver tus gastos por categoría, según los filtros que tengas puestos, y tocar una para ver sus movimientos y subcategorías.
+
 ## 0.65.0 — 22 de diciembre de 2026
 
 - Si cerrás "Nueva cuenta" con datos a medio cargar, ahora podés tocar "Deshacer" y seguir donde estabas.

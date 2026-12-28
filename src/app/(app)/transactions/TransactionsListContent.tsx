@@ -15,6 +15,8 @@ import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { useIsCardPayment } from "@/hooks/use-card-payment";
 import { useScopedAccounts, useScopedTransactions } from "@/hooks/use-scoped-transactions";
 import { useCategories } from "@/hooks/use-categories";
+import { useCategoryDirectory, useCategoryIndex } from "@/hooks/use-category-directory";
+import { matchesCategoryFocus, UNCATEGORIZED_ID } from "@/lib/analytics/category-breakdown";
 import { useTags } from "@/hooks/use-tags";
 import { useRecurringRules } from "@/hooks/use-recurring-rules";
 import { useTransactionTagsFor } from "@/hooks/use-transaction-tags";
@@ -30,14 +32,15 @@ import { usePendingMutations } from "@/lib/offline";
 import { SwipeableRow } from "@/features/movements/SwipeableRow";
 import { useDeleteTransactionWithUndo } from "@/features/movements/use-delete-transaction";
 import { countActiveFilters, defaultMovementsFilters, MovementsFiltersSheet, type MovementsFilters } from "@/features/movements/MovementsFiltersSheet";
-import { dayKeyOf, noonUtc, periodStartFor } from "@/features/movements/calendar-scope";
+import { dayKeyOf, noonUtc } from "@/features/movements/calendar-scope";
 import { matchesNonDateFilters } from "@/features/movements/filter-predicate";
+import { effectiveDateRange } from "@/features/movements/effective-date-range";
 import { CUSTOM_RANGE_PARAM, CUSTOM_RANGE_VALUE, dayRangeFromParams, dayRangeToParams, formatDayRange, type DayRange } from "@/features/movements/custom-range";
 import { formatDateMedium } from "@/i18n/formatting";
 import { periodLabel } from "./history-labels";
 import { periodBoundsAt } from "@/lib/analytics/history";
 import { todayIso } from "@/lib/dates/today";
-import { useCalendarView, useHistoryView } from "./use-calendar-view";
+import { useCalendarView, useCategoriesView, useHistoryView } from "./use-calendar-view";
 import { useIsDesktop, SPLIT_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { TransactionsSummaryStrip } from "./TransactionsSummaryStrip";
 import { ReviewEntry } from "@/features/movements/ReviewEntry";
@@ -102,6 +105,10 @@ export interface MovementsListContentProps {
   historySlot?: ReactNode;
   /** `true` cuando el panel de historial está activo — mismo criterio que `calendarOpen`. */
   historyOpen?: boolean;
+  /** El panel "Por categoría" (#133), mismo criterio que `calendarSlot`. */
+  categoriesSlot?: ReactNode;
+  /** `true` cuando ese panel está activo. */
+  categoriesOpen?: boolean;
   /**
    * Los filtros los tiene `page.tsx` y no esta lista: el heatmap del
    * calendario también los necesita, y con el estado acá adentro filtrar por
@@ -112,7 +119,7 @@ export interface MovementsListContentProps {
 }
 
 /** D1/D2/D5/D6/D7 — lista de movimientos y sus vistas de calendario/historial. Bloque D, Fase 7. */
-export function MovementsListContent({ calendarSlot, calendarOpen = false, historySlot, historyOpen = false, filters, onFiltersChange }: MovementsListContentProps) {
+export function MovementsListContent({ calendarSlot, calendarOpen = false, historySlot, historyOpen = false, categoriesSlot, categoriesOpen = false, filters, onFiltersChange }: MovementsListContentProps) {
   const t = useTranslations();
   usePageHeader({ title: t("nav.movements") });
   const locale = useLocale() as Locale;
@@ -150,11 +157,9 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // y le gana al preset. Sin él, `from` presente es un rango ajeno (calendario, historial, home).
   const customRangeParam = searchParams.get(CUSTOM_RANGE_PARAM) === CUSTOM_RANGE_VALUE;
   const customRange = customRangeParam ? dayRangeFromParams(fromParam, toParam) : null;
-  const { from, to } = customRange
-    ? { from: fromParam ?? undefined, to: toParam ?? undefined }
-    : fromParam
-      ? { from: fromParam, to: toParam ?? undefined }
-      : periodStartFor(filters.datePreset, now, periodStartDay);
+  // La precedencia rango personalizado > `from`/`to` > preset vive en `effectiveDateRange`, compartida con
+  // el panel Por categoría (#133).
+  const { from, to } = effectiveDateRange({ params: searchParams, preset: filters.datePreset, now, periodStartDay });
   // `exactOptionalPropertyTypes`: `{ from, to }` a secas asignaría
   // `undefined` explícito a una clave opcional, que el compilador rechaza
   // aunque el VALOR sea válido — se arma condicionalmente en vez de pasar
@@ -263,6 +268,18 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
   // de la misma URL en vez de pasarse estado.
   const calendar = useCalendarView();
   const history = useHistoryView();
+  const categoriesView = useCategoriesView();
+  const { focus } = categoriesView;
+  const categoryQuery = useCategoryIndex(household?.id);
+  const categoryIndex = categoryQuery.index;
+  // Sin las categorías el foco no se puede aplicar: se ofrece quitarlo, porque su chip no llega a dibujarse.
+  const focusErrorState = useQueryErrorState(categoryQuery, {
+    what: t("transactions.categories.loadError"),
+    next: t("transactions.categories.loadErrorNext"),
+    alternativeLabel: t("transactions.categories.seeAll"),
+    onAlternative: categoriesView.clearFocus,
+  });
+  const directoryLabel = useCategoryDirectory(household?.id);
 
   // Resultados del buscador flotante (`?category=` / `?payee=`) aterrizan
   // acá ya filtrados en vez de en una lista sin filtrar — ver `SearchOverlay`.
@@ -303,9 +320,11 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
       nonDateFiltered.filter((t) => {
         if (from && t.occurredAt < from) return false;
         if (to && t.occurredAt >= to) return false;
+        // #133 — el foco de "Por categoría" se suma a `filters`.
+        if (focus && (!categoryIndex || !matchesCategoryFocus(t, focus, categoryIndex.parentById))) return false;
         return true;
       }),
-    [nonDateFiltered, from, to]
+    [nonDateFiltered, from, to, focus, categoryIndex]
   );
 
   // Ingresos/Egresos/Balance reflejan exactamente lo que la lista de abajo
@@ -391,7 +410,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
    */
   const [scrollMargin, setScrollMargin] = useState(0);
   useEffect(() => {
-    if (!calendarSlot && !historySlot) {
+    if (!calendarSlot && !historySlot && !categoriesSlot) {
       setScrollMargin(0);
       return;
     }
@@ -411,7 +430,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
       if (sibling !== listNode) observer.observe(sibling);
     }
     return () => observer.disconnect();
-  }, [calendarSlot, historySlot, scrollerNode, listNode]);
+  }, [calendarSlot, historySlot, categoriesSlot, scrollerNode, listNode]);
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -483,7 +502,9 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
     });
   };
 
-  if (!household || accountsLoading || txLoading) {
+  if (focus && !categoryIndex && focusErrorState) return <ErrorState {...focusErrorState} />;
+
+  if (!household || accountsLoading || txLoading || (focus && !categoryIndex)) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: "calc(var(--chrome-top) + 16px)" }}>
         <Skeleton width={220} height={16} style={{ marginBottom: 12 }} />
@@ -557,6 +578,15 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         const days = dayRangeFromParams(fromParam, toParam);
         return days?.from && days.to ? formatDayRange(locale, days, now.getFullYear(), { since: (d) => d, until: (d) => d }) : t("movements.filters.date.customGeneric");
       })();
+
+  const categoryName = (id: string) => directoryLabel(id === UNCATEGORIZED_ID ? null : id);
+  const focusLabel = !focus
+    ? null
+    : !focus.sub || focus.cat === UNCATEGORIZED_ID
+      ? categoryName(focus.cat)
+      : focus.sub === focus.cat
+        ? t("transactions.categories.directChip", { name: categoryName(focus.cat) })
+        : `${categoryName(focus.cat)} · ${categoryName(focus.sub)}`;
 
   // #120: en mobile el banner y la fila de filtros van DENTRO del scroller (la lista pasa por detrás del header y scrollean con ella);
   // en desktop siguen fijos arriba.
@@ -634,6 +664,27 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
         <Icon name="list" size={16} color={historyOpen ? "var(--text-primary)" : "var(--text-secondary)"} />
         <span style={{ fontSize: 13, color: historyOpen ? "var(--text-primary)" : "var(--text-secondary)" }}>{t("transactions.list.history")}</span>
       </button>
+      {/* #133 — gasto por categoría de lo que dejan los filtros; mismo toggle de vista que los dos de al lado. */}
+      <button
+        type="button"
+        aria-pressed={categoriesOpen}
+        onClick={() => (categoriesOpen ? categoriesView.closeCategories() : categoriesView.openCategories())}
+        className={`flex cursor-pointer items-center gap-1.5 rounded-chip border-0 px-3.5 py-2 ${categoriesOpen ? "bg-[var(--selection-surface)] shadow-[inset_0_0_0_1px_var(--selection-ring)]" : "bg-surface-2"}`}
+      >
+        <Icon name="pie" size={16} color={categoriesOpen ? "var(--text-primary)" : "var(--text-secondary)"} />
+        <span className={`text-[13px] ${categoriesOpen ? "text-text-primary" : "text-text-secondary"}`}>{t("transactions.list.byCategory")}</span>
+      </button>
+      {focusLabel !== null ? (
+        <button
+          type="button"
+          aria-label={t("transactions.history.removeFilter", { name: focusLabel })}
+          onClick={categoriesView.clearFocus}
+          className="flex max-w-full cursor-pointer items-center gap-1.5 rounded-chip border-0 bg-surface-2 px-3.5 py-2 text-[13px] text-text-secondary"
+        >
+          <span className="truncate">{focusLabel}</span>
+          <Icon name="close" size={14} color="var(--text-secondary)" />
+        </button>
+      ) : null}
       {/* El alcance del día vive acá y no en la franja de totales: en
           escritorio la franja está en la otra columna, y el chip tiene que
           quedar donde se lo ve mientras se recorre la lista. Es además la
@@ -799,6 +850,7 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                 orden entre ellos. */}
             {calendarSlot ? <div style={{ paddingBottom: 16 }}>{calendarSlot}</div> : null}
             {historySlot ? <div style={{ paddingBottom: 16 }}>{historySlot}</div> : null}
+            {categoriesSlot ? <div className="pb-4">{categoriesSlot}</div> : null}
             {/* #087 — "N por revisar": entrada a la bandeja de borradores; sin borradores no dibuja nada. */}
             <ReviewEntry style={{ paddingBottom: 12 }} />
 
@@ -850,7 +902,10 @@ export function MovementsListContent({ calendarSlot, calendarOpen = false, histo
                   <EmptyState
                     message={t("transactions.list.emptyFiltered")}
                     actionLabel={t("transactions.list.clearFilters")}
-                    onAction={() => onFiltersChange(defaultMovementsFilters())}
+                    onAction={() => {
+                      onFiltersChange(defaultMovementsFilters());
+                      if (focus) categoriesView.clearFocus();
+                    }}
                   />
                 )
               ) : (

@@ -6,6 +6,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.66.0] — 2026-12-28
+
+### Vista "Por categoría" en Movimientos (#133)
+
+Sin migración ni dependencias nuevas.
+
+- **Chip "Por categoría"** junto a Calendario e Historial (`?view=categories`): donut de las 5 mayores más "Otros", tabla y ranking de todas las categorías padre con monto y porcentaje. Respeta los filtros activos y el rango de fecha de la lista.
+- **Foco** (`?cat=` / `?sub=`): al tocar una categoría la lista se filtra y el panel muestra sus subcategorías; queda como chip removible al cerrar. Abrir Calendario o Historial lo quita.
+- **Solo gasto**: los movimientos sin cotización quedan fuera de los montos, con su conteo visible. Necesita un período cerrado.
+- **`category-breakdown.ts`** (agregado sobre `expenseByCategory`, cuyos límites de fecha pasan a ser opcionales) y **`effective-date-range.ts`** (el rango de la lista, ahora compartido con el panel).
+
+---
+
 ## [0.65.1] — 2026-12-28
 
 ### Migraciones 110 a 113 aplicadas en producción
