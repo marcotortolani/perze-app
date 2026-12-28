@@ -22,6 +22,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      // The PWA draws under the status bar (`viewportFit: "cover"`): without the
+      // safe area, top toasts sit behind the notch and can't be tapped.
+      // 24/16 px are sonner's own defaults (desktop / ≤600 px).
+      offset={{ top: "calc(var(--safe-top) + 24px)" }}
+      mobileOffset={{ top: "calc(var(--safe-top) + 16px)" }}
       icons={{
         success: (
           <CheckCircleIcon weight="fill" className="size-4" />

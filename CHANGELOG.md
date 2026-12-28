@@ -6,6 +6,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
+## [0.65.2] — 2026-12-28
+
+### Avisos detrás del notch en iPhone
+
+Sin migración ni dependencias nuevas.
+
+- **`src/components/ui/sonner.tsx`**: el `<Toaster>` global suma `--safe-top` al margen superior (`offset` y `mobileOffset`). Con `viewportFit: "cover"`, el margen fijo de sonner dejaba los avisos debajo de la barra de estado, y "Actualizar" no se podía tocar. Sin notch la posición no cambia.
+
+---
+
 ## [0.65.1] — 2026-12-28
 
 ### Migraciones 110 a 113 aplicadas en producción

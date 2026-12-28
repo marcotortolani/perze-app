@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.65.2 — 28 de diciembre de 2026
+
+- En iPhone, los avisos de arriba (como el de "Actualizar") ya no quedan tapados por la barra de estado y se pueden tocar.
+
 ## 0.65.0 — 22 de diciembre de 2026
 
 - Si cerrás "Nueva cuenta" con datos a medio cargar, ahora podés tocar "Deshacer" y seguir donde estabas.
