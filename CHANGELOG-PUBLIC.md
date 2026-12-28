@@ -40,6 +40,10 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.63.4 — 21 de diciembre de 2026
+
+- Los gastos e ingresos recurrentes que se cargan solos ahora usan la cotización que elegiste para esa moneda (blue, oficial, tarjeta), si está disponible.
+
 ## 0.63.3 — 21 de diciembre de 2026
 
 ### Mejorado
