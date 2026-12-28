@@ -3,6 +3,9 @@
 Este es el changelog que se muestra **dentro de la app** (Más → Acerca de → Novedades). Es
 distinto de `CHANGELOG.md`: ese es técnico, para quien programa Perze; este es para quien la usa.
 
+Las entradas nuevas no se escriben acá: van en la sección "Público" de un archivo de `changes/` y
+`pnpm release` las agrega.
+
 ## Cómo escribir una entrada acá
 
 Estas reglas son el contrato de este archivo — léelas antes de agregar una entrada, no las
