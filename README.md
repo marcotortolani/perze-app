@@ -47,6 +47,7 @@ Ver [`docs/self-hosting.md`](docs/self-hosting.md) para el setup completo de Sup
 | `pnpm test`        | Corre la suite de Vitest               |
 | `pnpm e2e`         | Corre los tests end-to-end de Playwright |
 | `pnpm lint`        | ESLint                                 |
+| `pnpm release`     | Junta `changes/` en una versión y escribe los changelogs |
 | `pnpm db:types`    | Regenera los tipos de Supabase          |
 | `pnpm db:push`     | Aplica migraciones al proyecto enlazado |
 

@@ -81,6 +81,8 @@
   },
   "sidebar": {
    "navLabel": "Navegación principal",
+   "expand": "Expandir navegación",
+   "collapse": "Contraer navegación",
    "money": "Dinero",
    "people": "Personas",
    "system": "Sistema"
@@ -358,20 +360,24 @@
   "transferPinnedPreview": "Se descuentan {amount} de {account}",
   "insufficientFunds": "Saldo insuficiente en {account}",
   "funds": {
-   "partial": "{account} tiene {available}. Te faltan {shortfall} para este gasto.",
-   "empty": "{account} no tiene saldo. Te faltan {shortfall} para este gasto.",
-   "partialConverted": "{account} tiene {available}. Este gasto descuenta {debit}: te faltan {shortfall}.",
-   "emptyConverted": "{account} no tiene saldo. Este gasto descuenta {debit}.",
-   "locked": "{account} no alcanza para este gasto. Cargá un ingreso o desbloqueá la app para ajustar el saldo.",
+   "partial": "{account} tiene {available}. Te faltan {shortfall} para {purpose, select, transfer {esta transferencia} cardPayment {este pago} other {este gasto}}.",
+   "empty": "{account} no tiene saldo. Te faltan {shortfall} para {purpose, select, transfer {esta transferencia} cardPayment {este pago} other {este gasto}}.",
+   "partialConverted": "{account} tiene {available}. {purpose, select, transfer {Esta transferencia} cardPayment {Este pago} other {Este gasto}} descuenta {debit}: te faltan {shortfall}.",
+   "emptyConverted": "{account} no tiene saldo. {purpose, select, transfer {Esta transferencia} cardPayment {Este pago} other {Este gasto}} descuenta {debit}.",
+   "locked": "{account} no alcanza para {purpose, select, transfer {esta transferencia} cardPayment {este pago} other {este gasto}}. Cargá un ingreso o desbloqueá la app para ajustar el saldo.",
+   "emptyNoRate": "{account} no tiene saldo para {purpose, select, transfer {esta transferencia} cardPayment {este pago} other {este gasto}}.",
+   "unknownNoRate": "Falta el tipo de cambio: no sabemos si {account} alcanza para {purpose, select, transfer {esta transferencia} cardPayment {este pago} other {este gasto}}.",
    "addIncome": "Cargar ingreso",
    "adjustBalance": "Ajustar saldo",
    "useAccount": "Usar {account}",
+   "setRate": "Cargar tipo de cambio",
+   "setSourceAmount": "Indicar cuánto sale",
    "accountChanged": "Cuenta cambiada a {account}",
    "adjustTitle": "Ajustar saldo de {account}",
-   "adjustHint": "Para cargar este gasto necesitás al menos {debit} en la cuenta.",
-   "adjustFailed": "No se pudo guardar el ajuste. Tocá Crear ajuste para reintentar; tu gasto sigue acá.",
-   "parkedHint": "Ingreso en {account} para poder cargar tu gasto de {amount}.",
-   "backToExpense": "Volver al gasto"
+   "adjustHint": "Para cargar {purpose, select, transfer {esta transferencia} cardPayment {este pago} other {este gasto}} necesitás al menos {debit} en la cuenta.",
+   "adjustFailed": "No se pudo guardar el ajuste. Tocá Crear ajuste para reintentar; {purpose, select, transfer {tu transferencia} cardPayment {tu pago} other {tu gasto}} sigue acá.",
+   "parkedHint": "{purpose, select, transfer {Ingreso en {account} para poder hacer tu transferencia de {amount}.} other {Ingreso en {account} para poder cargar tu gasto de {amount}.}}",
+   "backToExpense": "{purpose, select, transfer {Volver a la transferencia} other {Volver al gasto}}"
   },
   "editRate": "Editar tipo de cambio",
   "voice": "Voz",
@@ -652,7 +658,8 @@
    "categorize": "Categorizar",
    "categorizeComingSoon": "Categorizar en lote todavía no está disponible.",
    "errorWhat": "No pudimos cargar tus movimientos.",
-   "dayCount": "{count, plural, one {# movimiento} other {# movimientos}}"
+   "dayCount": "{count, plural, one {# movimiento} other {# movimientos}}",
+   "byCategory": "Por categoría"
   },
   "history": {
    "empty": "Todavía no hay movimientos guardados.",
@@ -680,7 +687,6 @@
    "loadErrorNext": "Tus movimientos siguen guardados en este dispositivo."
   },
   "detail": {
-   "windowTitle": "Movimiento",
    "selectPrompt": "Elegí un movimiento de la lista para ver el detalle acá.",
    "categoryRadarTitle": "Gastos por categoría · último período",
    "categoryRadarTitleCurrent": "Gastos por categoría · este período",
@@ -752,6 +758,29 @@
     "partner": "{name} · a pagar",
     "viewInvoice": "Ver factura"
    }
+  },
+  "categories": {
+   "title": "Gasto por categoría",
+   "other": "Otros",
+   "tableCategory": "Categoría",
+   "tableAmount": "Monto",
+   "tableShare": "%",
+   "share": "{value} %",
+   "shareLessThanOne": "<1 %",
+   "direct": "Sin subcategoría",
+   "directChip": "{name} · sin subcategoría",
+   "back": "Volver a todas las categorías",
+   "empty": "No hay gastos en este período.",
+   "emptyFiltered": "No hay gastos con estos filtros.",
+   "clearFilters": "Quitar filtros",
+   "notExpense": "Esta vista muestra solo gastos, y el filtro Tipo deja otra cosa: no hay gastos para mostrar.",
+   "showExpenses": "Ver gastos",
+   "focusEmpty": "No hay gastos en esta categoría con estos filtros.",
+   "seeAll": "Ver todas",
+   "needsHistory": "Faltan {days, plural, one {# día} other {# días}} para ver tus categorías",
+   "needsHistoryBody": "La vista necesita un período cerrado. El tuyo en curso todavía no cerró.",
+   "loadError": "No pudimos cargar el gasto por categoría.",
+   "loadErrorNext": "Tus movimientos siguen guardados en este dispositivo."
   }
  },
  "accountsPage": {
