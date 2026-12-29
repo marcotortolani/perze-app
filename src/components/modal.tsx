@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@/design-system/core/Icon";
 import { IconButton } from "@/design-system/core/IconButton";
 import { registerOverlay } from "@/design-system/core/Overlay";
+import { tabbableIn } from "@/design-system/core/tabbable";
 import { useMotionIntensity } from "@/components/motion";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 
@@ -41,19 +42,6 @@ export type ModalDismissRef = RefObject<ModalDismissHandler>;
 /** Ventana de flujo (captura, nueva cuenta): alto fijo para que no salte entre pasos. */
 const FIXED_HEIGHT = "min(800px, 90dvh)";
 const AUTO_MAX_HEIGHT = "85dvh";
-const FOCUSABLE = 'input, button, [href], [tabindex]:not([tabindex="-1"])';
-
-/**
- * Controles a los que Tab realmente llega: el `first`/`last` del trap salen de
- * acá. Sin filtrar, un botón deshabilitado como último (el "Siguiente" de la
- * captura con el monto vacío) nunca recibe el foco y Tab se escapa de la
- * ventana hacia el fondo.
- */
-function tabbableIn(panel: HTMLElement): HTMLElement[] {
-  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => !el.matches(':disabled, [tabindex="-1"]') && el.closest("[hidden]") === null && el.getClientRects().length > 0
-  );
-}
 
 /**
  * El `onClose`/`onCancel` que `CaptureFlow`/`AccountFormFlow` reciben desde
@@ -273,6 +261,9 @@ export function Modal({
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
   }, [isDesktop]);
+
+  // Next también renderiza la ruta interceptada en el servidor (prefetch): ahí no hay `body` donde portalear.
+  if (typeof document === "undefined") return null;
 
   const shown = visible && !closing;
   const content = (

@@ -65,3 +65,28 @@ export function useKnownCategoryIds(householdId: string | undefined): Set<string
 
   return useMemo(() => new Set((rows ?? []).map((c) => c.id)), [rows]);
 }
+
+export interface CategoryIndex {
+  /** `categoryId → parentId`. */
+  parentById: Map<string, string | null>;
+  iconById: Map<string, string>;
+}
+
+/**
+ * Padre e ícono de TODAS las categorías (archivadas y borradas incluidas), misma query que
+ * `useCategoryDirectory`. `index` es `undefined` mientras carga o si falló (un mapa vacío se leería como
+ * "todo sin categoría"); `isError` distingue los dos casos.
+ */
+export function useCategoryIndex(householdId: string | undefined) {
+  const { data: rows, isError, refetch } = useQuery({
+    queryKey: categoryDirectoryKey(householdId ?? ""),
+    queryFn: () => categoriesRepo.listForLabels(householdId!),
+    enabled: !!householdId,
+  });
+
+  const index = useMemo<CategoryIndex | undefined>(
+    () => (rows ? { parentById: new Map(rows.map((c) => [c.id, c.parentId])), iconById: new Map(rows.map((c) => [c.id, c.icon])) } : undefined),
+    [rows]
+  );
+  return { index, isError, refetch };
+}

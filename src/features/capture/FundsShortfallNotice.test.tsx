@@ -1,33 +1,21 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountRow } from "@/lib/db/schema";
+import messages from "../../../messages/es.json";
 import { FundsShortfallNotice, type FundsShortfallNoticeProps } from "./FundsShortfallNotice";
 
 afterEach(cleanup);
-
-const messages = {
-  capture: {
-    funds: {
-      partial: "{account} tiene {available}. Te faltan {shortfall} para este gasto.",
-      locked: "{account} no alcanza para este gasto. Cargá un ingreso o desbloqueá la app.",
-      addIncome: "Cargar ingreso",
-      adjustBalance: "Ajustar saldo",
-      useAccount: "Usar {account}",
-    },
-  },
-  ds: { banner: { warning: "Aviso" } },
-};
 
 const account = { id: "a", name: "Itaú", currencyCode: "UYU", currentBalance: 824000n } as AccountRow;
 const other = { id: "b", name: "Prex", currencyCode: "UYU", currentBalance: 9000000n } as AccountRow;
 
 function renderNotice(over: Partial<FundsShortfallNoticeProps> = {}) {
   const props: FundsShortfallNoticeProps = {
-    shortfall: { available: 824000n, shortfall: 7999900n, isEmpty: false },
+    check: { status: "short", debit: 8823900n, shortfall: { available: 824000n, shortfall: 7999900n, isEmpty: false } },
+    purpose: "expense",
     account,
-    debit: 8823900n,
     converted: false,
     locked: false,
     alternative: other,
@@ -60,7 +48,31 @@ describe("FundsShortfallNotice", () => {
   });
 
   it("sin faltante no dibuja nada", () => {
-    renderNotice({ shortfall: null });
+    renderNotice({ check: null });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it.each([
+    ["transfer", "esta transferencia"],
+    ["cardPayment", "este pago"],
+    ["expense", "este gasto"],
+  ] as const)("nombra lo que se está haciendo (%s)", (purpose, words) => {
+    renderNotice({ purpose });
+    expect(screen.getByRole("status").textContent).toContain(words);
+  });
+
+  it("sin cotización y con saldo: ofrece cargar la tasa y usar otra cuenta", () => {
+    const onClick = vi.fn();
+    renderNotice({ check: { status: "unknownNoRate" }, rateAction: { label: "Cargar tipo de cambio", onClick } });
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Cargar tipo de cambio", "Usar Prex"]);
+    fireEvent.click(screen.getByRole("button", { name: "Cargar tipo de cambio" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([{ status: "emptyNoRate" }, { status: "unknownNoRate" }] as const)("bloqueado ($status): sin cifras ni salidas que insinúen saldos", (check) => {
+    renderNotice({ check, locked: true });
+    expect(screen.getByRole("status").textContent).not.toMatch(/\d/);
+    expect(screen.queryByRole("button", { name: "Ajustar saldo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Usar Prex" })).toBeNull();
   });
 });

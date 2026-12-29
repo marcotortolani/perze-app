@@ -126,7 +126,8 @@ test("sin red se guarda el gasto y sobrevive a otro arranque en frío", async ({
   // sin red, no esa regla. El botón de cuenta se ubica por su sufijo de
   // moneda, que es lo único estable de su etiqueta.
   await offlinePage.getByRole("button", { name: /·\s(UYU|USD)$/ }).click();
-  await offlinePage.getByText("Itaú Caja de Ahorro").click();
+  // Adentro del panel: si ya era la cuenta por defecto, el botón de atrás dice lo mismo.
+  await offlinePage.getByRole("dialog").getByText("Itaú Caja de Ahorro").click();
   await offlinePage.getByRole("button", { name: "7", exact: true }).click();
   // Cuál categoría frecuente se ofrece depende de la cuenta elegida, así que
   // se toma la primera en vez de nombrar una: lo que importa acá es que un

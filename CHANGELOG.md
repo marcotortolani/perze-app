@@ -6,14 +6,125 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.0.0/).
 
 ---
 
-## [0.63.3] — 2026-12-28
+## [0.66.4] — 2026-12-28
 
-### Spike: ajuste de la cotización según las tasas reales (#054)
+### `Modal` no falla al renderizar en el servidor y los e2e vuelven a pasar
 
-Solo documentación: sin cambios en la app, migración ni dependencias.
+Sin migración ni dependencias nuevas.
 
-- **`docs/spike-ajuste-cotizacion.md`**: propone un factor por par y tipo de cuenta (mediana de los últimos 5 días con tasa real, desde 3 que coincidan), dónde se guarda, cómo se muestra y se apaga. Marco elige el modelo antes de implementar.
-- **`docs/spike-ajuste-cotizacion/simular.mjs`**: simulación con datos sintéticos y semilla fija que respalda el mínimo de datos y la mediana.
+- **`src/components/modal.tsx`**: Next renderiza también en el servidor las rutas interceptadas (`/add`, `/accounts/new`), y ahí `document.body` no existe: el render fallaba con `document is not defined`. Ahora devuelve `null` sin DOM, igual que `Overlay`.
+- **`e2e/modal-portal-orphan.spec.ts`**: la pastilla de avisos de Next en desarrollo tapaba el tab "Movim." y el test fallaba siempre. Se oculta en ese test; el click sigue siendo real, que es lo que detecta un overlay huérfano.
+- **`playwright.config.ts`**: el proyecto PWA compila con `pnpm build`, que también genera `public/sw.js`. Con `next build` los tests usaban un service worker viejo y fallaban los cuatro.
+- **`e2e/pwa-offline-add.spec.ts`**: la cuenta se elige dentro del panel; el selector encontraba primero el botón de atrás.
+
+---
+
+## [0.66.3] — 2026-12-28
+
+### Un archivo de cambios por PR
+
+Sin migración ni dependencias nuevas.
+
+- **`changes/`**: cada PR deja su entrada en un archivo propio. Ya no edita la versión ni los changelogs, que eran la causa de 10 de los últimos 11 merges con conflictos.
+- **`pnpm release`** (`scripts/release.mjs`): junta los archivos pendientes en una versión, escribe los dos changelogs y los borra. No commitea.
+
+---
+
+## [0.66.2] — 2026-12-28
+
+### Los sheets toman el foco al abrir (#131)
+
+Sin migración ni dependencias nuevas.
+
+- **Problema**: al abrir un `Sheet` u `Overlay` desde cerrado, el efecto de foco corría antes de que el panel existiera; sin un `autoFocus` adentro, el foco quedaba en el botón que lo abrió.
+- **`Overlay`**: el foco va al panel cuando termina de montarse y vuelve al disparador al cerrar. Un `autoFocus` del contenido se respeta. Antes, un sheet montado ya abierto enfocaba su primer botón; ahora también enfoca el panel, igual que `Modal`.
+- **Misma causa**: el ciclo de Tab dentro del sheet y el teclado físico de un `Keypad` dentro de un sheet no funcionaban, y ahora sí.
+- **`tabbable.ts`**: `tabbableIn` sale de `modal.tsx` y lo comparten `Modal` y `Overlay`.
+
+---
+
+## [0.66.1] — 2026-12-28
+
+### Avisos detrás del notch en iPhone
+
+Sin migración ni dependencias nuevas.
+
+- **`src/components/ui/sonner.tsx`**: el `<Toaster>` global suma `--safe-top` al margen superior (`offset` y `mobileOffset`). Con `viewportFit: "cover"`, el margen fijo de sonner dejaba los avisos debajo de la barra de estado, y "Actualizar" no se podía tocar. Sin notch la posición no cambia.
+
+---
+
+## [0.66.0] — 2026-12-28
+
+### Vista "Por categoría" en Movimientos (#133)
+
+Sin migración ni dependencias nuevas.
+
+- **Chip "Por categoría"** junto a Calendario e Historial (`?view=categories`): donut de las 5 mayores más "Otros", tabla y ranking de todas las categorías padre con monto y porcentaje. Respeta los filtros activos y el rango de fecha de la lista.
+- **Foco** (`?cat=` / `?sub=`): al tocar una categoría la lista se filtra y el panel muestra sus subcategorías; queda como chip removible al cerrar. Abrir Calendario o Historial lo quita.
+- **Solo gasto**: los movimientos sin cotización quedan fuera de los montos, con su conteo visible. Necesita un período cerrado.
+- **`category-breakdown.ts`** (agregado sobre `expenseByCategory`, cuyos límites de fecha pasan a ser opcionales) y **`effective-date-range.ts`** (el rango de la lista, ahora compartido con el panel).
+
+---
+
+## [0.65.1] — 2026-12-28
+
+### Migraciones 110 a 113 aplicadas en producción
+
+Sin cambios de código. Marco aplicó `transactions_draft`, `wallet_capture`, `capture_draft` y `recurring_fx_preference` con `pnpm db:push:prod`; verificado en solo lectura: producción y TEST tienen las mismas 113 migraciones.
+
+- **`supabase/MIGRACIONES.md`**: filas 110 a 113 con ✅ en producción, entrada nueva en Verificaciones y Pendientes vacía.
+
+---
+
+## [0.65.0] — 2026-12-22
+
+### "Nueva cuenta": descartar con deshacer (#136)
+
+Sin migración ni dependencias nuevas.
+
+- **Esc y la X con campos tocados** cierran, muestran "Borrador descartado · Deshacer" y Deshacer reabre `/accounts/new` en el paso de detalles con los datos. Vale para la ventana de desktop, el modal de mobile y la pantalla completa. Editar una cuenta no cambia.
+- **`account-draft.ts`**: `AccountDraft`, su estado inicial, `isAccountDraftDirty` y `accountDismissPolicy` (la réplica de `capture-dismiss`). "Tocado" ya no depende del paso: volver a la lista de tipos no hace que el click afuera tire lo tipeado.
+- **`src/lib/discarded-draft.ts`**: el borrador descartado en memoria pasa a ser un slot genérico (`createDiscardedDraftSlot`), uno por flujo; la captura lo usa sin cambiar de comportamiento.
+
+---
+
+## [0.64.0] — 2026-12-22
+
+### Riel de navegación y split desde 1024 px (#135)
+
+Sin migración de Supabase ni dependencias nuevas.
+
+- **Problema**: entre 1024 y 1279 px la lista quedaba en unos 364 px y el detalle se abría como ventana.
+- **`Sidebar rail`**: riel de íconos de 72 px (`--sidebar-rail-width`) con tooltips y foco visible; se expande por encima del contenido y se cierra con Escape, click afuera, al salir el foco o al navegar.
+- **Cortes**: `SPLIT_BREAKPOINT` pasa a 1024; `WIDE_BREAKPOINT` (1280) conserva la sidebar completa y el home en dos columnas. `Modal` en ventana queda solo para los flujos.
+- **`MasterDetailSplit`**: lista ≥ 360 px y detalle ≥ 480 px; desde 1280 la geometría no cambia.
+- **Listas angostas**: debajo de 1280, el botón "Pagar" de Facturación va debajo de la fila y la lista de usuarios con detalle abierto usa tarjetas.
+- **Íconos**: "Tipos de cambio" (monedas) y "Reglas" (rayo) dejan de compartir ícono con "Recurrentes".
+
+---
+
+## [0.63.4] — 2026-12-21
+
+### El cron de recurrentes respeta la cotización preferida del hogar (#059)
+
+Migración `20261221090000_recurring_fx_preference` (aplicada en TEST; en producción la aplica Marco, después de `20261211090000`, `20261212090000` y `20261219090000`). Sin cambios de tablas, RLS ni dependencias.
+
+- **`materialize_recurring_transactions()`**: sin override manual, las dos conversiones (regla → cuenta y cuenta → base) prefieren la fila de `fx_rates` que coincide con el `preferred_provider`/`preferred_quote_kind` del par en `household_fx_preferences`, aunque haya otra variante más reciente: la misma preferencia que ya usan el cliente y `/api/fx`. Sin preferencia, o sin filas de esa variante hasta ese día, sigue tomando la más reciente. Los movimientos ya cargados no se recalculan.
+- **`supabase/MIGRACIONES.md`**: las filas 110 a 113 estaban marcadas en la columna de producción; están aplicadas solo en TEST.
+- Test pgTAP `44_recurring_fx_preference.sql` (15 casos). Suite pgTAP completa en verde en TEST.
+
+---
+
+## [0.63.3] — 2026-12-21
+
+### Saldo insuficiente con salida en transferencias, pago de tarjeta y gasto sin cotización (#057)
+
+Sin cambios de esquema ni dependencias.
+
+- **Captura**: las transferencias desde una cuenta de liquidez sin saldo muestran `FundsShortfallNotice` (Cargar ingreso, Ajustar saldo, Usar otra cuenta, nunca el destino) en vez de la línea crítica. "Usar {cuenta}" conserva la moneda del monto y el destino. La edición de un movimiento sigue igual y los pasivos pueden seguir en negativo.
+- **`PayCardSheet`**: mismo aviso y salidas; "Cargar ingreso" abre `/add` precargado (`prefillAccountId`). La cuenta de origen se deriva por id (tras ajustar el saldo se ve el nuevo).
+- **Sin cotización** (nunca rate 1): con saldo <= 0 se bloquea; con saldo positivo no se bloquea y el aviso propone cargar la tasa o usar otra cuenta.
+- **Arreglos**: una transferencia tipeada en otra moneda que la del origen ahora se convierte para el chequeo de saldo; en `PayCardSheet`, confirmar mientras se edita el monto de origen guardaba con la tasa sugerida en vez de la tipeada. El teclado de tasa sin cotización arrancaba en 1: ahora arranca vacío, muestra "1 USD =" y ancla en USD si participa.
 
 ---
 

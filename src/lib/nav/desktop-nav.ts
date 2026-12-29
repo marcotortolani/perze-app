@@ -37,7 +37,7 @@ export function buildDesktopNav(input: { enabledModules: string[]; isMultiCurren
       id: "money",
       captionKey: "ds.sidebar.money",
       items: [
-        ...(input.isMultiCurrency ? [{ id: "currencies", route: "/currencies", icon: "refresh" as IconName, labelKey: "settingsPage.fxSources" }] : []),
+        ...(input.isMultiCurrency ? [{ id: "currencies", route: "/currencies", icon: "coins" as IconName, labelKey: "settingsPage.fxSources" }] : []),
         ...(modules.includes("budgets") ? [{ id: "budgets", route: "/budgets", icon: "target" as IconName, labelKey: "morePage.budgets" }] : []),
         ...(modules.includes("goals") ? [{ id: "goals", route: "/goals", icon: "flag" as IconName, labelKey: "morePage.goals" }] : []),
         ...(modules.includes("recurring") ? [{ id: "recurring", route: "/recurring", icon: "refresh" as IconName, labelKey: "morePage.recurring" }] : []),
@@ -46,7 +46,7 @@ export function buildDesktopNav(input: { enabledModules: string[]; isMultiCurren
         ...(modules.includes("invoicing") ? [{ id: "invoicing", route: "/invoices", icon: "receipt" as IconName, labelKey: "morePage.invoicing" }] : []),
         { id: "categories", route: "/more/categories", icon: "square-half", labelKey: "morePage.categories" },
         { id: "tags", route: "/more/tags", icon: "tag", labelKey: "morePage.tagsAndPayees" },
-        { id: "rules", route: "/more/rules", icon: "refresh", labelKey: "morePage.rules" },
+        { id: "rules", route: "/more/rules", icon: "lightning", labelKey: "morePage.rules" },
       ],
     },
     ...(modules.includes("family")

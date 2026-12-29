@@ -3,6 +3,9 @@
 Este es el changelog que se muestra **dentro de la app** (Más → Acerca de → Novedades). Es
 distinto de `CHANGELOG.md`: ese es técnico, para quien programa Perze; este es para quien la usa.
 
+Las entradas nuevas no se escriben acá: van en la sección "Público" de un archivo de `changes/` y
+`pnpm release` las agrega.
+
 ## Cómo escribir una entrada acá
 
 Estas reglas son el contrato de este archivo — léelas antes de agregar una entrada, no las
@@ -39,6 +42,49 @@ inventes de memoria.
 - **Nunca se edita una entrada ya publicada** salvo error de tipeo — es un registro histórico, no
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
+
+## 0.66.2 — 28 de diciembre de 2026
+
+### Arreglado
+
+- Si usás teclado o lector de pantalla, al abrir un panel el foco entra al panel, y al cerrarlo vuelve al botón que lo abrió.
+- En la computadora, el teclado numérico de los paneles ahora acepta los números de tu teclado.
+
+## 0.66.1 — 28 de diciembre de 2026
+
+- En iPhone, los avisos de arriba (como el de "Actualizar") ya no quedan tapados por la barra de estado y se pueden tocar.
+
+## 0.66.0 — 28 de diciembre de 2026
+
+### Nuevo
+
+- En Movimientos podés ver tus gastos por categoría, según los filtros que tengas puestos, y tocar una para ver sus movimientos y subcategorías.
+
+## 0.65.0 — 22 de diciembre de 2026
+
+- Si cerrás "Nueva cuenta" con datos a medio cargar, ahora podés tocar "Deshacer" y seguir donde estabas.
+
+## 0.64.0 — 22 de diciembre de 2026
+
+### Mejorado
+
+- En pantallas medianas ahora ves la lista y el detalle lado a lado, sin ventanas encima.
+- El menú lateral se achica a íconos para dar más lugar, y lo podés expandir cuando quieras.
+
+## 0.63.4 — 21 de diciembre de 2026
+
+- Los gastos e ingresos recurrentes que se cargan solos ahora usan la cotización que elegiste para esa moneda (blue, oficial, tarjeta), si está disponible.
+
+## 0.63.3 — 21 de diciembre de 2026
+
+### Mejorado
+
+- Si una cuenta no tiene saldo para una transferencia o para pagar la tarjeta, ahora podés cargar un ingreso, ajustar el saldo o usar otra cuenta desde el mismo aviso.
+- Cuando falta el tipo de cambio, te avisamos y podés cargarlo ahí mismo; si la cuenta no tiene saldo, no se guarda.
+
+### Arreglado
+
+- Al pagar la tarjeta en otra moneda, el pago queda con el monto que escribiste como salida de tu cuenta.
 
 ## 0.63.2 — 22 de diciembre de 2026
 

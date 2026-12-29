@@ -1,6 +1,6 @@
 {
   "name": "personal-finances-app",
-  "version": "0.63.3",
+  "version": "0.66.4",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@9.12.3",
@@ -9,6 +9,7 @@
     "build": "next build && node scripts/build-sw.mjs",
     "start": "next start",
     "lint": "eslint",
+    "release": "node scripts/release.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",

@@ -86,7 +86,7 @@ export interface ExpenseByCategory {
 }
 
 /**
- * Gasto por categoría en un rango, de mayor a menor.
+ * Gasto por categoría en un rango, de mayor a menor. Sin `from`/`to` suma todo lo que recibe (el llamador ya acotó).
  *
  * Estaba inline en `(app)/analytics/categories/page.tsx` y hacía falta de
  * nuevo para el resumen por mail. Se extrae en vez de copiarse: es
@@ -104,8 +104,8 @@ export interface ExpenseByCategory {
  */
 export function expenseByCategory(
   transactions: readonly (PeriodTransactionInput & { categoryId: string | null })[],
-  from: Date,
-  to: Date
+  from?: Date,
+  to?: Date
 ): ExpenseByCategory {
   const byCategory = new Map<string, bigint>();
   let excludedCount = 0;
@@ -113,7 +113,7 @@ export function expenseByCategory(
 
   for (const tx of transactions) {
     const occurred = new Date(tx.occurredAt);
-    if (occurred < from || occurred >= to) continue;
+    if ((from && occurred < from) || (to && occurred >= to)) continue;
 
     // El conteo de excluidos mira el flujo, no el consumo: un movimiento
     // sin cotización está excluido de todo, sea o no consumo.

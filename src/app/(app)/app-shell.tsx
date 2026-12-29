@@ -21,7 +21,7 @@ import { scopeSwitchDiscriminates, scopeToResetWhenHidden } from "@/lib/scope/ma
 import { usePendingMutations } from "@/lib/offline";
 import { usePullIndicator } from "@/lib/offline/use-pull-indicator";
 import { useOnlineStatus } from "@/hooks/use-online-status";
-import { useIsDesktop } from "@/hooks/use-is-desktop";
+import { useIsDesktop, WIDE_BREAKPOINT } from "@/hooks/use-is-desktop";
 import { useTabBarScrollHide } from "@/hooks/use-tabbar-scroll-hide";
 import { useMotionIntensity } from "@/components/motion/use-motion-intensity";
 import { tabBarLockMs } from "@/lib/nav/tabbar-scroll";
@@ -128,6 +128,8 @@ export function AppShell({
   const tabBarInnerRef = useRef<HTMLDivElement>(null);
   const headerInnerRef = useRef<HTMLDivElement>(null);
   const isDesktop = useIsDesktop();
+  // #135 — entre 1024 y 1279 la sidebar es un riel (abajo de 1024 la oculta el CSS).
+  const isWide = useIsDesktop(WIDE_BREAKPOINT);
   const motionIntensity = useMotionIntensity();
   // Alto que ocupan las barras (tab bar + header): de él depende "contenido
   // corto" (ver `tabbar-scroll.ts`).
@@ -434,6 +436,7 @@ export function AppShell({
         onAdd={() => router.push("/add")}
         onSignOut={handleSignOutRequest}
         signOutLabel={t("morePage.signOut")}
+        rail={!isWide}
         className="hidden lg:flex"
       />
       <div
