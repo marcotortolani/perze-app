@@ -315,6 +315,12 @@ Antes de decir que una pantalla está lista, las ocho tienen que ser ciertas:
   abiertos a la vez chocarían siempre en las mismas líneas. Los escribe `pnpm release`, una vez, en
   `test` y antes de pasar a `main`. El público se lee en Más → Acerca de → Novedades
   (`/more/changelog`).
+- **La rama se pone al día con su base dos veces: antes de empezar y antes de entregar.** Una rama
+  retomada días después sigue en el `test` viejo, con el código y las reglas de ese día:
+  `git fetch origin && git merge origin/test` (o la base que tenga el PR), y después de mergear,
+  releer este archivo. Merge, nunca rebase ni force push. Los conflictos se resuelven en la rama y
+  se vuelven a correr los checks. Si el conflicto es en la versión o los changelogs, quedan los de
+  `test` y la entrada propia pasa a un archivo en `changes/`.
 
 ## Comandos
 
