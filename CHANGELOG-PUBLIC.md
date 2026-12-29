@@ -43,6 +43,16 @@ inventes de memoria.
   un documento vivo. Una corrección de producto entra como una entrada nueva en la versión
   siguiente.
 
+## 0.67.0 — 29 de diciembre de 2026
+
+### Nuevo
+
+- Si cargaste un gasto o un ingreso en otra moneda y no había cotización, ahora podés ponerle el tipo de cambio desde su detalle: se completa el monto y se ajusta el saldo de la cuenta. Si te equivocás, lo deshacés.
+
+### Arreglado
+
+- El resumen por mail ya no toma como cero los movimientos en otra moneda sin cotización: los deja afuera de los totales y te dice cuántos son.
+
 ## 0.66.2 — 28 de diciembre de 2026
 
 ### Arreglado
