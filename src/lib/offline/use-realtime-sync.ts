@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { hasDemoCookieWithoutSession, isLocalDemoData, refreshDemoDbFlag } from "@/lib/demo/demo-session";
 import { useCurrentHousehold } from "@/hooks/use-current-household";
 import { pullFromRemote } from "./pull";
-import { invalidateAfterPull } from "./invalidate-after-pull";
+import { invalidateAfterFailedPull, invalidateAfterPull } from "./invalidate-after-pull";
 
 const DEBOUNCE_MS = 300;
 
@@ -42,8 +42,9 @@ export function useRealtimeSync(): void {
         void (async () => {
           try {
             const result = await pullFromRemote(householdId!);
-            if (!cancelled) invalidateAfterPull(queryClient, result);
+            invalidateAfterPull(queryClient, result);
           } catch {
+            invalidateAfterFailedPull(queryClient);
             // Red de seguridad real: el próximo tick de 30s de
             // `use-sync-loop.ts` reintenta con el mismo watermark. Un
             // evento de Realtime perdido o fallido nunca es fatal.

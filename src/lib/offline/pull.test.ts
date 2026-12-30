@@ -408,6 +408,36 @@ describe("pullFromRemote", () => {
     expect(watermark).toBe("2026-07-01T12:04:55.000Z");
   });
 
+  it("un pull sin novedades no cuenta la fila que el solape de 5s vuelve a bajar", async () => {
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z" })] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+
+    const quiet = await pullFromRemote(HOUSEHOLD_ID);
+    expect(quiet).toMatchObject({ transactions: 0, prunedTotal: 0, changedTables: 0 });
+
+    // Misma `updated_at`, otro contenido (p. ej. un trigger del servidor): sí es novedad y se aplica.
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z", note: "editada" })] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+    expect((await getDb().transactions.get("tx-1"))?.note).toBe("editada");
+  });
+
+  it("un tag renombrado en otro dispositivo cuenta como novedad aunque la fila no tenga timestamp", async () => {
+    const tag = { id: "tag-1", household_id: HOUSEHOLD_ID, name: "viaje", color: null };
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, tags: [tag] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, tags: [{ ...tag, name: "vacaciones" }] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+  });
+
+  it("un miembro nuevo cuenta como novedad, y solo la primera vez", async () => {
+    const member = { household_id: HOUSEHOLD_ID, profile_id: "u2", role: "member", status: "active" };
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, household_members: [member] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+  });
+
   it("un segundo pull no pierde una fila vieja fuera de la ventana de solape, y sí trae la nueva", async () => {
     currentFakeSupabase = makeFakeSupabase({
       households: [],

@@ -105,6 +105,23 @@ function isActiveEntry(e: OutboxEntryRow): boolean {
   return e.status === "pending" || e.status === "syncing" || e.status === "failed";
 }
 
+/**
+ * ¿La fila del servidor dice algo distinto de la local? Compara contenido, no
+ * `updated_at`: el saldo de una cuenta lo recalcula un trigger que no toca ese
+ * campo, y tags y payees ni siquiera lo tienen. Después del put la fila local
+ * ES la del servidor, así que el mismo contenido nunca cuenta dos veces.
+ */
+function rowDiffers(local: object | undefined, server: object): boolean {
+  if (!local) return true;
+  const prev = local as Record<string, unknown>;
+  return Object.entries(server).some(([key, value]) => {
+    const before = prev[key];
+    if (Object.is(before, value)) return false;
+    // Solo `attachments`, `location` y similares (jsonb) llegan como objeto.
+    return !(before && value && typeof before === "object" && typeof value === "object" && JSON.stringify(before) === JSON.stringify(value));
+  });
+}
+
 interface OutboxBlocks {
   /** Tienen una entrada activa: no se pisan ni se podan. */
   active: Set<string>;
@@ -242,7 +259,7 @@ async function refreshHousehold(householdId: string): Promise<string | null | un
 // `${householdId}:${profileId}` (ver households-repo.ts `addMember`).
 // ---------------------------------------------------------------------------
 
-async function refreshMembers(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshMembers(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
   const rawMembers = await fetchPaged<RawMember>((f, t) =>
@@ -258,13 +275,17 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
   // TEC-09: igual que `commitSimpleTable`, un miembro con entrada pendiente
   // en el outbox no se pisa con la versión del servidor — su edición
   // optimista todavía está en camino y el pull la revertía en pantalla.
-  await db.householdMembers.bulkPut(active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`)));
+  const localByProfile = new Map(local.map((m) => [m.profileId, m]));
+  const toPut = active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`));
+  await db.householdMembers.bulkPut(toPut);
 
   const toDelete = local.filter((m) => !activeProfileIds.has(m.profileId) && !blocked.has(`${m.householdId}:${m.profileId}`));
   if (toDelete.length) {
     await db.householdMembers.bulkDelete(toDelete.map((m) => [m.householdId, m.profileId]));
   }
-  return { count: active.length, pruned: toDelete.length };
+  // Sin `joinedAt`: si el servidor lo trae NULL, `memberFromRow` pone la hora actual y sería "novedad" en cada pull.
+  const changed = toPut.some(({ joinedAt: _joinedAt, ...m }) => rowDiffers(localByProfile.get(m.profileId), m));
+  return { count: active.length, pruned: toDelete.length, changed };
 }
 
 // ---------------------------------------------------------------------------
@@ -368,21 +389,9 @@ async function commitSimpleTable<Row extends { id: string; householdId: string }
   // `Row extends { id: string }`, pero Dexie no reduce `IDType<Row, "id">` a `string` genérico.
   if (toPrune.length) await table.bulkDelete(toPrune as never[]);
 
-  // Señal de novedad para `invalidateAfterPull`: un alta remota (id que no
-  // estaba) o una edición remota (timestamp distinto) también tienen que
-  // re-renderizar la UI — antes solo `prunedTotal` y transactions nuevas
-  // invalidaban, y una categoría creada en otro dispositivo (o restaurada
-  // por este mismo pull tras una poda equivocada) quedaba invisible en
-  // Dexie hasta la próxima novedad "de verdad".
-  const changed =
-    toPrune.length > 0 ||
-    toPut.some((r) => {
-      const prev = localById.get(r.id);
-      if (!prev) return true;
-      const before = rowTimestamp(prev);
-      const after = rowTimestamp(r);
-      return before !== null && after !== null && before !== after;
-    });
+  // Señal de novedad para `invalidateAfterPull`: un alta remota o una edición
+  // remota también tienen que re-renderizar la UI, no solo las podas.
+  const changed = toPrune.length > 0 || toPut.some((r) => rowDiffers(localById.get(r.id), r));
 
   return { count: rows.length, pruned: toPrune.length, changed };
 }
@@ -477,7 +486,7 @@ async function refreshInvoices(householdId: string): Promise<{ count: number; pr
 // así que sus ids se piden acá con una lectura puntual.
 // ---------------------------------------------------------------------------
 
-async function refreshTrades(householdId: string): Promise<{ count: number; pruned: number }> {
+async function refreshTrades(householdId: string): Promise<{ count: number; pruned: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
 
@@ -494,25 +503,27 @@ async function refreshTrades(householdId: string): Promise<{ count: number; prun
     // este household — a diferencia de `commitSimpleTable`, acá no hay
     // forma de acotar `db.trades` por household para podar lo que
     // eventualmente pudo quedar de un portfolio borrado.
-    return { count: 0, pruned: 0 };
+    return { count: 0, pruned: 0, changed: false };
   }
 
   const raw = await fetchPaged<RawTrade>((f, t) => supabase.from("trades").select(TRADES_COLUMNS).in("portfolio_id", portfolioIds).order("id").range(f, t));
   const rows = raw.map(tradeFromRow);
 
   const fetchedIds = new Set(rows.map((r) => r.id));
-  const localIds = (await db.trades.where("portfolioId").anyOf(portfolioIds).primaryKeys()) as string[];
+  const localById = new Map((await db.trades.where("portfolioId").anyOf(portfolioIds).toArray()).map((t) => [t.id, t]));
+  const localIds = [...localById.keys()];
   const { active: blocked, keepLocal } = await outboxBlocks(localIds, "trades");
 
   // TEC-09: una fila con entrada pendiente en el outbox no se pisa con la
   // versión del servidor (mismo criterio que `commitSimpleTable`). Si el push
   // falla y el pull funciona, la edición optimista se revertía en pantalla.
-  await db.trades.bulkPut(rows.filter((r) => !blocked.has(r.id)));
+  const toPut = rows.filter((r) => !blocked.has(r.id));
+  await db.trades.bulkPut(toPut);
 
   const toPrune = localIds.filter((id) => !fetchedIds.has(id) && !blocked.has(id) && !keepLocal.has(id));
   if (toPrune.length) await db.trades.bulkDelete(toPrune);
 
-  return { count: rows.length, pruned: toPrune.length };
+  return { count: rows.length, pruned: toPrune.length, changed: toPut.some((r) => rowDiffers(localById.get(r.id), r)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -547,6 +558,10 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
   // #061 (D2): un `delete` terminal de una fila que llegó borrada ya cumplió su objetivo.
   const deletedOnServer = new Set(rows.filter((r) => r.deletedAt).map((r) => r.id));
   await cleanTerminalDeletes("transactions", (id) => deletedOnServer.has(id));
+  // La foto local va ANTES de leer el outbox: una edición que entre en el medio
+  // queda bloqueada por su entrada, en vez de compararse contra algo viejo.
+  const localRows = await db.transactions.bulkGet(rows.map((r) => r.id));
+  const localById = new Map(localRows.flatMap((l) => (l ? [[l.id, l] as const] : [])));
   const { active, any: blocked } = await outboxBlocks(
     rows.map((r) => r.id),
     "transactions"
@@ -554,7 +569,9 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
   // El put sigue bloqueado para CUALQUIER entrada (activa o terminal): los
   // saldos de transactions tienen su propia lógica (TEC-05, `terminal-balance.ts`)
   // y asumen que la fila local es la local mientras la entrada exista.
-  const toPut = rows.filter((r) => !blocked.has(r.id));
+  // Sin las que ya están iguales: el solape de `OVERLAP_MS` vuelve a bajar la
+  // última fila en CADA ciclo, y contarla como novedad invalidaba todo el cache cada 30 s.
+  const toPut = rows.filter((r) => !blocked.has(r.id) && rowDiffers(localById.get(r.id), r));
 
   // Nota: antes esto iba envuelto en `withoutOutbox()`, pero un `bulkPut`
   // directo sobre la tabla nunca pasa por `outbox.enqueue` (solo los repos
@@ -607,7 +624,7 @@ export interface PullResult {
   prunedTotal: number;
   /**
    * Cuántas tablas de fetch-completo detectaron novedad real (alta remota,
-   * edición remota por timestamp distinto, o poda). Tercera señal de
+   * edición remota por contenido distinto, o poda). Tercera señal de
    * `invalidateAfterPull`, junto a `transactions > 0` y `prunedTotal > 0`.
    */
   changedTables: number;
@@ -699,7 +716,7 @@ async function doPullFromRemote(householdId: string): Promise<PullResult> {
   const trades = await refreshTrades(householdId);
 
   const prunedTotal = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices, trades].reduce((sum, r) => sum + r.pruned, 0);
-  const changedTables = [accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices].filter((r) => r.changed).length;
+  const changedTables = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices, trades].filter((r) => r.changed).length;
 
   return {
     transactions: tx.count,

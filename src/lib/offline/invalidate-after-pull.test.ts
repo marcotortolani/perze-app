@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { invalidateAfterPull } from "./invalidate-after-pull";
+import { invalidateAfterFailedPull, invalidateAfterPull } from "./invalidate-after-pull";
 import type { PullResult } from "./pull";
 
 const EMPTY_RESULT: PullResult = {
@@ -44,13 +44,41 @@ function isStale(client: QueryClient, key: unknown[]): boolean {
 }
 
 describe("invalidateAfterPull", () => {
-  it("no invalida nada cuando el pull no trajo transacciones nuevas ni borrados (el caso normal)", () => {
+  it("sin novedades, no recalcula lo que sale de las tablas que el pull compara", () => {
     const client = seedClient();
     invalidateAfterPull(client, EMPTY_RESULT);
 
     expect(isStale(client, ["transactions", "h1", {}])).toBe(false);
     expect(isStale(client, ["accounts", "h1"])).toBe(false);
-    expect(isStale(client, ["net-worth", "h1", "UYU"])).toBe(false);
+    expect(isStale(client, ["trades", "p1"])).toBe(false);
+  });
+
+  it("sin novedades, sí refresca lo que el pull no puede comparar (lecturas directas al servidor y cotizaciones)", () => {
+    const client = seedClient();
+    client.setQueryData(["debts", "h1"], "x");
+    client.setQueryData(["fx-suggested-rate", "h1"], "x");
+    invalidateAfterPull(client, EMPTY_RESULT);
+
+    expect(isStale(client, ["debts", "h1"])).toBe(true);
+    expect(isStale(client, ["fx-suggested-rate", "h1"])).toBe(true);
+    expect(isStale(client, ["net-worth", "h1", "UYU"])).toBe(true);
+    expect(isStale(client, ["household", "current"])).toBe(false);
+  });
+
+  it("si el ciclo subió cambios locales, invalida aunque el pull no traiga novedades", () => {
+    const client = seedClient();
+    invalidateAfterPull(client, EMPTY_RESULT, { pushed: true });
+
+    expect(isStale(client, ["transactions", "h1", {}])).toBe(true);
+  });
+
+  it("un pull que falló a mitad de camino invalida lo local: pudo haber escrito antes del error", () => {
+    const client = seedClient();
+    client.setQueryData(["debts", "h1"], "x");
+    invalidateAfterFailedPull(client);
+
+    expect(isStale(client, ["transactions", "h1", {}])).toBe(true);
+    expect(isStale(client, ["debts", "h1"])).toBe(false);
   });
 
   it("invalida el resto del cache cuando hay transacciones nuevas", () => {

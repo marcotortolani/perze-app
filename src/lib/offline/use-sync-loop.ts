@@ -8,7 +8,7 @@ import { outbox } from "./outbox";
 import { drainOutbox } from "./sync-worker";
 import { pullFromRemote } from "./pull";
 import { useSyncActivityStore } from "@/stores/sync-activity-store";
-import { invalidateAfterPull } from "./invalidate-after-pull";
+import { invalidateAfterFailedPull, invalidateAfterPull } from "./invalidate-after-pull";
 import { retryPendingPurgeFinish } from "@/lib/repos/purge-household-repo";
 import { processPendingCardLinks } from "@/features/cards/pending-card-links";
 import { processPendingDebtLinks } from "@/features/debts/pending-debt-links";
@@ -112,7 +112,11 @@ export function useSyncLoop(): void {
             try {
               const result = await pullFromRemote(householdId);
               useSyncActivityStore.getState().markPulled(householdId);
-              if (!cancelled) invalidateAfterPull(queryClient, result);
+              // Sin mirar `cancelled`: lo que este pull escribió no vuelve a contar como novedad.
+              invalidateAfterPull(queryClient, result, { pushed: pending > 0 });
+            } catch (error) {
+              invalidateAfterFailedPull(queryClient);
+              throw error;
             } finally {
               release();
               inFlight.delete(release);
