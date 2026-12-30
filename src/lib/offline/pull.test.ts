@@ -451,6 +451,24 @@ describe("pullFromRemote", () => {
     expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
   });
 
+  it("que una fila vieja salga de la ventana de solape no es novedad", async () => {
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z" }), rawTx({ id: "tx-2", updated_at: "2026-07-01T13:00:00.000Z" })],
+    });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(2);
+    expect(await pullFromRemote(HOUSEHOLD_ID)).toMatchObject({ transactions: 0, changedTables: 0 });
+  });
+
+  it("un miembro local distinto que el pull pisa es novedad aunque el servidor no haya cambiado", async () => {
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, household_members: [{ household_id: HOUSEHOLD_ID, profile_id: "u2", role: "member", status: "active" }] });
+    await pullFromRemote(HOUSEHOLD_ID);
+    await getDb().householdMembers.toCollection().modify({ role: "owner" });
+
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+  });
+
   it("un rechazo en el outbox es novedad; una entrada que sigue esperando reintento, no", async () => {
     currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
     await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-9", payload: {}, clientRev: 1 });

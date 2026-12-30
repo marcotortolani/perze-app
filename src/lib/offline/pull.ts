@@ -123,19 +123,21 @@ function rowDiffers(local: object | undefined, server: object): boolean {
 }
 
 /** Última foto que vio ESTA pestaña, por tabla y hogar. En memoria a propósito, igual que el cache de queries. */
-const seenByTab = new Map<string, string>();
+const seenByTab = new Map<string, Set<string>>();
 export const resetSeenByTabForTests = (): void => seenByTab.clear();
 
 /**
  * Dexie es una sola para todas las pestañas, pero cada una tiene su propio
  * cache: si otra ya aplicó el cambio, `rowDiffers` no ve nada y esta quedaría
  * mostrando lo viejo. Esto responde "¿cambió desde la última vez que miré yo?".
+ * `incremental`: la respuesta es una ventana que avanza, así que una fila que
+ * deja de venir no significa nada; en una foto completa, sí.
  */
-function isNewToThisTab(key: string, rows: readonly unknown[]): boolean {
-  const photo = JSON.stringify(rows, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value));
-  const before = seenByTab.get(key) ?? "[]";
-  seenByTab.set(key, photo);
-  return before !== photo;
+function isNewToThisTab(key: string, rows: readonly unknown[], { incremental = false } = {}): boolean {
+  const before = seenByTab.get(key) ?? new Set<string>();
+  const now = new Set(rows.map((row) => JSON.stringify(row, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value))));
+  seenByTab.set(key, now);
+  return [...now].some((row) => !before.has(row)) || (!incremental && now.size !== before.size);
 }
 
 interface OutboxBlocks {
@@ -291,14 +293,23 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
   // TEC-09: igual que `commitSimpleTable`, un miembro con entrada pendiente
   // en el outbox no se pisa con la versión del servidor — su edición
   // optimista todavía está en camino y el pull la revertía en pantalla.
-  await db.householdMembers.bulkPut(active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`)));
+  const localByProfile = new Map(local.map((m) => [m.profileId, m]));
+  const toPut = active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`));
+  await db.householdMembers.bulkPut(toPut);
 
   const toDelete = local.filter((m) => !activeProfileIds.has(m.profileId) && !blocked.has(`${m.householdId}:${m.profileId}`));
   if (toDelete.length) {
     await db.householdMembers.bulkDelete(toDelete.map((m) => [m.householdId, m.profileId]));
   }
-  // Sobre la fila cruda: `memberFromRow` pone la hora actual si `joined_at` es NULL y sería "novedad" en cada pull.
-  const changed = isNewToThisTab(`household_members:${householdId}`, rawMembers);
+  // `memberFromRow` pone la hora actual si `joined_at` es NULL: la foto usa la fila cruda y la
+  // comparación local lo ignora, o sería "novedad" en cada pull.
+  const newToTab = isNewToThisTab(`household_members:${householdId}`, rawMembers);
+  const changed =
+    newToTab ||
+    toPut.some((m) => {
+      const prev = localByProfile.get(m.profileId);
+      return rowDiffers(prev && { ...prev, joinedAt: m.joinedAt }, m);
+    });
   return { count: active.length, pruned: toDelete.length, changed };
 }
 
@@ -568,8 +579,8 @@ async function pullTransactions(householdId: string): Promise<{ count: number; c
     return cursor ? base.or(`updated_at.gt.${cursor.updatedAt},and(updated_at.eq.${cursor.updatedAt},id.gt.${cursor.id})`) : base.gt("updated_at", watermark);
   });
 
-  // Alcanza con el solape: cualquier alta o edición mueve la fila más nueva.
-  const changed = isNewToThisTab(`transactions:${householdId}`, rawRows.map((r) => [r.id, r.updated_at]));
+  // Alcanza con el solape: toda alta o edición cae adentro de la ventana.
+  const changed = isNewToThisTab(`transactions:${householdId}`, rawRows.map((r) => [r.id, r.updated_at]), { incremental: true });
   if (rawRows.length === 0) return { count: 0, changed };
 
   const rows = rawRows.map((r) => transactionFromRow(r));
