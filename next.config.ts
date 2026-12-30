@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: {
       // Saca los pesos de ícono que la app no usa (~70 KB gz menos en todas las rutas).
-      "**/@phosphor-icons/react/dist/defs/*.es.js": { loaders: ["./scripts/phosphor-weights-loader.cjs"] },
+      "**/@phosphor-icons/react/dist/defs/*.es.js": { loaders: ["./scripts/phosphor-weights-loader.mjs"] },
     },
   },
   // Ojo si algún día algo tiene que prerenderizarse con `export const

@@ -8,7 +8,7 @@
  */
 const UNUSED_WEIGHTS = ["duotone", "light", "thin"];
 
-module.exports = function phosphorWeightsLoader(source) {
+export default function phosphorWeightsLoader(source) {
   let out = source;
   for (const weight of UNUSED_WEIGHTS) {
     const entry = new RegExp(`\\n  \\[\\n    "${weight}",\\n[\\s\\S]*?\\n  \\](?:,|(?=\\n\\]))`);
@@ -16,4 +16,4 @@ module.exports = function phosphorWeightsLoader(source) {
     out = out.replace(entry, "");
   }
   return out;
-};
+}

@@ -1,9 +1,8 @@
-import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import loader from "../../../scripts/phosphor-weights-loader.mjs";
 
-const loader = createRequire(import.meta.url)("../../../scripts/phosphor-weights-loader.cjs") as (this: { resourcePath: string }, source: string) => string;
 const DEFS = path.resolve("node_modules/@phosphor-icons/react/dist/defs");
 const weightsOf = (source: string) => [...source.matchAll(/\n {2}\[\n {4}"([a-z]+)",/g)].map((m) => m[1]);
 
