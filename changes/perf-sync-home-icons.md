@@ -14,3 +14,13 @@ bump: patch
   las cotizaciones; si el pull falla a mitad de camino, se refresca lo local.
 - **`home-data.tsx`**: la tendencia de 14 días formateaba dos fechas por movimiento y por día; ahora
   las calcula una vez por día.
+- **`phosphor-weights-loader.cjs`**: cada ícono viajaba en seis pesos y la app usa tres. El loader
+  saca los otros en el build: unos 67 KB gz menos de JavaScript en todas las rutas. Falla el build
+  si el paquete cambia de formato.
+
+## Público
+
+### Mejorado
+
+- La app abre más rápido, sobre todo con mala señal.
+- El inicio responde mejor cuando tenés muchos movimientos cargados.
