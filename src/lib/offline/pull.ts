@@ -579,7 +579,7 @@ async function pullTransactions(householdId: string): Promise<{ count: number; c
     return cursor ? base.or(`updated_at.gt.${cursor.updatedAt},and(updated_at.eq.${cursor.updatedAt},id.gt.${cursor.id})`) : base.gt("updated_at", watermark);
   });
 
-  // Alcanza con el solape: toda alta o edición cae adentro de la ventana.
+  // Alcanza con el solape: la última alta o edición siempre cae en la ventana, y la señal es para todo el cache.
   const changed = isNewToThisTab(`transactions:${householdId}`, rawRows.map((r) => [r.id, r.updated_at]), { incremental: true });
   if (rawRows.length === 0) return { count: 0, changed };
 
