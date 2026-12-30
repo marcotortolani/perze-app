@@ -449,6 +449,11 @@ describe("pullFromRemote", () => {
     expect((await otherTab.pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
     expect(await pullFromRemote(HOUSEHOLD_ID)).toMatchObject({ transactions: 0, changedTables: 1 });
     expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    // Lo mismo si la otra pestaña aplicó un cambio de contenido que no movió `updated_at`.
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [before, rawTx({ id: "tx-2", updated_at: "2026-07-01T13:00:00.000Z", note: "editada" })] });
+    expect((await otherTab.pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+    expect(await pullFromRemote(HOUSEHOLD_ID)).toMatchObject({ transactions: 0, changedTables: 1 });
   });
 
   it("que una fila vieja salga de la ventana de solape no es novedad", async () => {

@@ -580,7 +580,7 @@ async function pullTransactions(householdId: string): Promise<{ count: number; c
   });
 
   // Alcanza con el solape: la última alta o edición siempre cae en la ventana, y la señal es para todo el cache.
-  const changed = isNewToThisTab(`transactions:${householdId}`, rawRows.map((r) => [r.id, r.updated_at]), { incremental: true });
+  const changed = isNewToThisTab(`transactions:${householdId}`, rawRows, { incremental: true });
   if (rawRows.length === 0) return { count: 0, changed };
 
   const rows = rawRows.map((r) => transactionFromRow(r));
