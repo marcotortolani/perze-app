@@ -16,7 +16,12 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
-  turbopack: {},
+  turbopack: {
+    rules: {
+      // Saca los pesos de ícono que la app no usa (~70 KB gz menos en todas las rutas).
+      "**/@phosphor-icons/react/dist/defs/*.es.js": { loaders: ["./scripts/phosphor-weights-loader.mjs"] },
+    },
+  },
   // Ojo si algún día algo tiene que prerenderizarse con `export const
   // dynamic = "force-static"`: con este flag encendido esa directiva se
   // ignora y la ruta queda dinámica, sin ningún error que lo avise. Ya
