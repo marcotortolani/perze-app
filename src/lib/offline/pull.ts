@@ -284,7 +284,10 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
     await db.householdMembers.bulkDelete(toDelete.map((m) => [m.householdId, m.profileId]));
   }
   // Sin `joinedAt`: si el servidor lo trae NULL, `memberFromRow` pone la hora actual y sería "novedad" en cada pull.
-  const changed = toPut.some(({ joinedAt: _joinedAt, ...m }) => rowDiffers(localByProfile.get(m.profileId), m));
+  const changed = toPut.some((m) => {
+    const prev = localByProfile.get(m.profileId);
+    return rowDiffers(prev && { ...prev, joinedAt: m.joinedAt }, m);
+  });
   return { count: active.length, pruned: toDelete.length, changed };
 }
 
