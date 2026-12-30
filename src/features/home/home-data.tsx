@@ -278,10 +278,12 @@ export function useHomeDataState(): HomeDataState {
   const heroTrendMoney: Money[] = [];
   for (let i = 13; i >= 0; i--) {
     const [start, end] = dayBounds(now, i);
+    // Fuera del `filter`: adentro se formateaban dos fechas por movimiento y por día.
+    const [startIso, endIso] = [start.toISOString(), end.toISOString()];
     // Movió liquidez: expense/income y también investing (compra/venta de
     // instrumento) — nunca transfer/adjustment ni needs_fx
     // (`src/lib/analytics/cash-flow.ts`).
-    const dayTransactions = allTransactions.filter((tx) => tx.occurredAt >= start.toISOString() && tx.occurredAt < end.toISOString());
+    const dayTransactions = allTransactions.filter((tx) => tx.occurredAt >= startIso && tx.occurredAt < endIso);
     const dayNetBase = dayTransactions.reduce((s, tx) => s + cashFlowNetBase(tx), 0n);
     const dayNet = money(dayNetBase, baseCurrency);
     runningNet = add(runningNet, dayNet);

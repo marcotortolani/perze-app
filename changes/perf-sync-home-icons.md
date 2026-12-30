@@ -12,3 +12,5 @@ bump: patch
   también detecta cambios que antes solo se veían de rebote: saldos, tags, comercios, miembros y
   operaciones de inversión. Sin novedades se siguen refrescando las lecturas directas al servidor y
   las cotizaciones; si el pull falla a mitad de camino, se refresca lo local.
+- **`home-data.tsx`**: la tendencia de 14 días formateaba dos fechas por movimiento y por día; ahora
+  las calcula una vez por día.
