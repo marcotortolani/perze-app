@@ -65,13 +65,6 @@ describe("invalidateAfterPull", () => {
     expect(isStale(client, ["household", "current"])).toBe(false);
   });
 
-  it("si el ciclo subió cambios locales, invalida aunque el pull no traiga novedades", () => {
-    const client = seedClient();
-    invalidateAfterPull(client, EMPTY_RESULT, { pushed: true });
-
-    expect(isStale(client, ["transactions", "h1", {}])).toBe(true);
-  });
-
   it("un pull que falló a mitad de camino invalida lo local: pudo haber escrito antes del error", () => {
     const client = seedClient();
     client.setQueryData(["debts", "h1"], "x");

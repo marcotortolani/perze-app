@@ -122,6 +122,22 @@ function rowDiffers(local: object | undefined, server: object): boolean {
   });
 }
 
+/** Última foto que vio ESTA pestaña, por tabla y hogar. En memoria a propósito, igual que el cache de queries. */
+const seenByTab = new Map<string, string>();
+export const resetSeenByTabForTests = (): void => seenByTab.clear();
+
+/**
+ * Dexie es una sola para todas las pestañas, pero cada una tiene su propio
+ * cache: si otra ya aplicó el cambio, `rowDiffers` no ve nada y esta quedaría
+ * mostrando lo viejo. Esto responde "¿cambió desde la última vez que miré yo?".
+ */
+function isNewToThisTab(key: string, rows: readonly unknown[]): boolean {
+  const photo = JSON.stringify(rows, (_key, value: unknown) => (typeof value === "bigint" ? value.toString() : value));
+  const before = seenByTab.get(key) ?? "[]";
+  seenByTab.set(key, photo);
+  return before !== photo;
+}
+
 interface OutboxBlocks {
   /** Tienen una entrada activa: no se pisan ni se podan. */
   active: Set<string>;
@@ -275,19 +291,14 @@ async function refreshMembers(householdId: string): Promise<{ count: number; pru
   // TEC-09: igual que `commitSimpleTable`, un miembro con entrada pendiente
   // en el outbox no se pisa con la versión del servidor — su edición
   // optimista todavía está en camino y el pull la revertía en pantalla.
-  const localByProfile = new Map(local.map((m) => [m.profileId, m]));
-  const toPut = active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`));
-  await db.householdMembers.bulkPut(toPut);
+  await db.householdMembers.bulkPut(active.filter((m) => !blocked.has(`${m.householdId}:${m.profileId}`)));
 
   const toDelete = local.filter((m) => !activeProfileIds.has(m.profileId) && !blocked.has(`${m.householdId}:${m.profileId}`));
   if (toDelete.length) {
     await db.householdMembers.bulkDelete(toDelete.map((m) => [m.householdId, m.profileId]));
   }
-  // Sin `joinedAt`: si el servidor lo trae NULL, `memberFromRow` pone la hora actual y sería "novedad" en cada pull.
-  const changed = toPut.some((m) => {
-    const prev = localByProfile.get(m.profileId);
-    return rowDiffers(prev && { ...prev, joinedAt: m.joinedAt }, m);
-  });
+  // Sobre la fila cruda: `memberFromRow` pone la hora actual si `joined_at` es NULL y sería "novedad" en cada pull.
+  const changed = isNewToThisTab(`household_members:${householdId}`, rawMembers);
   return { count: active.length, pruned: toDelete.length, changed };
 }
 
@@ -394,7 +405,8 @@ async function commitSimpleTable<Row extends { id: string; householdId: string }
 
   // Señal de novedad para `invalidateAfterPull`: un alta remota o una edición
   // remota también tienen que re-renderizar la UI, no solo las podas.
-  const changed = toPrune.length > 0 || toPut.some((r) => rowDiffers(localById.get(r.id), r));
+  const newToTab = isNewToThisTab(`${outboxTable}:${householdId}`, rows);
+  const changed = newToTab || toPrune.length > 0 || toPut.some((r) => rowDiffers(localById.get(r.id), r));
 
   return { count: rows.length, pruned: toPrune.length, changed };
 }
@@ -526,7 +538,8 @@ async function refreshTrades(householdId: string): Promise<{ count: number; prun
   const toPrune = localIds.filter((id) => !fetchedIds.has(id) && !blocked.has(id) && !keepLocal.has(id));
   if (toPrune.length) await db.trades.bulkDelete(toPrune);
 
-  return { count: rows.length, pruned: toPrune.length, changed: toPut.some((r) => rowDiffers(localById.get(r.id), r)) };
+  const newToTab = isNewToThisTab(`trades:${householdId}`, rows);
+  return { count: rows.length, pruned: toPrune.length, changed: newToTab || toPut.some((r) => rowDiffers(localById.get(r.id), r)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -536,7 +549,7 @@ async function refreshTrades(householdId: string): Promise<{ count: number; prun
 
 type RawTransactionKeyed = RawTransaction & { updated_at: string; id: string };
 
-async function pullTransactions(householdId: string): Promise<{ count: number }> {
+async function pullTransactions(householdId: string): Promise<{ count: number; changed: boolean }> {
   const db = getDb();
   const supabase = createClient();
   const wmKey = watermarkKeyFor(householdId);
@@ -555,7 +568,9 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
     return cursor ? base.or(`updated_at.gt.${cursor.updatedAt},and(updated_at.eq.${cursor.updatedAt},id.gt.${cursor.id})`) : base.gt("updated_at", watermark);
   });
 
-  if (rawRows.length === 0) return { count: 0 };
+  // Alcanza con el solape: cualquier alta o edición mueve la fila más nueva.
+  const changed = isNewToThisTab(`transactions:${householdId}`, rawRows.map((r) => [r.id, r.updated_at]));
+  if (rawRows.length === 0) return { count: 0, changed };
 
   const rows = rawRows.map((r) => transactionFromRow(r));
   // #061 (D2): un `delete` terminal de una fila que llegó borrada ya cumplió su objetivo.
@@ -602,7 +617,7 @@ async function pullTransactions(householdId: string): Promise<{ count: number }>
   const newWatermark = new Date(new Date(boundary).getTime() - OVERLAP_MS).toISOString();
   await db.meta.put({ key: wmKey, value: newWatermark });
 
-  return { count: toPut.length };
+  return { count: toPut.length, changed };
 }
 
 // ---------------------------------------------------------------------------
@@ -626,8 +641,8 @@ export interface PullResult {
   trades: number;
   prunedTotal: number;
   /**
-   * Cuántas tablas de fetch-completo detectaron novedad real (alta remota,
-   * edición remota por contenido distinto, o poda). Tercera señal de
+   * Cuántas tablas tienen novedad para esta pestaña (alta o edición remota,
+   * poda, o un cambio en el outbox). Tercera señal de
    * `invalidateAfterPull`, junto a `transactions > 0` y `prunedTotal > 0`.
    */
   changedTables: number;
@@ -718,8 +733,13 @@ async function doPullFromRemote(householdId: string): Promise<PullResult> {
   const invoices = await refreshInvoices(householdId);
   const trades = await refreshTrades(householdId);
 
+  // Un rechazo o un conflicto marca la fila local sin que cambie nada en el servidor, y puede
+  // venir de un drenaje fuera del loop (`ensure-on-server.ts`) o de otra pestaña.
+  const outboxRows = await getDb().outbox.toArray();
+  const outboxState = { changed: isNewToThisTab("outbox", outboxRows.map((e) => [e.id, e.status])) };
+
   const prunedTotal = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices, trades].reduce((sum, r) => sum + r.pruned, 0);
-  const changedTables = [members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices, trades].filter((r) => r.changed).length;
+  const changedTables = [tx, outboxState, members, accounts, accountGroups, categories, tags, payees, budgets, goals, recurringRules, rules, invoicePartners, invoices, trades].filter((r) => r.changed).length;
 
   return {
     transactions: tx.count,

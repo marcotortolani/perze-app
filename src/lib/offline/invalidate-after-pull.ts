@@ -6,8 +6,8 @@ import type { PullResult } from "./pull";
  * (cada 30 s) y en cada evento de Realtime, así que el caso normal —nadie
  * cambió nada— tiene que ser barato.
  *
- * - **Hubo novedad** (`transactions`, `prunedTotal` o `changedTables` > 0, o el
- *   ciclo subió cambios locales): se invalida todo salvo `NEVER_TOUCHED_BY_PULL`.
+ * - **Hubo novedad** (`transactions`, `prunedTotal` o `changedTables` > 0):
+ *   se invalida todo salvo `NEVER_TOUCHED_BY_PULL`.
  * - **No hubo novedad:** se saltean además las claves de `COMPARED_BY_PULL`. El
  *   resto se sigue refrescando porque el pull no sabe si cambió: lecturas
  *   directas al servidor (deudas, repartos, resúmenes) y cotizaciones.
@@ -58,9 +58,8 @@ function matchesPrefix(queryKey: readonly unknown[], prefix: readonly unknown[])
 
 const matchesAny = (queryKey: readonly unknown[], prefixes: readonly (readonly unknown[])[]) => prefixes.some((prefix) => matchesPrefix(queryKey, prefix));
 
-/** `pushed`: este ciclo subió cambios, y el push también marca filas locales (rechazos, conflictos). */
-export function invalidateAfterPull(queryClient: QueryClient, result: PullResult, { pushed = false }: { pushed?: boolean } = {}): void {
-  const changed = pushed || result.transactions > 0 || result.prunedTotal > 0 || result.changedTables > 0;
+export function invalidateAfterPull(queryClient: QueryClient, result: PullResult): void {
+  const changed = result.transactions > 0 || result.prunedTotal > 0 || result.changedTables > 0;
   const skipped = changed ? NEVER_TOUCHED_BY_PULL : [...NEVER_TOUCHED_BY_PULL, ...COMPARED_BY_PULL];
 
   void queryClient.invalidateQueries({ predicate: (query) => !matchesAny(query.queryKey, skipped) });

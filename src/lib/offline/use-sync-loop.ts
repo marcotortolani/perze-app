@@ -113,7 +113,7 @@ export function useSyncLoop(): void {
               const result = await pullFromRemote(householdId);
               useSyncActivityStore.getState().markPulled(householdId);
               // Sin mirar `cancelled`: lo que este pull escribió no vuelve a contar como novedad.
-              invalidateAfterPull(queryClient, result, { pushed: pending > 0 });
+              invalidateAfterPull(queryClient, result);
             } catch (error) {
               invalidateAfterFailedPull(queryClient);
               throw error;
