@@ -5,6 +5,7 @@ import { z } from "zod";
 import { env } from "@/env";
 import MonthlySummaryEmail from "@/emails/monthly-summary";
 import { sendEmail } from "@/emails/send";
+import { parseRate } from "@/lib/fx/rate";
 import { biggestPeriodByExpense, buildMonthlySummary } from "@/lib/analytics/monthly-summary";
 import { formatAmount } from "@/lib/money/format";
 import { money } from "@/lib/money/money";
@@ -40,11 +41,13 @@ const localeSchema = z.enum(["es", "en", "pt"]);
 /** Montos en unidades mínimas como string: un `bigint` no sobrevive a JSON. */
 const minorUnits = z.string().regex(/^-?\d+$/, "monto en unidades mínimas");
 
+/** Tasa como decimal en texto (`numeric(24,12)`): se parsea a bigint, nunca pasa por `number`. */
+const decimalRate = z.string().regex(/^\d+(\.\d+)?$/, "tasa decimal");
+
 const kindSchema = z.enum(["expense", "income", "transfer", "adjustment", "investing"]);
 /** Un `Date` inválido no rompe: recorta todo por rango y el resumen sale en cero. Se rechaza acá. */
 const instant = z.string().refine((value) => !Number.isNaN(Date.parse(value)), "fecha-hora inválida");
 
-// TODO(#053-mail): sumar fxRate/original_* al schema para que el resumen excluya capturas sin tasa (hoy solo ve amountBase null).
 const transactionSchema = z.object({
   kind: kindSchema,
   /** `null` = sin cotización. Nunca 1 (`CLAUDE.md` § needs_fx). */
@@ -53,6 +56,11 @@ const transactionSchema = z.object({
   categoryId: z.uuid().nullable(),
   /** `null` si ese miembro no puede ver la categoría — cuenta en el total, no se nombra. */
   categoryName: z.string().nullable(),
+  // Captura en otra moneda (#055). Opcionales: el orden de deploy con la Edge Function no importa.
+  fxRate: decimalRate.nullable().optional(),
+  originalAmount: minorUnits.nullable().optional(),
+  originalCurrency: z.string().min(1).nullable().optional(),
+  originalRate: decimalRate.nullable().optional(),
 });
 
 const bodySchema = z.object({
@@ -154,7 +162,16 @@ export async function POST(request: Request) {
   to.setUTCDate(to.getUTCDate() + 1);
   const previousFrom = new Date(`${body.previousPeriodStart}T00:00:00.000Z`);
 
-  const transactions = body.transactions.map((tx) => ({ ...tx, amountBase: tx.amountBase === null ? null : BigInt(tx.amountBase) }));
+  // Un campo ausente queda ausente: para `isMissingRate`, `fxRate: null` es "sin
+  // cotización" y `undefined` es "no se sabe".
+  const transactions = body.transactions.map(({ amountBase, fxRate, originalAmount, originalCurrency, originalRate, ...tx }) => ({
+    ...tx,
+    amountBase: amountBase === null ? null : BigInt(amountBase),
+    ...(fxRate === undefined ? {} : { fxRate: fxRate === null ? null : parseRate(fxRate) }),
+    ...(originalAmount === undefined ? {} : { originalAmount: originalAmount === null ? null : BigInt(originalAmount) }),
+    ...(originalCurrency === undefined ? {} : { originalCurrency }),
+    ...(originalRate === undefined ? {} : { originalRate: originalRate === null ? null : parseRate(originalRate) }),
+  }));
 
   const summary = buildMonthlySummary({
     from,

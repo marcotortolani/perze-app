@@ -194,6 +194,26 @@ enero al 10 de enero, y el mes de mayor gasto se busca sobre esos cortes
 (`household_period_cuts()`), nunca sobre meses calendario — agrupar por mes calendario metería dos
 medias mitades en el mismo bucket.
 
+## Capturas en otra moneda sin tasa
+
+Un movimiento capturado en otra moneda sin cotización queda con `amount` en 0 y `original_rate` en
+NULL. Su `amount_base` puede ser `0` y no NULL, así que no alcanza con mirarlo. El mail **los excluye
+de los totales y los suma al conteo de excluidos**, con el mismo `isMissingRate()` que usan las
+pantallas.
+
+`summary_transactions()` no devuelve `id` ni `original_*`, y cambiar su firma es una migración. Por
+eso la Edge Function hace una segunda consulta a `transactions`, con los mismos filtros de la RPC más
+`needs_capture_fx`, y completa las filas de `amount_base` `"0"` que coinciden en `kind`,
+`occurred_at` y `category_id`, usando cada captura una sola vez
+(`supabase/functions/_shared/summary-captures.ts`). La consulta nunca agrega filas, y antes de
+emparejar descarta las capturas de cuentas que ese miembro no puede ver, con el mismo `can_see_as()`
+que usa la RPC. Solo se hace para el período actual, porque en el
+anterior una captura vale 0 y no cambia la comparación.
+
+Los campos nuevos son opcionales para la ruta de Next, así que el orden de deploy no importa. **El
+cambio recién tiene efecto cuando se despliega la Edge Function**
+(`supabase functions deploy monthly-summary`).
+
 ## Privacidad: la parte delicada
 
 **Un mail por miembro, no uno por hogar.** En un grupo familiar hay movimientos privados

@@ -16,7 +16,7 @@ vi.mock("@/lib/db/client", () => ({ getDb: () => ({ meta: { get: async () => ({ 
 vi.mock("./outbox", () => ({ outbox: { count: async () => 0 } }));
 vi.mock("./sync-worker", () => ({ drainOutbox: vi.fn() }));
 vi.mock("./pull", () => ({ pullFromRemote: mocks.pull }));
-vi.mock("./invalidate-after-pull", () => ({ invalidateAfterPull: vi.fn() }));
+vi.mock("./invalidate-after-pull", () => ({ invalidateAfterPull: vi.fn(), invalidateAfterFailedPull: vi.fn() }));
 vi.mock("@/lib/repos/purge-household-repo", () => ({ retryPendingPurgeFinish: async () => {} }));
 vi.mock("@/features/cards/pending-card-links", () => ({ processPendingCardLinks: async () => {} }));
 vi.mock("@/features/debts/pending-debt-links", () => ({ processPendingDebtLinks: async () => {} }));

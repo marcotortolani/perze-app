@@ -101,7 +101,7 @@ vi.mock("../supabase/client", () => ({ createClient: () => currentFakeSupabase }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- reasignado por cada test antes de llamar pullFromRemote
 let currentFakeSupabase: any;
 
-const { pullFromRemote } = await import("./pull");
+const { pullFromRemote, resetSeenByTabForTests } = await import("./pull");
 
 const HOUSEHOLD_ID = "hh-1";
 
@@ -375,6 +375,7 @@ function rawInvoiceRow(id: string): InvoiceRow {
 
 describe("pullFromRemote", () => {
   beforeEach(() => {
+    resetSeenByTabForTests();
     resetDbForTests(`perze-test-pull-${crypto.randomUUID()}`);
   });
 
@@ -406,6 +407,89 @@ describe("pullFromRemote", () => {
     const watermark = (await getDb().meta.get(`pullWatermark:${HOUSEHOLD_ID}`))?.value as string;
     // max(updated_at) - 5s: 12:05:00 - 5s = 12:04:55.
     expect(watermark).toBe("2026-07-01T12:04:55.000Z");
+  });
+
+  it("un pull sin novedades no cuenta la fila que el solape de 5s vuelve a bajar", async () => {
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z" })] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+
+    const quiet = await pullFromRemote(HOUSEHOLD_ID);
+    expect(quiet).toMatchObject({ transactions: 0, prunedTotal: 0, changedTables: 0 });
+
+    // Misma `updated_at`, otro contenido (p. ej. un trigger del servidor): sí es novedad y se aplica.
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z", note: "editada" })] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+    expect((await getDb().transactions.get("tx-1"))?.note).toBe("editada");
+  });
+
+  it("un tag renombrado en otro dispositivo cuenta como novedad aunque la fila no tenga timestamp", async () => {
+    const tag = { id: "tag-1", household_id: HOUSEHOLD_ID, name: "viaje", color: null };
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, tags: [tag] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, tags: [{ ...tag, name: "vacaciones" }] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+  });
+
+  it("un cambio que aplicó otra pestaña también es novedad para esta, una sola vez", async () => {
+    const dbName = `perze-test-tabs-${crypto.randomUUID()}`;
+    resetDbForTests(dbName);
+    vi.resetModules();
+    const otherTab = await import("./pull");
+    (await import("../db/client")).resetDbForTests(dbName);
+
+    const before = rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z" });
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [before] });
+    await otherTab.pullFromRemote(HOUSEHOLD_ID);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [before, rawTx({ id: "tx-2", updated_at: "2026-07-01T13:00:00.000Z" })] });
+    expect((await otherTab.pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+    expect(await pullFromRemote(HOUSEHOLD_ID)).toMatchObject({ transactions: 0, changedTables: 1 });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    // Lo mismo si la otra pestaña aplicó un cambio de contenido que no movió `updated_at`.
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, transactions: [before, rawTx({ id: "tx-2", updated_at: "2026-07-01T13:00:00.000Z", note: "editada" })] });
+    expect((await otherTab.pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(1);
+    expect(await pullFromRemote(HOUSEHOLD_ID)).toMatchObject({ transactions: 0, changedTables: 1 });
+  });
+
+  it("que una fila vieja salga de la ventana de solape no es novedad", async () => {
+    currentFakeSupabase = makeFakeSupabase({
+      ...EMPTY_TABLES,
+      transactions: [rawTx({ id: "tx-1", updated_at: "2026-07-01T12:00:00.000Z" }), rawTx({ id: "tx-2", updated_at: "2026-07-01T13:00:00.000Z" })],
+    });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).transactions).toBe(2);
+    expect(await pullFromRemote(HOUSEHOLD_ID)).toMatchObject({ transactions: 0, changedTables: 0 });
+  });
+
+  it("un miembro local distinto que el pull pisa es novedad aunque el servidor no haya cambiado", async () => {
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, household_members: [{ household_id: HOUSEHOLD_ID, profile_id: "u2", role: "member", status: "active" }] });
+    await pullFromRemote(HOUSEHOLD_ID);
+    await getDb().householdMembers.toCollection().modify({ role: "owner" });
+
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+  });
+
+  it("un rechazo en el outbox es novedad; una entrada que sigue esperando reintento, no", async () => {
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES });
+    await outbox.enqueue({ table: "transactions", op: "insert", entityId: "tx-9", payload: {}, clientRev: 1 });
+    await pullFromRemote(HOUSEHOLD_ID);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+
+    await getDb().outbox.toCollection().modify({ status: "dead" });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
+  });
+
+  it("un miembro nuevo cuenta como novedad, y solo la primera vez", async () => {
+    const member = { household_id: HOUSEHOLD_ID, profile_id: "u2", role: "member", status: "active" };
+    currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, household_members: [member] });
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(1);
+    expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
   });
 
   it("un segundo pull no pierde una fila vieja fuera de la ventana de solape, y sí trae la nueva", async () => {
@@ -730,8 +814,10 @@ describe("pullFromRemote", () => {
     const ts = "2026-07-01T00:00:00.000Z";
     await getDb().categories.add(localCategory("cat-1", "Transporte", { createdAt: ts, updatedAt: ts }));
 
-    // Tick sin cambios: el servidor devuelve exactamente lo local.
+    // Tick sin cambios: el servidor devuelve exactamente lo local. El primer pull de la pestaña no
+    // tiene con qué comparar y avisa una vez; el "sin cambios" se mide en el segundo.
     currentFakeSupabase = makeFakeSupabase({ ...EMPTY_TABLES, categories: [rawCategory("cat-1", "Transporte", ts)] });
+    await pullFromRemote(HOUSEHOLD_ID);
     expect((await pullFromRemote(HOUSEHOLD_ID)).changedTables).toBe(0);
 
     // Alta remota: aparece una categoría creada en otro dispositivo.

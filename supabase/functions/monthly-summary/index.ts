@@ -26,8 +26,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@4";
 import { authorize, getAdminKey } from "../_shared/auth.ts";
+import { matchCaptures, type CaptureRow } from "../_shared/summary-captures.ts";
 
-// TODO(#053-mail): enviar fxRate/original_* en lo que arma el resumen para excluir capturas sin tasa (la despliega Marco, tarjeta aparte).
 const requestSchema = z.object({
   householdId: z.uuid(),
   /**
@@ -54,6 +54,11 @@ interface SummaryTransactionRow {
   occurred_at: string;
   category_id: string | null;
   category_name: string | null;
+}
+
+/** Captura sin tasa con lo que `can_see_as` necesita de su cuenta. */
+interface CaptureWithAccount extends CaptureRow {
+  account: { id: string; visibility: string; owner_id: string | null };
 }
 
 interface SummaryBalanceRow {
@@ -197,17 +202,51 @@ Deno.serve(async (req) => {
     const { data: profile } = await admin.from("profiles").select("locale").eq("id", profileId).maybeSingle();
     const locale = profile?.locale === "en" || profile?.locale === "pt" ? profile.locale : "es";
 
-    const [transactions, previousTransactions, balances] = await Promise.all([
+    // La RPC no devuelve `original_*`: las capturas sin tasa (#055) se leen
+    // aparte, con sus mismos filtros. Solo del período actual: en el anterior
+    // valen 0 y no cambian la comparación.
+    const [transactions, previousTransactions, balances, captures] = await Promise.all([
       admin.rpc("summary_transactions", { p_household_id: householdId, p_viewer: profileId, p_from: from, p_to: to }),
       admin.rpc("summary_transactions", { p_household_id: householdId, p_viewer: profileId, p_from: previousFrom, p_to: from }),
       admin.rpc("summary_account_balances", { p_household_id: householdId, p_viewer: profileId, p_from: from, p_to: to }),
+      admin
+        .from("transactions")
+        .select("kind, occurred_at, category_id, fx_rate::text, original_amount::text, original_currency, original_rate::text, account:accounts!account_id(id, visibility, owner_id)")
+        .eq("household_id", householdId)
+        .is("deleted_at", null)
+        .neq("status", "draft")
+        .gte("occurred_at", from)
+        .lt("occurred_at", to)
+        .or(`visibility.eq.household,created_by.eq.${profileId}`)
+        .eq("needs_capture_fx", true),
     ]);
-    const readError = transactions.error ?? previousTransactions.error ?? balances.error;
+    const readError = transactions.error ?? previousTransactions.error ?? balances.error ?? captures.error;
     if (readError) {
       console.error("[monthly-summary] read rows:", readError);
       results.push({ profileId, status: "read_error" });
       continue;
     }
+
+    // El filtro que falta para igualar a la RPC: la visibilidad de la cuenta.
+    // Sin él, una captura de una cuenta privada de otro miembro podría
+    // emparejarse con una fila visible. La regla es la de la base, no una copia.
+    const captureRows = captures.data as unknown as CaptureWithAccount[];
+    const captureAccounts = [...new Map(captureRows.map((row) => [row.account.id, row.account])).values()];
+    const visibility = await Promise.all(
+      captureAccounts.map((account) =>
+        admin.rpc("can_see_as", { p_type: "account", p_id: account.id, p_visibility: account.visibility, p_owner: account.owner_id, p_viewer: profileId }),
+      ),
+    );
+    const visibilityError = visibility.find((result) => result.error)?.error;
+    if (visibilityError) {
+      console.error("[monthly-summary] read capture visibility:", visibilityError);
+      results.push({ profileId, status: "read_error" });
+      continue;
+    }
+    const visibleAccounts = new Set(captureAccounts.filter((_, index) => visibility[index]?.data === true).map((account) => account.id));
+
+    const rows = transactions.data as SummaryTransactionRow[];
+    const captureFields = matchCaptures(rows, captureRows.filter((row) => visibleAccounts.has(row.account.id)));
 
     const payload = {
       to: email,
@@ -224,12 +263,13 @@ Deno.serve(async (req) => {
         opening: row.opening,
         closing: row.closing,
       })),
-      transactions: (transactions.data as SummaryTransactionRow[]).map((row) => ({
+      transactions: rows.map((row, index) => ({
         kind: row.kind,
         amountBase: row.amount_base,
         occurredAt: row.occurred_at,
         categoryId: row.category_id,
         categoryName: row.category_name,
+        ...captureFields[index],
       })),
       previousTransactions: (previousTransactions.data as SummaryTransactionRow[]).map((row) => ({
         kind: row.kind,
